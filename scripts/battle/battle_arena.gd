@@ -79,9 +79,32 @@ func bind_combatants(player: CombatantState, enemy: CombatantState) -> void:
 		enemy_name_label.text = enemy.display_name
 		if enemy.stats != null and enemy.stats.sprite != null:
 			enemy_sprite.texture = enemy.stats.sprite
+	enemy_sprite.flip_h = true
 	player_sprite.modulate = Color.WHITE
 	enemy_sprite.modulate = Color.WHITE
 	refresh_vitals(player, enemy)
+
+
+func bind_non_combat_event(encounter: EncounterNodeData, player: CombatantState) -> void:
+	if player != null:
+		player_name_label.text = player.display_name
+		refresh_vitals(player, null)
+	if encounter != null:
+		enemy_name_label.text = encounter.title
+		enemy_hp_bar.max_value = 1
+		enemy_hp_bar.value = 1
+		enemy_hp_text.text = encounter.get_type_tag()
+		enemy_intent_label.text = encounter.get_type_tag()
+		if encounter.event_sprite != null:
+			enemy_sprite.texture = encounter.event_sprite
+		enemy_sprite.flip_h = false
+		encounter_label.text = "Stage %d/%d: %s" % [
+			encounter.stage_index,
+			encounter.total_stages,
+			encounter.title,
+		]
+	player_sprite.modulate = Color.WHITE
+	enemy_sprite.modulate = Color.WHITE
 
 
 func refresh_vitals(player: CombatantState, enemy: CombatantState) -> void:

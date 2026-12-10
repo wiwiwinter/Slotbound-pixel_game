@@ -1,0 +1,301 @@
+class_name RewardGenerator
+extends RefCounted
+
+
+static func generate_combat_rewards(
+	enc_type: EncounterNodeData.EncounterType,
+	floor_num: int,
+	rng: RandomNumberGenerator,
+	count: int = 3,
+	catalog: ItemCatalog = null
+) -> Array[Dictionary]:
+	var tier_bonus := 0
+	if enc_type == EncounterNodeData.EncounterType.ELITE:
+		tier_bonus = 1
+	elif enc_type == EncounterNodeData.EncounterType.BOSS:
+		tier_bonus = 2
+
+	var floor_step := maxi(0, floor_num - 1)
+	var atk_gain := 1 + tier_bonus + (floor_step / 2)
+	var def_gain := 1 + tier_bonus + (floor_step / 2)
+	var max_hp_gain := 6 + tier_bonus * 4 + floor_step * 2
+	var heal_gain := 14 + tier_bonus * 6 + floor_step * 3
+	var crit_gain := 0.04 + float(tier_bonus) * 0.02
+	var gold_gain := 15 + tier_bonus * 12 + floor_step * 5
+	var weight_gain := 4.0 + float(tier_bonus) * 2.0
+
+	var fav_symbols := [
+		{"id": &"sword", "name": "Sword"},
+		{"id": &"lightning", "name": "Lightning"},
+		{"id": &"diamond", "name": "Diamond"},
+		{"id": &"shield", "name": "Shield"},
+	]
+	var sym_pick: Dictionary = fav_symbols[rng.randi_range(0, fav_symbols.size() - 1)]
+
+	var pool: Array[Dictionary] = [
+		{
+			"id": &"atk_up",
+			"label": "Battle Whetstone (+%d Attack)" % atk_gain,
+			"kind": &"attack",
+			"amount": atk_gain,
+			"cost": 0,
+		},
+		{
+			"id": &"def_up",
+			"label": "Iron Plating (+%d Defense)" % def_gain,
+			"kind": &"defense",
+			"amount": def_gain,
+			"cost": 0,
+		},
+		{
+			"id": &"max_hp_up",
+			"label": "Vitality Draught (+%d Max HP & Heal)" % max_hp_gain,
+			"kind": &"max_hp",
+			"amount": max_hp_gain,
+			"cost": 0,
+		},
+		{
+			"id": &"heal_now",
+			"label": "Crimson Poultice (Heal +%d HP)" % heal_gain,
+			"kind": &"heal",
+			"amount": heal_gain,
+			"cost": 0,
+		},
+		{
+			"id": &"crit_up",
+			"label": "Eagle Sigil (+%d%% Crit Chance)" % roundi(crit_gain * 100.0),
+			"kind": &"crit",
+			"amount": crit_gain,
+			"cost": 0,
+		},
+		{
+			"id": &"gold_cache",
+			"label": "Plundered Satchel (+%d Gold)" % gold_gain,
+			"kind": &"gold",
+			"amount": gold_gain,
+			"cost": 0,
+		},
+		{
+			"id": &"reel_weight",
+			"label": "Loaded Gear (+%.0f %s Reel Weight)" % [weight_gain, sym_pick["name"]],
+			"kind": &"symbol_weight",
+			"symbol_id": sym_pick["id"],
+			"symbol_name": sym_pick["name"],
+			"amount": weight_gain,
+			"cost": 0,
+		},
+	]
+
+	var selected: Array[Dictionary] = []
+	if catalog != null and count >= 2:
+		var min_rar := ItemData.Rarity.COMMON
+		if enc_type == EncounterNodeData.EncounterType.ELITE:
+			min_rar = ItemData.Rarity.UNCOMMON
+		elif enc_type == EncounterNodeData.EncounterType.BOSS:
+			min_rar = ItemData.Rarity.RARE
+		var dropped := catalog.roll_loot_item(rng, min_rar, true)
+		if dropped != null:
+			selected.append({
+				"id": &"item_drop",
+				"label": "Item: [%s] %s (%s)" % [
+					dropped.get_rarity_name(),
+					dropped.display_name,
+					dropped.format_stat_summary(),
+				],
+				"kind": &"item_drop",
+				"item": dropped,
+				"cost": 0,
+			})
+
+	var target := mini(count, pool.size() + selected.size())
+	while selected.size() < target and not pool.is_empty():
+		var idx := rng.randi_range(0, pool.size() - 1)
+		selected.append(pool[idx])
+		pool.remove_at(idx)
+
+	return selected
+
+
+static func build_event_options(
+	enc: EncounterNodeData,
+	player: CombatantState,
+	catalog: ItemCatalog = null,
+	rng: RandomNumberGenerator = null
+) -> Array[Dictionary]:
+	var f := maxi(1, enc.floor_number)
+	match enc.encounter_type:
+		EncounterNodeData.EncounterType.TREASURE:
+			var gold_amt := 26 + (f - 1) * 8
+			var hp_amt := 10 + (f - 1) * 3
+			var opts: Array[Dictionary] = [
+				{
+					"id": &"chest_gold",
+					"label": "Take Coin Coffer (+%d Gold)" % gold_amt,
+					"kind": &"gold",
+					"amount": gold_amt,
+					"cost": 0,
+				},
+				{
+					"id": &"chest_vitality",
+					"label": "Claim Blood Chalice (+%d Max HP & Heal)" % hp_amt,
+					"kind": &"max_hp",
+					"amount": hp_amt,
+					"cost": 0,
+				},
+				{
+					"id": &"chest_luck",
+					"label": "Attune Diamond Die (+5 Diamond Weight & +1 Luck)",
+					"kind": &"luck_diamond",
+					"amount": 5.0,
+					"cost": 0,
+				},
+			]
+			if catalog != null and rng != null:
+				var vault_item := catalog.roll_loot_item(rng, ItemData.Rarity.UNCOMMON, true)
+				if vault_item != null:
+					opts.append({
+						"id": &"chest_item",
+						"label": "Gear Vault: [%s] %s" % [vault_item.get_rarity_name(), vault_item.display_name],
+						"kind": &"item_drop",
+						"item": vault_item,
+						"cost": 0,
+					})
+			return opts
+
+		EncounterNodeData.EncounterType.REST:
+			var rest_heal := maxi(12, roundi(float(player.max_hp) * 0.40)) if player != null else 20
+			return [
+				{
+					"id": &"camp_rest",
+					"label": "Rest by Brazier (Heal +%d HP)" % rest_heal,
+					"kind": &"heal",
+					"amount": rest_heal,
+					"cost": 0,
+				},
+				{
+					"id": &"camp_forge",
+					"label": "Temper Weapon (+2 Attack)",
+					"kind": &"attack",
+					"amount": 2,
+					"cost": 0,
+				},
+				{
+					"id": &"camp_guard",
+					"label": "Reinforce Shield (+2 Defense)",
+					"kind": &"defense",
+					"amount": 2,
+					"cost": 0,
+				},
+			]
+
+		EncounterNodeData.EncounterType.MERCHANT:
+			var heal_cost := 14 + (f - 1) * 3
+			var atk_cost := 22 + (f - 1) * 4
+			var hp_cost := 20 + (f - 1) * 4
+			return [
+				{
+					"id": &"shop_heal",
+					"label": "Field Surgery (Heal +24 HP) [%dG]" % heal_cost,
+					"kind": &"heal",
+					"amount": 24,
+					"cost": heal_cost,
+				},
+				{
+					"id": &"shop_atk",
+					"label": "Mercenary Hone (+2 Attack) [%dG]" % atk_cost,
+					"kind": &"attack",
+					"amount": 2,
+					"cost": atk_cost,
+				},
+				{
+					"id": &"shop_armor",
+					"label": "Iron Plates (+10 Max HP & Heal) [%dG]" % hp_cost,
+					"kind": &"max_hp",
+					"amount": 10,
+					"cost": hp_cost,
+				},
+				{
+					"id": &"shop_leave",
+					"label": "Move On (+5G Scavenged Scrap)",
+					"kind": &"gold",
+					"amount": 5,
+					"cost": 0,
+				},
+			]
+
+	return []
+
+
+static func can_afford_option(option: Dictionary, player: CombatantState) -> bool:
+	var cost := int(option.get("cost", 0))
+	if cost <= 0:
+		return true
+	return player != null and player.gold >= cost
+
+
+static func apply_choice_effect(
+	option: Dictionary,
+	player: CombatantState,
+	prob_config: SlotProbabilityConfig,
+	inventory: InventoryManager = null
+) -> String:
+	if player == null:
+		return ""
+
+	var cost := int(option.get("cost", 0))
+	if cost > 0:
+		if player.gold < cost:
+			return "Not enough Gold."
+		player.gold -= cost
+		player.gold_changed.emit(player.gold)
+
+	var kind: StringName = option.get("kind", &"")
+	match kind:
+		&"attack":
+			var amt := int(option.get("amount", 1))
+			player.attack += amt
+			return "Attack increased by +%d (Now %d)." % [amt, player.attack]
+		&"defense":
+			var amt := int(option.get("amount", 1))
+			player.defense += amt
+			return "Defense increased by +%d (Now %d)." % [amt, player.defense]
+		&"max_hp":
+			var amt := int(option.get("amount", 5))
+			player.max_hp += amt
+			player.hp_changed.emit(player.current_hp, player.max_hp)
+			var healed := player.heal(amt)
+			return "Max HP +%d and healed %d HP." % [amt, healed]
+		&"heal":
+			var amt := int(option.get("amount", 10))
+			var healed := player.heal(amt)
+			return "Recovered +%d HP (%d/%d)." % [healed, player.current_hp, player.max_hp]
+		&"crit":
+			var amt := float(option.get("amount", 0.04))
+			player.crit_chance = clampf(player.crit_chance + amt, 0.0, 0.90)
+			return "Crit chance increased to %d%%." % roundi(player.crit_chance * 100.0)
+		&"gold":
+			var amt := int(option.get("amount", 10))
+			player.add_gold(amt)
+			return "Collected +%d Gold (Total %dG)." % [amt, player.gold]
+		&"symbol_weight":
+			var sym_id: StringName = option.get("symbol_id", &"sword")
+			var sym_name: String = String(option.get("symbol_name", "Sword"))
+			var amt := float(option.get("amount", 4.0))
+			if prob_config != null:
+				prob_config.add_weight_modifier(sym_id, amt)
+			return "%s reel probability boosted (+%.0f weight)." % [sym_name, amt]
+		&"luck_diamond":
+			var amt := float(option.get("amount", 5.0))
+			player.luck += 1
+			if prob_config != null:
+				prob_config.add_weight_modifier(&"diamond", amt)
+			return "+1 Luck and boosted Diamond reel probability."
+		&"item_drop":
+			var item := option.get("item") as ItemData
+			if item != null and inventory != null:
+				if inventory.add_item(item):
+					return "Collected [%s] %s in Backpack." % [item.get_rarity_name(), item.display_name]
+				player.add_gold(item.gold_value)
+				return "Backpack full: salvaged %s for +%dG." % [item.display_name, item.gold_value]
+
+	return "Reward claimed."

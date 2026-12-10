@@ -1,5 +1,46 @@
 # SLOTBOUND Development Log
 
+## Phase 5: Inventory and Equipment (Completed: 2026-12-10)
+
+### Completed Features
+- **Item Data Model, Categories, & Rarities (`scripts/inventory/`, `resources/items/`):** Implemented `ItemData` (`item_data.gd`), `ItemCatalog` (`item_catalog.gd`), 10 new pixel-art item/bag icons, and 13 `.tres` item definitions spanning all 4 categories (`WEAPON`, `ARMOR`, `ACCESSORY`, `CONSUMABLE`) and all 4 rarity levels (`COMMON`, `UNCOMMON`, `RARE`, `EPIC`) with verified WCAG AA rarity colors paired with bracketed text labels.
+- **Inventory & Equipment Manager (`inventory_manager.gd`):** Implemented 12-slot backpack storage and 5 active loadout slots (`Weapon`, `Armor`, `Accessory 1`, `Accessory 2`, `Consumable`) with equip/unequip displacement swapping and single-use consumable activation (`Heal`, `Block`, `Next-Attack Crit Buff`).
+- **Live Stat & Slot Probability Integration:** Connected `InventoryManager` directly to `CombatantState.apply_equipment_bonuses()` (`Attack`, `Defense`, `Max HP`, `Heal Power`, `Crit Chance`) and `SlotProbabilityConfig.set_equipment_weight_modifiers()` (`Sword`, `Shield`, `Heart`, `Gold`, `Lightning`, `Potion`, `Diamond`, `Wild` weights) while preserving independent Phase 4 run-reward modifiers.
+- **Mobile-First Equipment Bar, Inventory Modal & Tooltips:** Upgraded `BottomEquipmentBar` (`bottom_equipment_bar.gd`), added the `44x48` `Bag` button to `TopHud`, and built `InventoryModal` (`scenes/ui/inventory_modal.tscn`, `scripts/ui/inventory_modal.gd`) featuring persistent inline touch tooltips, desktop `tooltip_text`, `>=44x44` focusable buttons, empty-bag state feedback, and `Esc` closing.
+- **Loot Drops in Rewards & Treasure Chests:** Integrated rarity-filtered equipment and consumable drops into post-battle `RewardGenerator` choices (Uncommon+ on Elites, Rare+ on Bosses) and Treasure Chest Gear Vault options.
+- **Automated Inventory Verification:** Added `test/test_phase5_inventory.gd` verifying all 13 catalog items, rarity roll filters, stat and slot probability recalculation, consumable activation, live `InventoryModal` UI click-through, and post-battle item drop collection.
+
+### Known Issues
+- None blocking Phase 5.
+
+### Pending Tasks (Upcoming Phases)
+- **Phase 6 (Relics and Slot Machine Manipulation):** Passive relic collection, symbol manipulation, reel hold and reroll mechanics, luck modifiers, special jackpot effects, and build synergies.
+- **Phase 7 to Phase 11:** Enemy/boss variety & status effects & animations, expanded merchant shop buying/selling economy, persistent save & hub meta-progression, final art/audio polish, and Android export optimization.
+
+---
+
+## Phase 4: Gameplay Progression (Completed: 2026-12-10)
+
+### Completed Features
+- **Repository Documentation & Phase 3 Upload:** Authored `README.md` and pushed Phase 3 + documentation (`3e0181d`) to `https://github.com/wiwiwinter/Slotbound-pixel_game` (`main` branch).
+- **Enemy Ranks & Event Sprites (`assets/sprites/`, `resources/combat/`):** Generated 8 new replaceable pixel-art sprites and authored `CombatStatsData` `.tres` definitions for Normal enemies (`Ash Cultist`, `Canyon Stalker`, plus `Dune Raider`), Elite enemies (`Iron Executioner`, `Gilded Reaver`), the Floor Boss (`Skullvault Warden`), and non-combat encounters (`Gilded Reliquary` Treasure, `Wandering Broker` Merchant, `Sanctuary Brazier` Rest).
+- **Randomized Dungeon & Difficulty Generator (`encounter_node_data.gd`, `dungeon_generator.gd`):** Implemented an 8-stage-per-floor roguelike structure (`Stage 1` vanguard Normal enemies, `Stages 2..6` randomized distinct branching paths across Normal, Elite, Treasure, Merchant, and Rest, `Stage 7` guaranteed Rest/Merchant prep alongside Elite/Treasure risk, and `Stage 8` Floor Boss) with progressive HP/Attack/Defense/Gold scaling across stages and floors without mutating `.tres` assets.
+- **Reward Selection & Non-Combat Encounters (`reward_generator.gd`, `run_progression_controller.gd`):**
+  - *Post-Battle Rewards:* Three randomized choices from 7 reward archetypes (`+Attack`, `+Defense`, `+Max HP & Heal`, `+Heal`, `+Crit %`, `+Gold`, and `+Symbol Reel Weight`) with higher scaling on Elite and Boss victories.
+  - *Treasure, Merchant, and Rest Events:* Interactive options for coin coffers, vitality chalices, luck/Diamond reel attunement, Gold-based Merchant upgrades (with affordability disables and a `0G` scavenge fallback preventing soft-locks), and campfire healing or weapon/shield tempering.
+  - *Multi-Floor Continuation & Run Reset:* Defeating the Stage `8/8` Boss advances the player to Floor 2+ with preserved stats/Gold and a 20% floor-transition heal; Run Defeat presents full floor/stage/encounter stats and a `Start New Run` reset.
+- **Responsive Progression UI:** Integrated `RunProgressionController` and `288x44` wrapping keyboard-focusable `ChoiceButtonsBox` controls into `BattleScreen`, `TopHud` (`FL X`, `Stage Y/8`, `Boss in Z` / `Boss Fight!`), and `BattleArena` while keeping `set_progression_enabled(false)` single-battle mode intact.
+- **Automated Progression Verification:** Added `test/test_phase4_progression.gd` verifying all 6 encounter types, randomized distribution, progressive difficulty scaling, reward/event math, a full live UI run clearing all 8 stages of Floor 1 into Floor 2, and Floor 2 Run Defeat reset.
+
+### Known Issues
+- None blocking Phase 4.
+
+### Pending Tasks (Upcoming Phases)
+- **Phase 5 (Inventory and Equipment):** Collectible and equippable weapons, armor, accessories, consumables, rarity tiers, equipment stat & slot-probability bonuses, and item tooltips.
+- **Phase 6 to Phase 11:** Relics & hold/reroll reel manipulation, enemy/boss variety & status effects, expanded merchant shop buying/selling economy, persistent save & hub meta-progression, final art/audio polish, and Android export optimization.
+
+---
+
 ## Phase 3: Combat System (Completed: 2026-12-10)
 
 ### Completed Features

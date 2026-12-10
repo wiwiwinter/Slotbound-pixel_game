@@ -1,0 +1,183 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/inventory_modal.gd" id="1_script"]
+
+[node name="InventoryModal" type="ColorRect"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.05, 0.04, 0.07, 0.88)
+script = ExtResource("1_script")
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="InventoryCard" type="PanelContainer" parent="Center"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(324, 0)
+layout_mode = 2
+
+[node name="CardVBox" type="VBoxContainer" parent="Center/InventoryCard"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="HeaderRow" type="HBoxContainer" parent="Center/InventoryCard/CardVBox"]
+layout_mode = 2
+
+[node name="TitleLabel" type="Label" parent="Center/InventoryCard/CardVBox/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 13
+text = "Loadout & Backpack"
+
+[node name="BagCountLabel" type="Label" parent="Center/InventoryCard/CardVBox/HeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Bag 1/12"
+
+[node name="EquipSectionLabel" type="Label" parent="Center/InventoryCard/CardVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "Equipped (Weapon, Armor, 2x Acc, Belt):"
+
+[node name="EquippedRow" type="HBoxContainer" parent="Center/InventoryCard/CardVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6
+alignment = 1
+
+[node name="EqBtn0" type="Button" parent="Center/InventoryCard/CardVBox/EquippedRow"]
+custom_minimum_size = Vector2(54, 46)
+layout_mode = 2
+focus_mode = 2
+text = "W"
+icon_alignment = 1
+expand_icon = true
+
+[node name="EqBtn1" type="Button" parent="Center/InventoryCard/CardVBox/EquippedRow"]
+custom_minimum_size = Vector2(54, 46)
+layout_mode = 2
+focus_mode = 2
+text = "A"
+icon_alignment = 1
+expand_icon = true
+
+[node name="EqBtn2" type="Button" parent="Center/InventoryCard/CardVBox/EquippedRow"]
+custom_minimum_size = Vector2(54, 46)
+layout_mode = 2
+focus_mode = 2
+text = "R1"
+icon_alignment = 1
+expand_icon = true
+
+[node name="EqBtn3" type="Button" parent="Center/InventoryCard/CardVBox/EquippedRow"]
+custom_minimum_size = Vector2(54, 46)
+layout_mode = 2
+focus_mode = 2
+text = "R2"
+icon_alignment = 1
+expand_icon = true
+
+[node name="EqBtn4" type="Button" parent="Center/InventoryCard/CardVBox/EquippedRow"]
+custom_minimum_size = Vector2(54, 46)
+layout_mode = 2
+focus_mode = 2
+text = "C"
+icon_alignment = 1
+expand_icon = true
+
+[node name="BagSectionLabel" type="Label" parent="Center/InventoryCard/CardVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "Backpack Items:"
+
+[node name="EmptyBagLabel" type="Label" parent="Center/InventoryCard/CardVBox"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(296, 48)
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "Backpack is empty. Win battles or open chests to collect gear."
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 2
+
+[node name="BagScroll" type="ScrollContainer" parent="Center/InventoryCard/CardVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 102)
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="BagGrid" type="GridContainer" parent="Center/InventoryCard/CardVBox/BagScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 6
+columns = 4
+
+[node name="TooltipPanel" type="PanelContainer" parent="Center/InventoryCard/CardVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 82)
+layout_mode = 2
+
+[node name="TooltipVBox" type="VBoxContainer" parent="Center/InventoryCard/CardVBox/TooltipPanel"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="TooltipTitleLabel" type="Label" parent="Center/InventoryCard/CardVBox/TooltipPanel/TooltipVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "[Common] Rusted Broadsword (Weapon)"
+autowrap_mode = 2
+
+[node name="TooltipStatsLabel" type="Label" parent="Center/InventoryCard/CardVBox/TooltipPanel/TooltipVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "+1 Atk"
+autowrap_mode = 2
+
+[node name="TooltipDescLabel" type="Label" parent="Center/InventoryCard/CardVBox/TooltipPanel/TooltipVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(284, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+text = "Worn iron blade carried by dungeon vanguards."
+autowrap_mode = 2
+
+[node name="ActionRow" type="HBoxContainer" parent="Center/InventoryCard/CardVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+alignment = 1
+
+[node name="PrimaryActionButton" type="Button" parent="Center/InventoryCard/CardVBox/ActionRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(96, 44)
+layout_mode = 2
+focus_mode = 2
+text = "Equip"
+
+[node name="SecondaryActionButton" type="Button" parent="Center/InventoryCard/CardVBox/ActionRow"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(92, 44)
+layout_mode = 2
+focus_mode = 2
+text = "Unequip"
+
+[node name="CloseInventoryButton" type="Button" parent="Center/InventoryCard/CardVBox/ActionRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(96, 44)
+layout_mode = 2
+focus_mode = 2
+text = "Close (Esc)"

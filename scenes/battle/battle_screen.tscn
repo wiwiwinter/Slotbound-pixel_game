@@ -6,6 +6,9 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/slot_machine_panel.tscn" id="4_slot"]
 [ext_resource type="PackedScene" path="res://scenes/ui/bottom_equipment_bar.tscn" id="5_gear"]
 [ext_resource type="Script" path="res://scripts/combat/battle_combat_controller.gd" id="6_combat"]
+[ext_resource type="Script" path="res://scripts/progression/run_progression_controller.gd" id="7_prog"]
+[ext_resource type="Script" path="res://scripts/inventory/inventory_manager.gd" id="8_inv_mgr"]
+[ext_resource type="PackedScene" path="res://scenes/ui/inventory_modal.tscn" id="9_inv_modal"]
 
 [node name="BattleScreen" type="Control"]
 layout_mode = 3
@@ -19,6 +22,14 @@ script = ExtResource("1_script")
 [node name="BattleCombatController" type="Node" parent="."]
 unique_name_in_owner = true
 script = ExtResource("6_combat")
+
+[node name="RunProgressionController" type="Node" parent="."]
+unique_name_in_owner = true
+script = ExtResource("7_prog")
+
+[node name="InventoryManager" type="Node" parent="."]
+unique_name_in_owner = true
+script = ExtResource("8_inv_mgr")
 
 [node name="VoidBackground" type="ColorRect" parent="."]
 layout_mode = 1
@@ -153,27 +164,61 @@ grow_vertical = 2
 
 [node name="OutcomeCard" type="PanelContainer" parent="OutcomeOverlay/OutcomeCenter"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(304, 0)
+custom_minimum_size = Vector2(312, 0)
 layout_mode = 2
 
 [node name="OutcomeVBox" type="VBoxContainer" parent="OutcomeOverlay/OutcomeCenter/OutcomeCard"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 8
 
 [node name="OutcomeTitleLabel" type="Label" parent="OutcomeOverlay/OutcomeCenter/OutcomeCard/OutcomeVBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 13
 text = "Victory!"
 horizontal_alignment = 1
 
 [node name="OutcomeBodyLabel" type="Label" parent="OutcomeOverlay/OutcomeCenter/OutcomeCard/OutcomeVBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(280, 0)
+custom_minimum_size = Vector2(288, 0)
 layout_mode = 2
 theme_override_font_sizes/font_size = 10
 text = "Battle summary"
 horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="ChoiceButtonsBox" type="VBoxContainer" parent="OutcomeOverlay/OutcomeCenter/OutcomeCard/OutcomeVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ChoiceBtn0" type="Button" parent="OutcomeOverlay/OutcomeCenter/OutcomeCard/OutcomeVBox/ChoiceButtonsBox"]
+custom_minimum_size = Vector2(288, 44)
+layout_mode = 2
+focus_mode = 2
+text = "Option 1"
+autowrap_mode = 2
+
+[node name="ChoiceBtn1" type="Button" parent="OutcomeOverlay/OutcomeCenter/OutcomeCard/OutcomeVBox/ChoiceButtonsBox"]
+custom_minimum_size = Vector2(288, 44)
+layout_mode = 2
+focus_mode = 2
+text = "Option 2"
+autowrap_mode = 2
+
+[node name="ChoiceBtn2" type="Button" parent="OutcomeOverlay/OutcomeCenter/OutcomeCard/OutcomeVBox/ChoiceButtonsBox"]
+custom_minimum_size = Vector2(288, 44)
+layout_mode = 2
+focus_mode = 2
+text = "Option 3"
+autowrap_mode = 2
+
+[node name="ChoiceBtn3" type="Button" parent="OutcomeOverlay/OutcomeCenter/OutcomeCard/OutcomeVBox/ChoiceButtonsBox"]
+custom_minimum_size = Vector2(288, 44)
+layout_mode = 2
+focus_mode = 2
+text = "Option 4"
 autowrap_mode = 2
 
 [node name="RestartBattleButton" type="Button" parent="OutcomeOverlay/OutcomeCenter/OutcomeCard/OutcomeVBox"]
@@ -182,3 +227,8 @@ custom_minimum_size = Vector2(148, 46)
 layout_mode = 2
 focus_mode = 2
 text = "New Battle"
+
+[node name="InventoryModal" parent="." instance=ExtResource("9_inv_modal")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1

@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/items/acc_diamond_loupe.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_script")
+item_id = &"diamond_loupe"
+display_name = "Highroller Loupe"
+category = 2
+rarity = 3
+icon = ExtResource("2_icon")
+description = "Prismatic lens drawing rare Diamond and Wild symbols into alignment."
+bonus_attack = 2
+bonus_defense = 0
+bonus_max_hp = 0
+bonus_heal_power = 0
+bonus_crit_chance = 0.08
+symbol_weight_bonuses = {
+"diamond": 7.0,
+"wild": 3.0
+}
+use_heal = 0
+use_block = 0
+use_bonus_crit = 0.0
+gold_value = 55

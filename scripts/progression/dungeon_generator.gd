@@ -1,0 +1,243 @@
+class_name DungeonGenerator
+extends RefCounted
+
+const NORMAL_ENEMY_PATHS := [
+	"res://resources/combat/enemy_dune_raider.tres",
+	"res://resources/combat/enemy_ash_cultist.tres",
+	"res://resources/combat/enemy_canyon_stalker.tres",
+]
+
+const ELITE_ENEMY_PATHS := [
+	"res://resources/combat/enemy_iron_executioner.tres",
+	"res://resources/combat/enemy_gilded_reaver.tres",
+]
+
+const BOSS_ENEMY_PATHS := [
+	"res://resources/combat/enemy_skullvault_warden.tres",
+]
+
+const EVENT_SPRITE_PATHS := {
+	EncounterNodeData.EncounterType.TREASURE: "res://assets/sprites/events/event_treasure.png",
+	EncounterNodeData.EncounterType.MERCHANT: "res://assets/sprites/events/event_merchant.png",
+	EncounterNodeData.EncounterType.REST: "res://assets/sprites/events/event_rest.png",
+}
+
+var _normal_pool: Array[CombatStatsData] = []
+var _elite_pool: Array[CombatStatsData] = []
+var _boss_pool: Array[CombatStatsData] = []
+var _event_sprites: Dictionary = {}
+
+
+func _init() -> void:
+	_load_pools()
+
+
+func _load_pools() -> void:
+	for p in NORMAL_ENEMY_PATHS:
+		var res := load(p) as CombatStatsData
+		if res != null:
+			_normal_pool.append(res)
+	for p in ELITE_ENEMY_PATHS:
+		var res := load(p) as CombatStatsData
+		if res != null:
+			_elite_pool.append(res)
+	for p in BOSS_ENEMY_PATHS:
+		var res := load(p) as CombatStatsData
+		if res != null:
+			_boss_pool.append(res)
+	for et in EVENT_SPRITE_PATHS.keys():
+		var tex := load(EVENT_SPRITE_PATHS[et]) as Texture2D
+		if tex != null:
+			_event_sprites[et] = tex
+
+
+static func compute_difficulty_multiplier(floor_num: int, stage_idx: int) -> float:
+	var floor_factor := 1.0 + float(maxi(0, floor_num - 1)) * 0.35
+	var stage_factor := 1.0 + float(maxi(0, stage_idx - 1)) * 0.06
+	return floor_factor * stage_factor
+
+
+func create_opening_encounter(
+	floor_num: int,
+	total_stages: int,
+	rng: RandomNumberGenerator,
+	use_default_vanguard: bool = false
+) -> EncounterNodeData:
+	if use_default_vanguard and not _normal_pool.is_empty():
+		return build_encounter_of_type(
+			EncounterNodeData.EncounterType.NORMAL, floor_num, 1, total_stages, rng, 0
+		)
+	return build_encounter_of_type(
+		EncounterNodeData.EncounterType.NORMAL, floor_num, 1, total_stages, rng
+	)
+
+
+func generate_stage_choices(
+	floor_num: int,
+	stage_idx: int,
+	total_stages: int,
+	rng: RandomNumberGenerator,
+	choice_count: int = 2
+) -> Array[EncounterNodeData]:
+	var choices: Array[EncounterNodeData] = []
+
+	# Opening stage of a new floor offers distinct Normal vanguard enemies.
+	if stage_idx <= 1 and not _normal_pool.is_empty():
+		var first_idx := rng.randi_range(0, _normal_pool.size() - 1)
+		choices.append(
+			build_encounter_of_type(
+				EncounterNodeData.EncounterType.NORMAL, floor_num, 1, total_stages, rng, first_idx
+			)
+		)
+		if choice_count > 1 and _normal_pool.size() > 1:
+			var second_idx := (first_idx + 1) % _normal_pool.size()
+			choices.append(
+				build_encounter_of_type(
+					EncounterNodeData.EncounterType.NORMAL, floor_num, 1, total_stages, rng, second_idx
+				)
+			)
+		return choices
+
+	# Final stage of every floor is always the Boss encounter.
+	if stage_idx >= total_stages:
+		choices.append(
+			build_encounter_of_type(
+				EncounterNodeData.EncounterType.BOSS, floor_num, stage_idx, total_stages, rng
+			)
+		)
+		return choices
+
+	# Pre-boss stage guarantees a recovery/prep option alongside a high-reward option.
+	if stage_idx == total_stages - 1:
+		var prep_type := (
+			EncounterNodeData.EncounterType.REST
+			if rng.randf() < 0.6
+			else EncounterNodeData.EncounterType.MERCHANT
+		)
+		var risk_type := (
+			EncounterNodeData.EncounterType.ELITE
+			if rng.randf() < 0.55
+			else EncounterNodeData.EncounterType.TREASURE
+		)
+		choices.append(build_encounter_of_type(prep_type, floor_num, stage_idx, total_stages, rng))
+		if choice_count > 1:
+			choices.append(build_encounter_of_type(risk_type, floor_num, stage_idx, total_stages, rng))
+		return choices
+
+	var picked_types: Array[int] = []
+	var desired := maxi(1, choice_count)
+	for _i in range(desired):
+		var et := _roll_weighted_type(stage_idx, picked_types, rng)
+		picked_types.append(et)
+		choices.append(build_encounter_of_type(et, floor_num, stage_idx, total_stages, rng))
+
+	return choices
+
+
+func _roll_weighted_type(
+	stage_idx: int,
+	excluded_types: Array[int],
+	rng: RandomNumberGenerator
+) -> EncounterNodeData.EncounterType:
+	var weights := [
+		{"type": EncounterNodeData.EncounterType.NORMAL, "w": 38.0},
+		{"type": EncounterNodeData.EncounterType.ELITE, "w": 18.0 if stage_idx >= 3 else 0.0},
+		{"type": EncounterNodeData.EncounterType.TREASURE, "w": 15.0},
+		{"type": EncounterNodeData.EncounterType.MERCHANT, "w": 14.0},
+		{"type": EncounterNodeData.EncounterType.REST, "w": 15.0},
+	]
+
+	var total := 0.0
+	for entry in weights:
+		if not excluded_types.has(entry["type"]):
+			total += float(entry["w"])
+
+	if total <= 0.0:
+		return EncounterNodeData.EncounterType.NORMAL
+
+	var roll := rng.randf_range(0.0, total)
+	var acc := 0.0
+	for entry in weights:
+		var w := float(entry["w"])
+		if w <= 0.0 or excluded_types.has(entry["type"]):
+			continue
+		acc += w
+		if roll <= acc:
+			return entry["type"]
+
+	return EncounterNodeData.EncounterType.NORMAL
+
+
+func build_encounter_of_type(
+	enc_type: EncounterNodeData.EncounterType,
+	floor_num: int,
+	stage_idx: int,
+	total_stages: int,
+	rng: RandomNumberGenerator,
+	fixed_pool_index: int = -1
+) -> EncounterNodeData:
+	var node := EncounterNodeData.new()
+	node.floor_number = maxi(1, floor_num)
+	node.stage_index = maxi(1, stage_idx)
+	node.total_stages = maxi(2, total_stages)
+	node.encounter_type = enc_type
+	node.difficulty_scale = compute_difficulty_multiplier(node.floor_number, node.stage_index)
+
+	match enc_type:
+		EncounterNodeData.EncounterType.NORMAL:
+			var base := _pick_from_pool(_normal_pool, rng, fixed_pool_index)
+			node.enemy_stats = _scale_enemy_stats(base, node.difficulty_scale)
+			node.title = node.enemy_stats.display_name
+			node.subtitle = "Normal Skirmish"
+			node.gold_reward = roundi(12.0 * (1.0 + float(node.floor_number - 1) * 0.25))
+		EncounterNodeData.EncounterType.ELITE:
+			var base := _pick_from_pool(_elite_pool, rng, fixed_pool_index)
+			node.enemy_stats = _scale_enemy_stats(base, node.difficulty_scale)
+			node.title = node.enemy_stats.display_name
+			node.subtitle = "Elite Champion"
+			node.gold_reward = roundi(24.0 * (1.0 + float(node.floor_number - 1) * 0.25))
+		EncounterNodeData.EncounterType.BOSS:
+			var boss_scale := 1.0 + float(maxi(0, node.floor_number - 1)) * 0.40
+			node.difficulty_scale = boss_scale
+			var base := _pick_from_pool(_boss_pool, rng, fixed_pool_index)
+			node.enemy_stats = _scale_enemy_stats(base, boss_scale)
+			node.title = node.enemy_stats.display_name
+			node.subtitle = "Floor %d Boss" % node.floor_number
+			node.gold_reward = roundi(45.0 * (1.0 + float(node.floor_number - 1) * 0.30))
+		EncounterNodeData.EncounterType.TREASURE:
+			node.title = "Gilded Reliquary"
+			node.subtitle = "Claim coins, vitality, or reel luck"
+			node.gold_reward = 0
+			node.event_sprite = _event_sprites.get(enc_type)
+		EncounterNodeData.EncounterType.MERCHANT:
+			node.title = "Wandering Broker"
+			node.subtitle = "Trade Gold for supplies and upgrades"
+			node.gold_reward = 0
+			node.event_sprite = _event_sprites.get(enc_type)
+		EncounterNodeData.EncounterType.REST:
+			node.title = "Sanctuary Brazier"
+			node.subtitle = "Recover HP or temper your gear"
+			node.gold_reward = 0
+			node.event_sprite = _event_sprites.get(enc_type)
+
+	return node
+
+
+func _pick_from_pool(
+	pool: Array[CombatStatsData],
+	rng: RandomNumberGenerator,
+	fixed_idx: int = -1
+) -> CombatStatsData:
+	if pool.is_empty():
+		return CombatStatsData.new()
+	if fixed_idx >= 0 and fixed_idx < pool.size():
+		return pool[fixed_idx]
+	return pool[rng.randi_range(0, pool.size() - 1)]
+
+
+func _scale_enemy_stats(base_stats: CombatStatsData, mult: float) -> CombatStatsData:
+	var copy := base_stats.duplicate() as CombatStatsData
+	copy.max_hp = maxi(1, roundi(float(base_stats.max_hp) * mult))
+	copy.base_attack = maxi(1, roundi(float(base_stats.base_attack) * mult))
+	copy.base_defense = maxi(0, roundi(float(base_stats.base_defense) * mult))
+	return copy

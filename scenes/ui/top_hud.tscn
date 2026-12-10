@@ -8,6 +8,7 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_skull_small.png" id="6_skull"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_swords.png" id="7_swords"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_book.png" id="8_book"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_bag.png" id="9_bag"]
 
 [node name="TopHud" type="PanelContainer"]
 custom_minimum_size = Vector2(0, 50)
@@ -18,7 +19,7 @@ script = ExtResource("1_script")
 
 [node name="Row" type="HBoxContainer" parent="."]
 layout_mode = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 5
 
 [node name="ScrollBadge" type="PanelContainer" parent="Row"]
 unique_name_in_owner = true
@@ -56,7 +57,7 @@ alignment = 1
 
 [node name="TopStats" type="HBoxContainer" parent="Row/StripPanel/StatsBox"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 6
 
 [node name="GoldGroup" type="HBoxContainer" parent="Row/StripPanel/StatsBox/TopStats"]
 layout_mode = 2
@@ -164,9 +165,20 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 10
 text = "Boss in 4"
 
+[node name="BagButton" type="Button" parent="Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(44, 48)
+layout_mode = 2
+focus_mode = 2
+tooltip_text = "Open Inventory & Equipment"
+text = "Bag"
+icon = ExtResource("9_bag")
+icon_alignment = 1
+vertical_icon_alignment = 0
+
 [node name="GuideButton" type="Button" parent="Row"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(46, 48)
+custom_minimum_size = Vector2(44, 48)
 layout_mode = 2
 focus_mode = 2
 tooltip_text = "Open Symbol Guide"

@@ -2,53 +2,12 @@ extends PanelContainer
 class_name BottomEquipmentBar
 
 signal slot_selected(slot_index: int, slot_data: Dictionary)
+signal inventory_drawer_requested(preferred_slot: int)
 
 enum ViewState { LOADING, READY, EMPTY, ERROR }
 
-const PROTOTYPE_SLOTS := [
-	{
-		"slot_type": "Weapon",
-		"name": "Rusted Broadsword",
-		"icon": "res://assets/sprites/ui/gear_sword.png",
-		"occupied": true,
-		"note": "Placeholder gear (Stats active in Phase 5)",
-	},
-	{
-		"slot_type": "Armor",
-		"name": "Brigandine Coat",
-		"icon": "res://assets/sprites/ui/gear_armor.png",
-		"occupied": true,
-		"note": "Placeholder gear (Stats active in Phase 5)",
-	},
-	{
-		"slot_type": "Helm",
-		"name": "Iron Visor",
-		"icon": "res://assets/sprites/ui/gear_helm.png",
-		"occupied": true,
-		"note": "Placeholder gear (Stats active in Phase 5)",
-	},
-	{
-		"slot_type": "Relic",
-		"name": "Bone Luck Die",
-		"icon": "res://assets/sprites/ui/gear_relic.png",
-		"occupied": true,
-		"note": "Placeholder relic (Effects active in Phase 6)",
-	},
-	{
-		"slot_type": "Consumable",
-		"name": "Crimson Vial x1",
-		"icon": "res://assets/sprites/ui/gear_potion.png",
-		"occupied": true,
-		"note": "Placeholder item (Use active in Phase 5)",
-	},
-	{
-		"slot_type": "Empty",
-		"name": "Open Gear Slot",
-		"icon": "",
-		"occupied": false,
-		"note": "Empty state: Collect gear in Phase 5 to equip here",
-	},
-]
+const EMPTY_GLYPHS := ["W", "A", "R1", "R2", "C", "Bag"]
+const BAG_ICON_PATH := "res://assets/sprites/ui/icon_bag.png"
 
 @onready var slots_row: HBoxContainer = %SlotsRow
 @onready var inspector_panel: PanelContainer = %InspectorPanel
@@ -59,12 +18,31 @@ var slot_buttons: Array[Button] = []
 var selected_index: int = 0
 var current_state: ViewState = ViewState.READY
 
+var _inventory: InventoryManager = null
+var _bag_icon: Texture2D = null
+var _last_tapped_index: int = -1
+
 
 func _ready() -> void:
+	_bag_icon = load(BAG_ICON_PATH) as Texture2D
 	_apply_styles()
 	_setup_buttons()
-	select_slot(0)
+	refresh_from_inventory()
+	select_slot(0, false)
 	set_view_state(ViewState.READY)
+
+
+func bind_inventory(inventory: InventoryManager) -> void:
+	if _inventory != null and _inventory.inventory_changed.is_connected(_on_inventory_changed):
+		_inventory.inventory_changed.disconnect(_on_inventory_changed)
+	_inventory = inventory
+	if _inventory != null:
+		_inventory.inventory_changed.connect(_on_inventory_changed)
+	refresh_from_inventory()
+
+
+func _on_inventory_changed() -> void:
+	refresh_from_inventory()
 
 
 func _apply_styles() -> void:
@@ -85,41 +63,117 @@ func _setup_buttons() -> void:
 	for idx in range(slots_row.get_child_count()):
 		var btn := slots_row.get_child(idx) as Button
 		slot_buttons.append(btn)
-		var entry: Dictionary = PROTOTYPE_SLOTS[idx]
-		if entry["occupied"] and not String(entry["icon"]).is_empty():
-			btn.icon = load(entry["icon"]) as Texture2D
-			btn.text = ""
+		btn.pressed.connect(func() -> void: _on_slot_button_pressed(idx))
+
+
+func _on_slot_button_pressed(idx: int) -> void:
+	var is_repeat_tap := (idx == _last_tapped_index)
+	_last_tapped_index = idx
+	select_slot(idx, true)
+	if is_repeat_tap:
+		inventory_drawer_requested.emit(idx)
+
+
+func refresh_from_inventory() -> void:
+	if slot_buttons.is_empty():
+		return
+	for idx in range(slot_buttons.size()):
+		var btn := slot_buttons[idx]
+		if idx < InventoryManager.EQUIP_SLOT_COUNT:
+			var item := _inventory.get_equipped_item(idx) if _inventory != null else null
+			if item != null:
+				btn.icon = item.icon
+				btn.text = ""
+				btn.tooltip_text = item.format_full_tooltip()
+			else:
+				btn.icon = null
+				btn.text = EMPTY_GLYPHS[idx]
+				btn.tooltip_text = "%s Slot (Empty)\nOpen Bag to equip gear." % InventoryManager.SLOT_TITLES[idx]
 		else:
-			btn.icon = null
-			btn.text = "+"
-		btn.pressed.connect(func() -> void: select_slot(idx))
+			var bag_count := _inventory.backpack.size() if _inventory != null else 0
+			btn.icon = _bag_icon
+			btn.text = str(bag_count) if bag_count > 0 else ""
+			btn.tooltip_text = "Backpack (%d/%d items)\nTap twice or press Bag in Top HUD to manage gear." % [
+				bag_count,
+				_inventory.max_backpack_size if _inventory != null else 12,
+			]
+
+	if current_state == ViewState.READY:
+		_update_inspector_text()
+		_refresh_tab_styles()
 
 
-func select_slot(index: int) -> void:
-	if index < 0 or index >= PROTOTYPE_SLOTS.size():
+func select_slot(index: int, emit_sig: bool = true) -> void:
+	if index < 0 or index >= slot_buttons.size():
 		return
 	selected_index = index
 	_refresh_tab_styles()
-	var entry: Dictionary = PROTOTYPE_SLOTS[selected_index]
-	capacity_label.text = "5/6"
-	if entry["occupied"]:
-		detail_label.text = "%s: %s [%s]" % [entry["slot_type"], entry["name"], entry["note"]]
-	else:
-		detail_label.text = "%s" % entry["note"]
-	slot_selected.emit(selected_index, entry)
+	var info := _update_inspector_text()
+	if emit_sig:
+		slot_selected.emit(selected_index, info)
 
 
 func clear_selection_preview() -> void:
 	selected_index = -1
+	_last_tapped_index = -1
 	_refresh_tab_styles()
-	detail_label.text = "Tap or Tab+Enter a stone slot to inspect gear."
+	detail_label.text = "Tap a stone slot to inspect gear, or tap Bag to equip items."
+
+
+func _update_inspector_text() -> Dictionary:
+	var eq_count := _inventory.get_occupied_equip_count() if _inventory != null else 0
+	var bag_count := _inventory.backpack.size() if _inventory != null else 0
+	capacity_label.text = "%d/5" % eq_count
+
+	if selected_index < 0:
+		detail_label.text = "Tap a stone slot to inspect gear, or tap Bag to equip items."
+		return {}
+
+	if selected_index == 5:
+		var bag_note := "Backpack: %d/%d stored (Tap again or Top Bag to open)" % [
+			bag_count,
+			_inventory.max_backpack_size if _inventory != null else 12,
+		]
+		detail_label.text = bag_note
+		return {"slot_type": "Backpack", "occupied": bag_count > 0, "note": bag_note}
+
+	var slot_title: String = InventoryManager.SLOT_TITLES[selected_index]
+	var item := _inventory.get_equipped_item(selected_index) if _inventory != null else null
+	if item != null:
+		var text := "[%s] %s: %s" % [
+			item.get_rarity_name(),
+			item.display_name,
+			item.format_stat_summary(),
+		]
+		detail_label.text = text
+		return {
+			"slot_type": slot_title,
+			"name": item.display_name,
+			"occupied": true,
+			"item": item,
+			"note": text,
+		}
+
+	var empty_text := "%s: Empty slot (Open Bag to equip)" % slot_title
+	detail_label.text = empty_text
+	return {"slot_type": slot_title, "name": "Empty", "occupied": false, "note": empty_text}
 
 
 func _refresh_tab_styles() -> void:
 	for idx in range(slot_buttons.size()):
 		var btn := slot_buttons[idx]
-		var occupied: bool = PROTOTYPE_SLOTS[idx]["occupied"]
 		var is_active := idx == selected_index
+		var occupied := false
+		var rarity_border := UIPalette.BORDER_IRON_DARK
+
+		if idx < InventoryManager.EQUIP_SLOT_COUNT:
+			var item := _inventory.get_equipped_item(idx) if _inventory != null else null
+			occupied = item != null
+			if item != null and item.rarity > ItemData.Rarity.COMMON:
+				rarity_border = item.get_rarity_color()
+		else:
+			occupied = _inventory != null and not _inventory.backpack.is_empty()
+
 		if is_active:
 			var active_box := UIPalette.make_pixel_box(
 				UIPalette.TAB_AMBER_ACTIVE, UIPalette.BORDER_IRON_DARK, 2, 2, 4, 4
@@ -130,7 +184,7 @@ func _refresh_tab_styles() -> void:
 		elif occupied:
 			btn.add_theme_stylebox_override(
 				"normal",
-				UIPalette.make_pixel_box(UIPalette.TAB_STONE_IDLE, UIPalette.BORDER_IRON_DARK, 2, 2, 4, 4)
+				UIPalette.make_pixel_box(UIPalette.TAB_STONE_IDLE, rarity_border, 2, 2, 4, 4)
 			)
 			btn.add_theme_stylebox_override(
 				"hover",
@@ -154,14 +208,13 @@ func set_view_state(state: ViewState, message: String = "") -> void:
 	slots_row.visible = state == ViewState.READY
 	match state:
 		ViewState.READY:
-			if selected_index >= 0:
-				select_slot(selected_index)
+			refresh_from_inventory()
 		ViewState.LOADING:
 			capacity_label.text = "--/--"
 			detail_label.text = message if not message.is_empty() else "Loading equipment loadout..."
 		ViewState.EMPTY:
 			capacity_label.text = "0/6"
-			detail_label.text = message if not message.is_empty() else "No equipment unlocked yet. Defeat enemies in Phase 5."
+			detail_label.text = message if not message.is_empty() else "No equipment unlocked yet."
 		ViewState.ERROR:
 			capacity_label.text = "ERR"
-			detail_label.text = message if not message.is_empty() else "Loadout error. Verify equipment icon assets."
+			detail_label.text = message if not message.is_empty() else "Loadout error. Verify item assets."

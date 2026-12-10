@@ -3,7 +3,11 @@ class_name BattleScreen
 
 enum LayoutMode { PORTRAIT_COMPACT, PORTRAIT_TABLET, WIDE_SPLIT }
 
+@export var progression_enabled: bool = true
+
 @onready var combat_controller: BattleCombatController = %BattleCombatController
+@onready var progression_controller: RunProgressionController = %RunProgressionController
+@onready var inventory_manager: InventoryManager = %InventoryManager
 @onready var outer_margin: MarginContainer = %OuterMargin
 @onready var portrait_stack: VBoxContainer = %PortraitStack
 @onready var split_row: HBoxContainer = %SplitRow
@@ -24,9 +28,12 @@ enum LayoutMode { PORTRAIT_COMPACT, PORTRAIT_TABLET, WIDE_SPLIT }
 @onready var outcome_card: PanelContainer = %OutcomeCard
 @onready var outcome_title_label: Label = %OutcomeTitleLabel
 @onready var outcome_body_label: Label = %OutcomeBodyLabel
+@onready var choice_buttons_box: VBoxContainer = %ChoiceButtonsBox
 @onready var restart_battle_button: Button = %RestartBattleButton
+@onready var inventory_modal: InventoryModal = %InventoryModal
 
 var current_layout_mode: LayoutMode = LayoutMode.PORTRAIT_COMPACT
+var choice_buttons: Array[Button] = []
 
 
 func _ready() -> void:
@@ -39,9 +46,32 @@ func _ready() -> void:
 		UIPalette.make_pixel_box(UIPalette.BG_HUD, UIPalette.FOCUS_GOLD, 2, 0, 10, 10)
 	)
 
+	choice_buttons.clear()
+	for idx in range(choice_buttons_box.get_child_count()):
+		var btn := choice_buttons_box.get_child(idx) as Button
+		choice_buttons.append(btn)
+		btn.pressed.connect(func() -> void: _on_progression_choice_pressed(idx))
+
 	top_hud.guide_requested.connect(open_guide)
+	top_hud.inventory_requested.connect(func() -> void: open_inventory(5))
 	close_guide_button.pressed.connect(close_guide)
 	restart_battle_button.pressed.connect(_on_restart_battle_pressed)
+
+	bottom_equipment_bar.bind_inventory(inventory_manager)
+	bottom_equipment_bar.inventory_drawer_requested.connect(open_inventory)
+
+	inventory_modal.bind_inventory(inventory_manager)
+	inventory_modal.closed.connect(_on_inventory_modal_closed)
+	inventory_modal.action_performed.connect(_on_inventory_action_performed)
+
+	inventory_manager.bind_targets(
+		combat_controller.player_state,
+		slot_machine_panel.probability_config
+	)
+	inventory_manager.inventory_changed.connect(_sync_hud_and_arena)
+	inventory_manager.item_consumed.connect(_on_item_consumed)
+
+	progression_controller.bind_inventory(inventory_manager)
 
 	slot_machine_panel.spin_started.connect(_on_slot_spin_started)
 	slot_machine_panel.spin_completed.connect(_on_slot_spin_completed)
@@ -51,24 +81,83 @@ func _ready() -> void:
 	combat_controller.round_resolved.connect(_on_round_resolved)
 	combat_controller.battle_ended.connect(_on_battle_ended)
 
+	progression_controller.run_started.connect(_on_run_started)
+	progression_controller.encounter_activated.connect(_on_encounter_activated)
+	progression_controller.modal_choices_ready.connect(_on_modal_choices_ready)
+	progression_controller.run_defeated.connect(_on_run_defeated)
+
 	resized.connect(_update_responsive_layout)
 	_update_responsive_layout()
 
-	# Re-sync initial battle state now that all sibling UI nodes have completed _ready().
-	combat_controller.start_new_battle(false)
+	if progression_enabled:
+		progression_controller.start_new_run(
+			combat_controller.player_state,
+			slot_machine_panel.probability_config,
+			true
+		)
+	else:
+		combat_controller.start_new_battle(false)
+		inventory_manager.reset_to_starter_loadout()
+
+
+func set_progression_enabled(enabled: bool) -> void:
+	progression_enabled = enabled
+	outcome_overlay.visible = false
+	choice_buttons_box.visible = false
+	if progression_enabled:
+		progression_controller.start_new_run(
+			combat_controller.player_state,
+			slot_machine_panel.probability_config,
+			true
+		)
+	else:
+		top_hud.update_progression_info(1, 1, 8)
+		combat_controller.start_new_battle(false)
+		inventory_manager.reset_to_starter_loadout()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
-		if guide_overlay.visible:
+		if inventory_modal.visible:
+			inventory_modal.close_modal()
+			get_viewport().set_input_as_handled()
+		elif guide_overlay.visible:
 			close_guide()
 			get_viewport().set_input_as_handled()
-		elif outcome_overlay.visible:
+		elif outcome_overlay.visible and restart_battle_button.visible:
 			_on_restart_battle_pressed()
 			get_viewport().set_input_as_handled()
 		elif bottom_equipment_bar.selected_index != -1:
 			bottom_equipment_bar.clear_selection_preview()
 			get_viewport().set_input_as_handled()
+
+
+func open_inventory(preferred_slot: int = 0) -> void:
+	if slot_machine_panel.is_spinning:
+		return
+	var can_use := (
+		combat_controller.player_state != null
+		and combat_controller.player_state.is_alive()
+	)
+	inventory_modal.open_modal(preferred_slot, can_use)
+
+
+func _on_inventory_modal_closed() -> void:
+	_sync_hud_and_arena()
+	top_hud.bag_button.grab_focus()
+
+
+func _on_inventory_action_performed(feedback_text: String) -> void:
+	slot_machine_panel.sfx_hooks.play_cue(&"win_pair")
+	if not feedback_text.is_empty() and not outcome_overlay.visible:
+		battle_arena.set_combat_banner(feedback_text)
+	_sync_hud_and_arena()
+
+
+func _on_item_consumed(_item: ItemData, summary_text: String) -> void:
+	slot_machine_panel.sfx_hooks.play_cue(&"combat_heal")
+	battle_arena.set_combat_banner(summary_text)
+	_sync_hud_and_arena()
 
 
 func open_guide() -> void:
@@ -92,17 +181,128 @@ func _on_slot_spin_completed(result: SlotSpinResult) -> void:
 	combat_controller.resolve_spin_turn(result)
 
 
+func _on_run_started(floor_num: int, stage_idx: int, total_stages: int) -> void:
+	top_hud.update_progression_info(floor_num, stage_idx, total_stages)
+
+
+func _on_encounter_activated(encounter: EncounterNodeData) -> void:
+	top_hud.update_progression_info(
+		encounter.floor_number,
+		encounter.stage_index,
+		encounter.total_stages
+	)
+	if encounter.is_combat_encounter():
+		outcome_overlay.visible = false
+		choice_buttons_box.visible = false
+		slot_machine_panel.set_combat_locked(false)
+		combat_controller.start_encounter_battle(encounter.enemy_stats)
+		battle_arena.set_combat_banner(
+			"Stage %d/%d (%s): %s" % [
+				encounter.stage_index,
+				encounter.total_stages,
+				encounter.get_type_tag(),
+				encounter.title,
+			]
+		)
+	else:
+		slot_machine_panel.set_combat_locked(true)
+		battle_arena.bind_non_combat_event(encounter, combat_controller.player_state)
+		_sync_hud_only()
+
+
+func _on_modal_choices_ready(
+	step: int,
+	title: String,
+	body: String,
+	button_entries: Array
+) -> void:
+	_sync_hud_only()
+	outcome_card.add_theme_stylebox_override(
+		"panel",
+		UIPalette.make_pixel_box(UIPalette.BG_HUD, UIPalette.FOCUS_GOLD, 2, 0, 10, 10)
+	)
+	outcome_title_label.text = title
+	outcome_title_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+	outcome_body_label.text = body
+
+	restart_battle_button.visible = false
+	choice_buttons_box.visible = true
+
+	var first_focus_btn: Button = null
+	for idx in range(choice_buttons.size()):
+		var btn := choice_buttons[idx]
+		if idx < button_entries.size():
+			var entry: Dictionary = button_entries[idx]
+			btn.visible = true
+			btn.text = String(entry.get("label", "Select"))
+			btn.disabled = not bool(entry.get("enabled", true))
+			if first_focus_btn == null and not btn.disabled:
+				first_focus_btn = btn
+		else:
+			btn.visible = false
+
+	outcome_overlay.visible = true
+	if first_focus_btn != null:
+		first_focus_btn.grab_focus()
+
+	if step == RunProgressionController.RunStep.REWARD_SELECTION:
+		slot_machine_panel.sfx_hooks.play_cue(&"battle_victory")
+
+
+func _on_progression_choice_pressed(option_index: int) -> void:
+	slot_machine_panel.sfx_hooks.play_cue(&"win_pair")
+	progression_controller.choose_modal_option(
+		option_index,
+		combat_controller.player_state,
+		slot_machine_panel.probability_config
+	)
+	_sync_hud_only()
+	if not outcome_overlay.visible and not slot_machine_panel.spin_button.disabled:
+		slot_machine_panel.spin_button.grab_focus()
+
+
+func _on_run_defeated(summary: Dictionary) -> void:
+	slot_machine_panel.set_combat_locked(true)
+	_sync_hud_and_arena()
+	slot_machine_panel.sfx_hooks.play_cue(&"battle_defeat")
+
+	outcome_card.add_theme_stylebox_override(
+		"panel",
+		UIPalette.make_pixel_box(UIPalette.BG_HUD, UIPalette.ACCENT_CRIMSON, 2, 0, 10, 10)
+	)
+	outcome_title_label.text = "Defeat"
+	outcome_title_label.add_theme_color_override("font_color", UIPalette.TEXT_HP)
+	outcome_body_label.text = (
+		"Fell on Floor %d, Stage %d/%d (Turn %d).\nEncounters Cleared: %d  |  Gold: %dG"
+		% [
+			int(summary.get("floor_number", 1)),
+			int(summary.get("stage_index", 1)),
+			int(summary.get("stages_per_floor", 8)),
+			int(summary.get("turns", 1)),
+			int(summary.get("encounters_cleared", 0)),
+			combat_controller.player_state.gold if combat_controller.player_state != null else 0,
+		]
+	)
+	choice_buttons_box.visible = false
+	restart_battle_button.visible = true
+	restart_battle_button.text = "Start New Run"
+	battle_arena.set_combat_banner("Run Ended on Floor %d" % int(summary.get("floor_number", 1)))
+	outcome_overlay.visible = true
+	restart_battle_button.grab_focus()
+
+
 func _on_battle_started(player: CombatantState, enemy: CombatantState) -> void:
 	outcome_overlay.visible = false
 	slot_machine_panel.set_combat_locked(false)
 	battle_arena.bind_combatants(player, enemy)
 	_sync_hud_and_arena()
-	battle_arena.set_combat_banner("Turn 1: Spin to engage")
+	if not progression_enabled:
+		battle_arena.set_combat_banner("Turn 1: Spin to engage")
 
 
 func _on_turn_updated(turn_num: int, enemy_intent: Dictionary) -> void:
 	battle_arena.set_enemy_intent_text(String(enemy_intent.get("display", "Next: Strike")))
-	if turn_num == 1:
+	if turn_num == 1 and not progression_enabled:
 		battle_arena.set_combat_banner("Turn 1: Spin to engage")
 	_sync_hud_and_arena()
 
@@ -133,11 +333,21 @@ func _on_battle_ended(is_victory: bool, summary: Dictionary) -> void:
 	slot_machine_panel.set_combat_locked(true)
 	_sync_hud_and_arena()
 
+	if progression_enabled:
+		progression_controller.on_combat_finished(
+			is_victory,
+			summary,
+			combat_controller.player_state
+		)
+		return
+
 	var border_col := UIPalette.FOCUS_GOLD if is_victory else UIPalette.ACCENT_CRIMSON
 	outcome_card.add_theme_stylebox_override(
 		"panel",
 		UIPalette.make_pixel_box(UIPalette.BG_HUD, border_col, 2, 0, 10, 10)
 	)
+	choice_buttons_box.visible = false
+	restart_battle_button.visible = true
 
 	if is_victory:
 		slot_machine_panel.sfx_hooks.play_cue(&"battle_victory")
@@ -177,18 +387,31 @@ func _on_battle_ended(is_victory: bool, summary: Dictionary) -> void:
 
 
 func _on_restart_battle_pressed() -> void:
-	var keep_gold := combat_controller.phase == BattleCombatController.BattlePhase.VICTORY
 	outcome_overlay.visible = false
-	combat_controller.start_new_battle(keep_gold)
+	if progression_enabled:
+		progression_controller.start_new_run(
+			combat_controller.player_state,
+			slot_machine_panel.probability_config,
+			false
+		)
+	else:
+		var keep_gold := combat_controller.phase == BattleCombatController.BattlePhase.VICTORY
+		combat_controller.start_new_battle(keep_gold)
 	slot_machine_panel.spin_button.grab_focus()
 
 
-func _sync_hud_and_arena() -> void:
+func _sync_hud_only() -> void:
 	var p := combat_controller.player_state
-	var e := combat_controller.enemy_state
 	if p != null:
 		top_hud.update_combat_stats(p.gold, p.current_hp, p.max_hp, p.block, p.luck)
-	battle_arena.refresh_vitals(p, e)
+
+
+func _sync_hud_and_arena() -> void:
+	_sync_hud_only()
+	if not progression_enabled or progression_controller.step == RunProgressionController.RunStep.IN_COMBAT:
+		battle_arena.refresh_vitals(combat_controller.player_state, combat_controller.enemy_state)
+	else:
+		battle_arena.refresh_vitals(combat_controller.player_state, null)
 
 
 func _refresh_guide_odds_text() -> void:
@@ -199,8 +422,17 @@ func _refresh_guide_odds_text() -> void:
 	for sym in cfg.symbols:
 		if sym != null:
 			odds_parts.append("%s %.0f%%" % [sym.display_name, cfg.get_probability_percent(sym.symbol_id)])
+	var p := combat_controller.player_state
+	var stats_line := ""
+	if p != null:
+		stats_line = "Hero Stats: %d Atk | %d Def | %d%% Crit\n\n" % [
+			p.attack,
+			p.defense,
+			roundi(p.crit_chance * 100.0),
+		]
 	guide_body_label.text = (
-		"Symbol Odds:\n"
+		stats_line
+		+ "Symbol Odds:\n"
 		+ ", ".join(odds_parts)
 		+ "\n\nCombat Outcomes (3x / 2x / Mixed):\n"
 		+ "- Sword: Physical strike.  Lightning: High-crit shock (3x = 100% Crit).\n"

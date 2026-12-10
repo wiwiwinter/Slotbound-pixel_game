@@ -22,6 +22,12 @@ var luck: int = 3
 var gold: int = 0
 var bonus_crit_chance: float = 0.0
 
+var equip_attack: int = 0
+var equip_defense: int = 0
+var equip_max_hp: int = 0
+var equip_heal_power: int = 0
+var equip_crit_chance: float = 0.0
+
 
 func _init(source_stats: CombatStatsData = null) -> void:
 	if source_stats != null:
@@ -41,6 +47,11 @@ func load_from_stats(source_stats: CombatStatsData) -> void:
 	crit_multiplier = maxf(1.0, source_stats.crit_multiplier)
 	luck = maxi(0, source_stats.starting_luck)
 	bonus_crit_chance = 0.0
+	equip_attack = 0
+	equip_defense = 0
+	equip_max_hp = 0
+	equip_heal_power = 0
+	equip_crit_chance = 0.0
 
 
 func reset_for_new_battle(keep_gold: bool = true) -> void:
@@ -61,6 +72,35 @@ func reset_for_new_battle(keep_gold: bool = true) -> void:
 
 func is_alive() -> bool:
 	return current_hp > 0
+
+
+func apply_equipment_bonuses(
+	new_atk: int,
+	new_def: int,
+	new_max_hp: int,
+	new_heal: int,
+	new_crit: float
+) -> void:
+	attack = maxi(0, attack + (new_atk - equip_attack))
+	defense = maxi(0, defense + (new_def - equip_defense))
+	heal_power = maxi(0, heal_power + (new_heal - equip_heal_power))
+	crit_chance = clampf(crit_chance + (new_crit - equip_crit_chance), 0.0, 0.95)
+
+	var hp_delta := new_max_hp - equip_max_hp
+	if hp_delta != 0:
+		max_hp = maxi(1, max_hp + hp_delta)
+		if is_alive():
+			if hp_delta > 0:
+				current_hp = mini(max_hp, current_hp + hp_delta)
+			else:
+				current_hp = clampi(current_hp + hp_delta, 1, max_hp)
+		hp_changed.emit(current_hp, max_hp)
+
+	equip_attack = new_atk
+	equip_defense = new_def
+	equip_max_hp = new_max_hp
+	equip_heal_power = new_heal
+	equip_crit_chance = new_crit
 
 
 func get_effective_crit_chance(extra_affinity: float = 0.0) -> float:

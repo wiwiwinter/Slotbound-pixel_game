@@ -138,6 +138,7 @@ func _test_live_battle_victory_and_defeat() -> void:
 	await process_frame
 
 	var bs := main_node.battle_screen
+	bs.set_progression_enabled(false)
 	var cc := bs.combat_controller
 	var panel := bs.slot_machine_panel
 	var cfg := panel.probability_config

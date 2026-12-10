@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CombatStatsData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/combat_stats_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/enemy_warden_boss.png" id="2_sprite"]
+
+[resource]
+script = ExtResource("1_script")
+unit_id = &"skullvault_warden"
+display_name = "Skullvault Warden"
+max_hp = 88
+base_attack = 12
+base_defense = 7
+base_heal_power = 6
+crit_chance = 0.20
+crit_multiplier = 1.6
+starting_luck = 0
+sprite = ExtResource("2_sprite")

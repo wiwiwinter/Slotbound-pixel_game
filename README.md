@@ -9,8 +9,9 @@ The project follows an incremental 11-phase roadmap:
 - **Phase 1 (Completed):** Project foundation, `360x640` Android-ready portrait configuration, nearest-neighbor pixel rendering, dark-fantasy UI theme, responsive three-tier layout, and replaceable placeholder sprites.
 - **Phase 2 (Completed):** Independent three-reel slot machine, data-driven symbol resources, configurable weighted RNG probabilities, causal sequential reel stopping, payline combination evaluator, dynamic paytable guide, and SFX hooks.
 - **Phase 3 (Completed):** Turn-based RPG combat connecting slot outcomes to damage, critical hits, defensive block, healing, gold plunder, Skull curse hazards, telegraphed enemy turns, and Victory/Defeat flows.
-- **Phase 4 (In Progress):** Roguelike dungeon progression, randomized encounter generation (Normal, Elite, Treasure, Merchant, Rest, Boss), progressive difficulty scaling, and post-encounter reward selection.
-- **Phases 5 to 11 (Planned):** Inventory and equipment builds, relics and reel hold/reroll manipulation, expanded boss phases and status effects, merchant economy, persistent save and hub meta-progression, final art/audio polish, and Android release packaging.
+- **Phase 4 (Completed):** Roguelike dungeon progression, randomized encounter generation (Normal, Elite, Treasure, Merchant, Rest, Boss), progressive difficulty scaling, and post-encounter reward selection.
+- **Phase 5 (Completed):** Inventory and equipment builds, weapons/armor/accessories/consumables across four rarity tiers, live stat and slot-machine probability modifiers, and touch-friendly item tooltips.
+- **Phases 6 to 11 (Planned):** Relics and reel hold/reroll manipulation, expanded boss phases and status effects, merchant economy, persistent save and hub meta-progression, final art/audio polish, and Android release packaging.
 
 ## Core Mechanics
 
@@ -34,9 +35,10 @@ The project follows an incremental 11-phase roadmap:
 ├── DEVLOG.md                  # Phase-by-phase engineering changelog
 ├── assets/
 │   ├── audio/sfx/             # Replaceable 16-bit PCM WAV sound-effect cues
-│   └── sprites/               # Pixel-art characters, environment, symbols, and UI icons
+│   └── sprites/               # Pixel-art characters, events, environment, symbols, and UI icons
 ├── resources/
-│   ├── combat/                # CombatStatsData .tres definitions for player and enemies
+│   ├── combat/                # CombatStatsData .tres definitions for player, normal, elite, and boss units
+│   ├── items/                 # ItemData .tres definitions for weapons, armor, accessories, and consumables
 │   ├── slot/                  # SlotProbabilityConfig default probability table
 │   ├── symbols/               # Nine SlotSymbolData .tres definitions
 │   └── themes/                # Global dark-fantasy pixel UI Theme resource
@@ -49,10 +51,12 @@ The project follows an incremental 11-phase roadmap:
 │   ├── autoload/              # UIPalette color constants and StyleBox builders
 │   ├── battle/                # BattleScreen and BattleArena view controllers
 │   ├── combat/                # Stats, CombatantState, SlotCombatResolver, BattleCombatController
+│   ├── inventory/             # ItemData, ItemCatalog, and InventoryManager
 │   ├── main/                  # Root screen host script
+│   ├── progression/           # EncounterNodeData, DungeonGenerator, RewardGenerator, RunProgressionController
 │   ├── slot/                  # Symbol/probability resources, ReelColumnController, evaluator
 │   └── ui/                    # HUD, slot cabinet, and equipment bar scripts
-└── test/                      # Headless Godot automated smoke, slot, and combat test suites
+└── test/                      # Headless Godot automated smoke, slot, combat, and progression suites
 ```
 
 ## Running the Game
@@ -79,4 +83,6 @@ godot -e --path .
 godot_console --path . --headless -s res://test/test_phase1_smoke.gd
 godot_console --path . --headless -s res://test/test_phase2_slot_machine.gd
 godot_console --path . --headless -s res://test/test_phase3_combat.gd
+godot_console --path . --headless -s res://test/test_phase4_progression.gd
+godot_console --path . --headless -s res://test/test_phase5_inventory.gd
 ```

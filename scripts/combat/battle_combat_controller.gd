@@ -62,6 +62,28 @@ func start_new_battle(keep_player_gold: bool = true) -> void:
 	turn_updated.emit(turn_number, current_enemy_intent)
 
 
+func start_encounter_battle(target_enemy_stats: CombatStatsData) -> void:
+	if player_state == null:
+		player_state = CombatantState.new(player_stats)
+	else:
+		# Preserve ongoing run HP, stats, and Gold across dungeon stages; clear only turn-scoped guard/buffs.
+		player_state.clear_block()
+		player_state.consume_bonus_crit()
+
+	if target_enemy_stats != null:
+		enemy_stats = target_enemy_stats
+	enemy_state = CombatantState.new(enemy_stats)
+
+	turn_number = 1
+	total_damage_dealt = 0
+	gold_earned_this_battle = 0
+	phase = BattlePhase.PLAYER_READY
+	current_enemy_intent = _build_enemy_intent(turn_number)
+
+	battle_started.emit(player_state, enemy_state)
+	turn_updated.emit(turn_number, current_enemy_intent)
+
+
 func notify_spin_started() -> void:
 	if phase == BattlePhase.PLAYER_READY:
 		# Expired player guard from the prior round clears as a new spin begins.

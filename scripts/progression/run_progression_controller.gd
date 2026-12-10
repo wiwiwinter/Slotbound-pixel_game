@@ -1,0 +1,202 @@
+class_name RunProgressionController
+extends Node
+
+signal run_started(floor_num: int, stage_idx: int, total_stages: int)
+signal encounter_activated(encounter: EncounterNodeData)
+signal modal_choices_ready(step: int, title: String, body: String, button_entries: Array)
+signal run_defeated(summary: Dictionary)
+
+enum RunStep { IN_COMBAT, EVENT_CHOICE, REWARD_SELECTION, PATH_SELECTION, RUN_DEFEAT }
+
+@export var stages_per_floor: int = 8
+
+var generator := DungeonGenerator.new()
+var rng := RandomNumberGenerator.new()
+
+var step: RunStep = RunStep.IN_COMBAT
+var floor_number: int = 1
+var stage_index: int = 1
+var encounters_cleared: int = 0
+var current_encounter: EncounterNodeData = null
+
+var _pending_options: Array = []
+var _pending_path_nodes: Array[EncounterNodeData] = []
+var _inventory: InventoryManager = null
+
+
+func bind_inventory(inventory: InventoryManager) -> void:
+	_inventory = inventory
+
+
+func _ready() -> void:
+	rng.randomize()
+
+
+func set_rng_seed(seed_value: int) -> void:
+	rng.seed = seed_value
+
+
+func get_stages_until_boss() -> int:
+	return maxi(0, stages_per_floor - stage_index)
+
+
+func start_new_run(
+	player: CombatantState,
+	prob_config: SlotProbabilityConfig,
+	use_default_vanguard: bool = true
+) -> void:
+	floor_number = 1
+	stage_index = 1
+	encounters_cleared = 0
+	_pending_options.clear()
+	_pending_path_nodes.clear()
+
+	if player != null:
+		player.reset_for_new_battle(false)
+	if prob_config != null:
+		prob_config.reset_runtime_modifiers()
+	if _inventory != null:
+		_inventory.reset_to_starter_loadout()
+
+	run_started.emit(floor_number, stage_index, stages_per_floor)
+	var opening := generator.create_opening_encounter(
+		floor_number, stages_per_floor, rng, use_default_vanguard
+	)
+	_enter_encounter(opening, player)
+
+
+func on_combat_finished(
+	is_victory: bool,
+	battle_summary: Dictionary,
+	player: CombatantState
+) -> void:
+	if not is_victory:
+		step = RunStep.RUN_DEFEAT
+		var fail_summary := battle_summary.duplicate()
+		fail_summary["floor_number"] = floor_number
+		fail_summary["stage_index"] = stage_index
+		fail_summary["stages_per_floor"] = stages_per_floor
+		fail_summary["encounters_cleared"] = encounters_cleared
+		run_defeated.emit(fail_summary)
+		return
+
+	encounters_cleared += 1
+	var bounty := current_encounter.gold_reward if current_encounter != null else 12
+	if player != null and bounty > 0:
+		player.add_gold(bounty)
+
+	var enc_type := (
+		current_encounter.encounter_type
+		if current_encounter != null
+		else EncounterNodeData.EncounterType.NORMAL
+	)
+	var cat := _inventory.catalog if _inventory != null else null
+	_pending_options = RewardGenerator.generate_combat_rewards(enc_type, floor_number, rng, 3, cat)
+	step = RunStep.REWARD_SELECTION
+
+	var enemy_title := String(battle_summary.get("enemy_name", "Enemy"))
+	var title := "Victory! +%d Gold" % bounty
+	var body := "%s defeated in %d turns.\nChoose 1 reward before advancing:" % [
+		enemy_title,
+		int(battle_summary.get("turns", 1)),
+	]
+	modal_choices_ready.emit(step, title, body, _format_option_entries(_pending_options, player))
+
+
+func choose_modal_option(
+	option_index: int,
+	player: CombatantState,
+	prob_config: SlotProbabilityConfig
+) -> String:
+	if step == RunStep.REWARD_SELECTION:
+		if option_index < 0 or option_index >= _pending_options.size():
+			return ""
+		var opt: Dictionary = _pending_options[option_index]
+		var note := RewardGenerator.apply_choice_effect(opt, player, prob_config, _inventory)
+		_advance_to_path_selection(note, player)
+		return note
+
+	if step == RunStep.EVENT_CHOICE:
+		if option_index < 0 or option_index >= _pending_options.size():
+			return ""
+		var opt: Dictionary = _pending_options[option_index]
+		if not RewardGenerator.can_afford_option(opt, player):
+			return "Not enough Gold."
+		var note := RewardGenerator.apply_choice_effect(opt, player, prob_config, _inventory)
+		encounters_cleared += 1
+		_advance_to_path_selection(note, player)
+		return note
+
+	if step == RunStep.PATH_SELECTION:
+		if option_index < 0 or option_index >= _pending_path_nodes.size():
+			return ""
+		var target_node := _pending_path_nodes[option_index]
+		_enter_encounter(target_node, player)
+		return target_node.title
+
+	return ""
+
+
+func _advance_to_path_selection(last_effect_note: String, player: CombatantState) -> void:
+	var cleared_boss := (
+		current_encounter != null
+		and current_encounter.encounter_type == EncounterNodeData.EncounterType.BOSS
+	)
+	if cleared_boss:
+		floor_number += 1
+		stage_index = 1
+		if player != null:
+			# Grant a modest floor-clear recovery before entering the deeper floor.
+			player.heal(maxi(8, roundi(float(player.max_hp) * 0.20)))
+	else:
+		stage_index = mini(stages_per_floor, stage_index + 1)
+
+	_pending_path_nodes = generator.generate_stage_choices(
+		floor_number, stage_index, stages_per_floor, rng, 2
+	)
+	step = RunStep.PATH_SELECTION
+
+	var title := "Floor %d - Stage %d/%d" % [floor_number, stage_index, stages_per_floor]
+	if stage_index == stages_per_floor:
+		title = "Floor %d Boss Gate (%d/%d)" % [floor_number, stage_index, stages_per_floor]
+
+	var prefix := (last_effect_note + "\n\n") if not last_effect_note.is_empty() else ""
+	var body := prefix + "Select your next dungeon encounter:"
+
+	var entries: Array = []
+	for node in _pending_path_nodes:
+		entries.append({
+			"label": node.get_choice_button_label(),
+			"enabled": true,
+		})
+	modal_choices_ready.emit(step, title, body, entries)
+
+
+func _enter_encounter(node: EncounterNodeData, player: CombatantState) -> void:
+	current_encounter = node
+	floor_number = node.floor_number
+	stage_index = node.stage_index
+
+	if node.is_combat_encounter():
+		step = RunStep.IN_COMBAT
+		encounter_activated.emit(node)
+		return
+
+	step = RunStep.EVENT_CHOICE
+	encounter_activated.emit(node)
+	var cat := _inventory.catalog if _inventory != null else null
+	_pending_options = RewardGenerator.build_event_options(node, player, cat, rng)
+	var title := "%s (%s)" % [node.title, node.get_type_tag()]
+	var gold_line := "Current Gold: %dG\n" % (player.gold if player != null else 0)
+	var body := gold_line + node.subtitle + ":"
+	modal_choices_ready.emit(step, title, body, _format_option_entries(_pending_options, player))
+
+
+func _format_option_entries(options: Array, player: CombatantState) -> Array:
+	var entries: Array = []
+	for opt in options:
+		entries.append({
+			"label": String(opt.get("label", "Option")),
+			"enabled": RewardGenerator.can_afford_option(opt, player),
+		})
+	return entries

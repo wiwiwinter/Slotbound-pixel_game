@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CombatStatsData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/combat_stats_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/enemy_reaver.png" id="2_sprite"]
+
+[resource]
+script = ExtResource("1_script")
+unit_id = &"gilded_reaver"
+display_name = "Gilded Reaver"
+max_hp = 58
+base_attack = 11
+base_defense = 5
+base_heal_power = 5
+crit_chance = 0.22
+crit_multiplier = 1.6
+starting_luck = 0
+sprite = ExtResource("2_sprite")

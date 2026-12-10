@@ -2,6 +2,7 @@ extends PanelContainer
 class_name TopHud
 
 signal guide_requested
+signal inventory_requested
 
 enum ViewState { LOADING, READY, EMPTY, ERROR }
 
@@ -16,6 +17,7 @@ enum ViewState { LOADING, READY, EMPTY, ERROR }
 @onready var stats_box: VBoxContainer = %StatsBox
 @onready var scroll_badge: PanelContainer = %ScrollBadge
 @onready var strip_panel: PanelContainer = %StripPanel
+@onready var bag_button: Button = %BagButton
 @onready var guide_button: Button = %GuideButton
 
 var current_state: ViewState = ViewState.READY
@@ -23,6 +25,7 @@ var current_state: ViewState = ViewState.READY
 
 func _ready() -> void:
 	_apply_styles()
+	bag_button.pressed.connect(func() -> void: inventory_requested.emit())
 	guide_button.pressed.connect(_on_guide_pressed)
 	set_prototype_values(1, 0, 50, 50, 0, 3, 1, 10, 4)
 	set_view_state(ViewState.READY)
@@ -69,6 +72,16 @@ func update_combat_stats(gold: int, hp: int, max_hp: int, block_amt: int, luck_p
 	hp_label.text = "%d/%d" % [hp, max_hp]
 	block_label.text = str(block_amt)
 	luck_label.text = str(luck_pts)
+
+
+func update_progression_info(floor_num: int, stage_cur: int, stage_max: int) -> void:
+	floor_label.text = "FL\n%d" % maxi(1, floor_num)
+	wave_label.text = "%d/%d" % [stage_cur, stage_max]
+	var rem := maxi(0, stage_max - stage_cur)
+	if rem == 0:
+		boss_label.text = "Boss Fight!"
+	else:
+		boss_label.text = "Boss in %d" % rem
 
 
 func set_view_state(state: ViewState, message: String = "") -> void:

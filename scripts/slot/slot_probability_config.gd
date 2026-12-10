@@ -4,8 +4,9 @@ extends Resource
 @export var symbols: Array[SlotSymbolData] = []
 @export var per_reel_weight_multipliers: Dictionary = {}
 
-# Runtime weight adjustments reserved for Phase 5 equipment and Phase 6 relics.
+# Runtime weight adjustments for run progression rewards and equipped items.
 var _flat_weight_modifiers: Dictionary = {}
+var _equipment_weight_modifiers: Dictionary = {}
 var _weight_overrides: Dictionary = {}
 
 
@@ -29,8 +30,20 @@ func add_weight_modifier(symbol_id: StringName, delta: float) -> void:
 	_flat_weight_modifiers[symbol_id] = current + delta
 
 
+func set_equipment_weight_modifiers(bonuses: Dictionary) -> void:
+	_equipment_weight_modifiers.clear()
+	for raw_key in bonuses.keys():
+		var sym_id := StringName(raw_key)
+		_equipment_weight_modifiers[sym_id] = float(bonuses[raw_key])
+
+
+func clear_equipment_weight_modifiers() -> void:
+	_equipment_weight_modifiers.clear()
+
+
 func reset_runtime_modifiers() -> void:
 	_flat_weight_modifiers.clear()
+	_equipment_weight_modifiers.clear()
 	_weight_overrides.clear()
 
 
@@ -42,6 +55,8 @@ func get_effective_weight(sym: SlotSymbolData, reel_index: int = -1) -> float:
 		weight = float(_weight_overrides[sym.symbol_id])
 	if _flat_weight_modifiers.has(sym.symbol_id):
 		weight += float(_flat_weight_modifiers[sym.symbol_id])
+	if _equipment_weight_modifiers.has(sym.symbol_id):
+		weight += float(_equipment_weight_modifiers[sym.symbol_id])
 	if reel_index >= 0 and per_reel_weight_multipliers.has(reel_index):
 		var reel_map: Variant = per_reel_weight_multipliers[reel_index]
 		if reel_map is Dictionary and reel_map.has(sym.symbol_id):

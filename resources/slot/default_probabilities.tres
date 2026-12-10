@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="SlotProbabilityConfig" load_steps=12 format=3]
+
+[ext_resource type="Script" path="res://scripts/slot/slot_probability_config.gd" id="1_cfg"]
+[ext_resource type="Script" path="res://scripts/slot/slot_symbol_data.gd" id="2_sym_class"]
+[ext_resource type="Resource" path="res://resources/symbols/sword.tres" id="3_sword"]
+[ext_resource type="Resource" path="res://resources/symbols/shield.tres" id="4_shield"]
+[ext_resource type="Resource" path="res://resources/symbols/gold.tres" id="5_gold"]
+[ext_resource type="Resource" path="res://resources/symbols/heart.tres" id="6_heart"]
+[ext_resource type="Resource" path="res://resources/symbols/lightning.tres" id="7_lightning"]
+[ext_resource type="Resource" path="res://resources/symbols/potion.tres" id="8_potion"]
+[ext_resource type="Resource" path="res://resources/symbols/skull.tres" id="9_skull"]
+[ext_resource type="Resource" path="res://resources/symbols/diamond.tres" id="10_diamond"]
+[ext_resource type="Resource" path="res://resources/symbols/wild.tres" id="11_wild"]
+
+[resource]
+script = ExtResource("1_cfg")
+symbols = Array[ExtResource("2_sym_class")]([ExtResource("3_sword"), ExtResource("4_shield"), ExtResource("5_gold"), ExtResource("6_heart"), ExtResource("7_lightning"), ExtResource("8_potion"), ExtResource("9_skull"), ExtResource("10_diamond"), ExtResource("11_wild")])
+per_reel_weight_multipliers = {}

@@ -1,0 +1,133 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/slot_machine_panel.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/skull_crest.png" id="2_skull"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/lever_handle.png" id="3_lever"]
+[ext_resource type="Resource" path="res://resources/slot/default_probabilities.tres" id="4_probs"]
+[ext_resource type="Script" path="res://scripts/slot/reel_column_controller.gd" id="5_reel"]
+[ext_resource type="Script" path="res://scripts/audio/sfx_hooks.gd" id="6_sfx"]
+
+[node name="SlotMachinePanel" type="PanelContainer"]
+custom_minimum_size = Vector2(0, 248)
+offset_right = 348.0
+offset_bottom = 248.0
+size_flags_horizontal = 3
+script = ExtResource("1_script")
+probability_config = ExtResource("4_probs")
+
+[node name="SfxHooks" type="Node" parent="."]
+unique_name_in_owner = true
+script = ExtResource("6_sfx")
+
+[node name="CabinetVBox" type="VBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="CabinetHeader" type="PanelContainer" parent="CabinetVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="HeaderRow" type="HBoxContainer" parent="CabinetVBox/CabinetHeader"]
+layout_mode = 2
+alignment = 1
+
+[node name="ReelsTag" type="Label" parent="CabinetVBox/CabinetHeader/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 10
+text = "3-Reel Cabinet"
+
+[node name="SkullCrest" type="TextureRect" parent="CabinetVBox/CabinetHeader/HeaderRow"]
+custom_minimum_size = Vector2(44, 18)
+layout_mode = 2
+texture = ExtResource("2_skull")
+stretch_mode = 5
+
+[node name="CostTag" type="Label" parent="CabinetVBox/CabinetHeader/HeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 10
+text = "Ready"
+horizontal_alignment = 2
+
+[node name="MachineBodyRow" type="HBoxContainer" parent="CabinetVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ReelWell" type="PanelContainer" parent="CabinetVBox/MachineBodyRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="WellRow" type="HBoxContainer" parent="CabinetVBox/MachineBodyRow/ReelWell"]
+layout_mode = 2
+theme_override_constants/separation = 4
+alignment = 1
+
+[node name="LeftPaylineMark" type="Label" parent="CabinetVBox/MachineBodyRow/ReelWell/WellRow"]
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 12
+text = ">"
+
+[node name="ReelCol0" type="PanelContainer" parent="CabinetVBox/MachineBodyRow/ReelWell/WellRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 118)
+layout_mode = 2
+size_flags_horizontal = 3
+script = ExtResource("5_reel")
+reel_index = 0
+
+[node name="ReelCol1" type="PanelContainer" parent="CabinetVBox/MachineBodyRow/ReelWell/WellRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 118)
+layout_mode = 2
+size_flags_horizontal = 3
+script = ExtResource("5_reel")
+reel_index = 1
+
+[node name="ReelCol2" type="PanelContainer" parent="CabinetVBox/MachineBodyRow/ReelWell/WellRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 118)
+layout_mode = 2
+size_flags_horizontal = 3
+script = ExtResource("5_reel")
+reel_index = 2
+
+[node name="RightPaylineMark" type="Label" parent="CabinetVBox/MachineBodyRow/ReelWell/WellRow"]
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 12
+text = "<"
+
+[node name="LeverButton" type="Button" parent="CabinetVBox/MachineBodyRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(48, 124)
+layout_mode = 2
+focus_mode = 2
+tooltip_text = "Pull Lever to Spin Reels"
+text = "Pull"
+icon = ExtResource("3_lever")
+icon_alignment = 1
+vertical_icon_alignment = 0
+expand_icon = true
+
+[node name="SpinButton" type="Button" parent="CabinetVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+focus_mode = 2
+text = "Spin Reels"
+
+[node name="ReadoutPanel" type="PanelContainer" parent="CabinetVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="ReadoutLabel" type="Label" parent="CabinetVBox/ReadoutPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "Tap Spin Reels or Pull lever to roll the payline."
+horizontal_alignment = 1
+autowrap_mode = 2

@@ -1,0 +1,47 @@
+# SLOTBOUND Development Log
+
+## Phase 2: Slot Machine System (Completed: 2026-12-10)
+
+### Completed Features
+- **Data-Driven Symbol Definitions:** Created `SlotSymbolData` (`scripts/slot/slot_symbol_data.gd`) and nine `.tres` resources under `resources/symbols/` (`sword.tres`, `shield.tres`, `heart.tres`, `gold.tres`, `lightning.tres`, `potion.tres`, `skull.tres`, `diamond.tres`, `wild.tres`) with icons, categories, payout tiers, Wild-substitution flags, hazard flags, and base weights.
+- **Configurable Probability & Weighted RNG:** Implemented `SlotProbabilityConfig` (`scripts/slot/slot_probability_config.gd`) and `resources/slot/default_probabilities.tres` supporting base weights (summing to 100%), per-reel multipliers, runtime flat modifiers, and runtime weight overrides ready for Phase 5 equipment and Phase 6 relics.
+- **Payline Combination Detection:** Built `SlotSpinResult` (`scripts/slot/slot_spin_result.gd`) and `SlotComboEvaluator` (`scripts/slot/slot_combo_evaluator.gd`) evaluating Pure Wild Jackpots, natural and Wild-assisted Three-of-a-Kind matches, highest-tier Pair matches (natural, split, and Wild-assisted), literal Skull Hazard pairs/triples (preventing Wild from escalating hazards), and Mixed single lines.
+- **Independent Animated Reels & Causal Sequential Stopping:** Created `ReelColumnController` (`scripts/slot/reel_column_controller.gd`) and upgraded `SlotMachinePanel` (`scripts/ui/slot_machine_panel.gd`, `scenes/ui/slot_machine_panel.tscn`) with three independent four-cell downward-scrolling stone reels, pixel-snapped motion, causal sequential stopping (`Reel 0 -> Reel 1 -> Reel 2`), a 2px mechanical settle clunk, keyboard focus preservation, and paired border + text result feedback.
+- **Sound-Effect Hooks & Placeholder Audio:** Implemented pooled `SfxHooks` (`scripts/audio/sfx_hooks.gd`) and generated six replaceable `.wav` cues under `assets/audio/sfx/` (`lever_pull`, `reel_tick`, `reel_stop`, `win_pair`, `win_triple`, `skull_omen`).
+- **Dynamic Paytable & Odds Guide:** Updated `BattleScreen` (`scripts/battle/battle_screen.gd`, `scenes/battle/battle_screen.tscn`) so the `?` Guide modal dynamically renders live configured symbol percentages from `SlotProbabilityConfig`.
+- **Automated Unit & Runtime Suite:** Added `test/test_phase2_slot_machine.gd` verifying all 9 symbols, 4,000-roll statistical probability distribution, zero-weight exclusion, runtime boosts, 9 combination classes, frame-by-frame animated sequential stopping on both Spin and Lever controls, and SFX hook firing.
+
+### Known Issues
+- None blocking Phase 2.
+
+### Pending Tasks (Upcoming Phases)
+- **Phase 3 (Combat System):** Player/enemy stats, HP damage/critical/block/heal resolution from `SlotMachinePanel.spin_completed` outcomes, enemy turns, and victory/defeat states.
+- **Phase 4 (Gameplay Progression):** Randomized roguelike encounter map (normal, elite, treasure, merchant, rest, boss) and reward selection.
+- **Phase 5 to Phase 11:** Inventory & equipment stats, relics & hold/reroll manipulation, enemy/boss variety, shop economy, persistent save & hub meta-progression, final art/audio polish, and Android export optimization.
+
+---
+
+## Phase 1: Project Foundation and Visual Prototype (Completed: 2026-12-09)
+
+### Completed Features
+- **Godot 4.7 Project Configuration:** Initialized `project.godot` for Android-ready portrait orientation (`360x640` base canvas, `canvas_items` stretch mode, `expand` aspect scaling, `Mobile` renderer, 2D pixel transform/vertex snapping, nearest-neighbor texture filtering, and non-antialiased pixel font rendering).
+- **Modular Project Architecture:** Established scalable directory structure (`assets/`, `resources/themes/`, `scenes/main/`, `scenes/battle/`, `scenes/ui/`, `scripts/autoload/`, `scripts/main/`, `scripts/battle/`, `scripts/ui/`, `test/`).
+- **Dark-Fantasy Visual Direction & Theme:** Documented verified WCAG AA palette tokens in `DESIGN.md` and `UIPalette` (`scripts/autoload/ui_palette.gd`) and created `resources/themes/dark_fantasy_theme.tres` with crisp pixel borders and high-contrast `#F5B942` keyboard focus rings (`9.12:1`).
+- **Replaceable Pixel-Art Placeholder Assets:** Generated 26 pixel-art PNG placeholders across `assets/sprites/` (knight hero, dune raider enemy, badlands canyon arena backdrop, gothic skull cabinet crest, crimson mechanical lever, 7 HUD glyphs, 5 white-outlined gear icons, and all 9 core slot symbols).
+- **Modular Battle UI Scenes:**
+  - `TopHud` (`scenes/ui/top_hud.tscn`): Parchment floor scroll badge, two-row resource/wave status strip, and `46x48` Symbol Guide button.
+  - `BattleArena` (`scenes/battle/battle_arena.tscn`): Weathered parchment map border, canyon backdrop, stage banner, and solid high-contrast player/enemy HUD cards above crisp pixel sprites.
+  - `SlotMachinePanel` (`scenes/ui/slot_machine_panel.tscn`): Skull-crested plum-iron cabinet, 3 independent vertical stone reel columns showing a 3x3 static preview of the 9 initial symbols, center payline indicators, `48x124` mechanical lever button, `44px`-tall crimson spin button, and status readout bar.
+  - `BottomEquipmentBar` (`scenes/ui/bottom_equipment_bar.tscn`): Six `50x48` stone equipment tabs (5 occupied gear/relic/potion placeholders + 1 empty slot) with amber active selection highlight and a wrapping active-slot inspector drawer.
+  - `BattleScreen` & `Main` (`scenes/battle/battle_screen.tscn`, `scenes/main/main.tscn`): Responsive three-tier layout controller (`PORTRAIT_COMPACT`, `PORTRAIT_TABLET`, `WIDE_SPLIT`), Escape-closable Symbol Guide modal, and `READY`/`LOADING`/`EMPTY`/`ERROR` view-state support on all data panels.
+- **Automated Verification:** Added `test/test_phase1_smoke.gd` verifying project settings, `>=44x44` touch targets, keyboard focus support, element-by-element UI click-through, view states, and zero viewport overflow across four screen aspect ratios.
+
+### Known Issues
+- None blocking Phase 1. When running Godot CLI inside a restricted OS sandbox without `%APPDATA%` write access, Godot prints a non-fatal warning that `user://logs/godot.log` could not be opened; normal desktop and Android runs are unaffected.
+- Placeholder `.tscn` files omit optional `uid://` headers until re-saved in the Godot GUI editor; all `res://` paths resolve and run without error.
+
+### Pending Tasks (Upcoming Phases)
+- **Phase 2 (Slot Machine System):** Independent 3-reel spinning animations, symbol definitions, configurable weighted probabilities, sequential reel stopping, combination detection, spin results display, and SFX hooks.
+- **Phase 3 (Combat System):** Player/enemy stats, HP damage/critical/block/heal resolution from slot outcomes, enemy turns, and victory/defeat states.
+- **Phase 4 (Gameplay Progression):** Randomized roguelike encounter map (normal, elite, treasure, merchant, rest, boss) and reward selection.
+- **Phase 5 to Phase 11:** Inventory & equipment stats, relics & hold/reroll manipulation, enemy/boss variety, shop economy, persistent save & hub meta-progression, final art/audio polish, and Android export optimization.

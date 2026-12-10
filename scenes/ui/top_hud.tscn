@@ -1,0 +1,176 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/top_hud.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_coin.png" id="2_coin"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_heart.png" id="3_heart"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_shield.png" id="4_shield"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_mana.png" id="5_mana"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_skull_small.png" id="6_skull"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_swords.png" id="7_swords"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_book.png" id="8_book"]
+
+[node name="TopHud" type="PanelContainer"]
+custom_minimum_size = Vector2(0, 50)
+offset_right = 348.0
+offset_bottom = 50.0
+size_flags_horizontal = 3
+script = ExtResource("1_script")
+
+[node name="Row" type="HBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ScrollBadge" type="PanelContainer" parent="Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(44, 48)
+layout_mode = 2
+
+[node name="FloorLabel" type="Label" parent="Row/ScrollBadge"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "FL
+1"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="StripPanel" type="PanelContainer" parent="Row"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="HudStateLabel" type="Label" parent="Row/StripPanel"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "Loading..."
+vertical_alignment = 1
+autowrap_mode = 2
+
+[node name="StatsBox" type="VBoxContainer" parent="Row/StripPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 2
+alignment = 1
+
+[node name="TopStats" type="HBoxContainer" parent="Row/StripPanel/StatsBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="GoldGroup" type="HBoxContainer" parent="Row/StripPanel/StatsBox/TopStats"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="Icon" type="TextureRect" parent="Row/StripPanel/StatsBox/TopStats/GoldGroup"]
+custom_minimum_size = Vector2(12, 12)
+layout_mode = 2
+size_flags_vertical = 4
+texture = ExtResource("2_coin")
+stretch_mode = 5
+
+[node name="GoldLabel" type="Label" parent="Row/StripPanel/StatsBox/TopStats/GoldGroup"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "0"
+
+[node name="HpGroup" type="HBoxContainer" parent="Row/StripPanel/StatsBox/TopStats"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="Icon" type="TextureRect" parent="Row/StripPanel/StatsBox/TopStats/HpGroup"]
+custom_minimum_size = Vector2(12, 12)
+layout_mode = 2
+size_flags_vertical = 4
+texture = ExtResource("3_heart")
+stretch_mode = 5
+
+[node name="HpLabel" type="Label" parent="Row/StripPanel/StatsBox/TopStats/HpGroup"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "50/50"
+
+[node name="BlockGroup" type="HBoxContainer" parent="Row/StripPanel/StatsBox/TopStats"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="Icon" type="TextureRect" parent="Row/StripPanel/StatsBox/TopStats/BlockGroup"]
+custom_minimum_size = Vector2(12, 12)
+layout_mode = 2
+size_flags_vertical = 4
+texture = ExtResource("4_shield")
+stretch_mode = 5
+
+[node name="BlockLabel" type="Label" parent="Row/StripPanel/StatsBox/TopStats/BlockGroup"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "0"
+
+[node name="LuckGroup" type="HBoxContainer" parent="Row/StripPanel/StatsBox/TopStats"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="Icon" type="TextureRect" parent="Row/StripPanel/StatsBox/TopStats/LuckGroup"]
+custom_minimum_size = Vector2(12, 12)
+layout_mode = 2
+size_flags_vertical = 4
+texture = ExtResource("5_mana")
+stretch_mode = 5
+
+[node name="LuckLabel" type="Label" parent="Row/StripPanel/StatsBox/TopStats/LuckGroup"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "3"
+
+[node name="BottomStats" type="HBoxContainer" parent="Row/StripPanel/StatsBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="WaveGroup" type="HBoxContainer" parent="Row/StripPanel/StatsBox/BottomStats"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="Icon" type="TextureRect" parent="Row/StripPanel/StatsBox/BottomStats/WaveGroup"]
+custom_minimum_size = Vector2(12, 12)
+layout_mode = 2
+size_flags_vertical = 4
+texture = ExtResource("6_skull")
+stretch_mode = 5
+
+[node name="WaveLabel" type="Label" parent="Row/StripPanel/StatsBox/BottomStats/WaveGroup"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "1/10"
+
+[node name="BossGroup" type="HBoxContainer" parent="Row/StripPanel/StatsBox/BottomStats"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="Icon" type="TextureRect" parent="Row/StripPanel/StatsBox/BottomStats/BossGroup"]
+custom_minimum_size = Vector2(12, 12)
+layout_mode = 2
+size_flags_vertical = 4
+texture = ExtResource("7_swords")
+stretch_mode = 5
+
+[node name="BossLabel" type="Label" parent="Row/StripPanel/StatsBox/BottomStats/BossGroup"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "Boss in 4"
+
+[node name="GuideButton" type="Button" parent="Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(46, 48)
+layout_mode = 2
+focus_mode = 2
+tooltip_text = "Open Symbol Guide"
+text = "?"
+icon = ExtResource("8_book")
+icon_alignment = 1
+vertical_icon_alignment = 0

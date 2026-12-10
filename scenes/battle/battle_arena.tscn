@@ -1,0 +1,198 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/battle_arena.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/environment/canyon_arena_bg.png" id="2_bg"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/player_knight.png" id="3_player"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/enemy_raider.png" id="4_enemy"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_swords.png" id="5_swords"]
+
+[node name="BattleArena" type="PanelContainer"]
+custom_minimum_size = Vector2(0, 184)
+offset_right = 348.0
+offset_bottom = 196.0
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("1_script")
+
+[node name="ParchmentFrame" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+clip_contents = true
+layout_mode = 2
+
+[node name="Backdrop" type="TextureRect" parent="ParchmentFrame"]
+layout_mode = 2
+texture = ExtResource("2_bg")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="StageLayer" type="Control" parent="ParchmentFrame"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="CrestAnchor" type="CenterContainer" parent="ParchmentFrame/StageLayer"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 4.0
+offset_bottom = 26.0
+grow_horizontal = 2
+
+[node name="CrestPanel" type="PanelContainer" parent="ParchmentFrame/StageLayer/CrestAnchor"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="EncounterLabel" type="Label" parent="ParchmentFrame/StageLayer/CrestAnchor/CrestPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "Stage 1 (Prototype)"
+horizontal_alignment = 1
+
+[node name="CombatantsRow" type="HBoxContainer" parent="ParchmentFrame/StageLayer"]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 10.0
+offset_top = -142.0
+offset_right = -10.0
+offset_bottom = -6.0
+grow_horizontal = 2
+grow_vertical = 0
+alignment = 1
+
+[node name="PlayerUnit" type="VBoxContainer" parent="ParchmentFrame/StageLayer/CombatantsRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 3
+alignment = 2
+
+[node name="PlayerHudCard" type="PanelContainer" parent="ParchmentFrame/StageLayer/CombatantsRow/PlayerUnit"]
+custom_minimum_size = Vector2(116, 0)
+layout_mode = 2
+size_flags_horizontal = 4
+
+[node name="CardVBox" type="VBoxContainer" parent="ParchmentFrame/StageLayer/CombatantsRow/PlayerUnit/PlayerHudCard"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="PlayerNameLabel" type="Label" parent="ParchmentFrame/StageLayer/CombatantsRow/PlayerUnit/PlayerHudCard/CardVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "Ironclad"
+horizontal_alignment = 1
+
+[node name="PlayerHpBar" type="ProgressBar" parent="ParchmentFrame/StageLayer/CombatantsRow/PlayerUnit/PlayerHudCard/CardVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(96, 8)
+layout_mode = 2
+max_value = 50.0
+value = 50.0
+show_percentage = false
+
+[node name="PlayerHpText" type="Label" parent="ParchmentFrame/StageLayer/CombatantsRow/PlayerUnit/PlayerHudCard/CardVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+text = "50/50"
+horizontal_alignment = 1
+
+[node name="PlayerSprite" type="TextureRect" parent="ParchmentFrame/StageLayer/CombatantsRow/PlayerUnit"]
+custom_minimum_size = Vector2(56, 48)
+layout_mode = 2
+size_flags_horizontal = 4
+texture = ExtResource("3_player")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ArenaSpacer" type="Control" parent="ParchmentFrame/StageLayer/CombatantsRow"]
+custom_minimum_size = Vector2(20, 0)
+layout_mode = 2
+
+[node name="EnemyUnit" type="VBoxContainer" parent="ParchmentFrame/StageLayer/CombatantsRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 3
+alignment = 2
+
+[node name="EnemyIntentPanel" type="PanelContainer" parent="ParchmentFrame/StageLayer/CombatantsRow/EnemyUnit"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+
+[node name="IntentRow" type="HBoxContainer" parent="ParchmentFrame/StageLayer/CombatantsRow/EnemyUnit/EnemyIntentPanel"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="Icon" type="TextureRect" parent="ParchmentFrame/StageLayer/CombatantsRow/EnemyUnit/EnemyIntentPanel/IntentRow"]
+custom_minimum_size = Vector2(10, 10)
+layout_mode = 2
+size_flags_vertical = 4
+texture = ExtResource("5_swords")
+stretch_mode = 5
+
+[node name="EnemyIntentLabel" type="Label" parent="ParchmentFrame/StageLayer/CombatantsRow/EnemyUnit/EnemyIntentPanel/IntentRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+text = "Atk 6 (Phase 3)"
+
+[node name="EnemyHudCard" type="PanelContainer" parent="ParchmentFrame/StageLayer/CombatantsRow/EnemyUnit"]
+custom_minimum_size = Vector2(116, 0)
+layout_mode = 2
+size_flags_horizontal = 4
+
+[node name="CardVBox" type="VBoxContainer" parent="ParchmentFrame/StageLayer/CombatantsRow/EnemyUnit/EnemyHudCard"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="EnemyNameLabel" type="Label" parent="ParchmentFrame/StageLayer/CombatantsRow/EnemyUnit/EnemyHudCard/CardVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "Dune Raider"
+horizontal_alignment = 1
+
+[node name="EnemyHpBar" type="ProgressBar" parent="ParchmentFrame/StageLayer/CombatantsRow/EnemyUnit/EnemyHudCard/CardVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(96, 8)
+layout_mode = 2
+max_value = 35.0
+value = 35.0
+show_percentage = false
+
+[node name="EnemyHpText" type="Label" parent="ParchmentFrame/StageLayer/CombatantsRow/EnemyUnit/EnemyHudCard/CardVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+text = "35/35"
+horizontal_alignment = 1
+
+[node name="EnemySprite" type="TextureRect" parent="ParchmentFrame/StageLayer/CombatantsRow/EnemyUnit"]
+custom_minimum_size = Vector2(56, 48)
+layout_mode = 2
+size_flags_horizontal = 4
+texture = ExtResource("4_enemy")
+expand_mode = 1
+stretch_mode = 5
+flip_h = true
+
+[node name="StateCenter" type="CenterContainer" parent="ParchmentFrame"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="ArenaStateOverlay" type="PanelContainer" parent="ParchmentFrame/StateCenter"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(260, 0)
+layout_mode = 2
+
+[node name="ArenaStateLabel" type="Label" parent="ParchmentFrame/StateCenter/ArenaStateOverlay"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "No encounter loaded."
+horizontal_alignment = 1
+autowrap_mode = 2

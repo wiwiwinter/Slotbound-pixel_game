@@ -1,0 +1,89 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/bottom_equipment_bar.gd" id="1_script"]
+
+[node name="BottomEquipmentBar" type="PanelContainer"]
+custom_minimum_size = Vector2(0, 88)
+offset_right = 348.0
+offset_bottom = 88.0
+size_flags_horizontal = 3
+script = ExtResource("1_script")
+
+[node name="BarVBox" type="VBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="SlotsRow" type="HBoxContainer" parent="BarVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6
+alignment = 1
+
+[node name="SlotBtn0" type="Button" parent="BarVBox/SlotsRow"]
+custom_minimum_size = Vector2(50, 48)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 2
+icon_alignment = 1
+expand_icon = true
+
+[node name="SlotBtn1" type="Button" parent="BarVBox/SlotsRow"]
+custom_minimum_size = Vector2(50, 48)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 2
+icon_alignment = 1
+expand_icon = true
+
+[node name="SlotBtn2" type="Button" parent="BarVBox/SlotsRow"]
+custom_minimum_size = Vector2(50, 48)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 2
+icon_alignment = 1
+expand_icon = true
+
+[node name="SlotBtn3" type="Button" parent="BarVBox/SlotsRow"]
+custom_minimum_size = Vector2(50, 48)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 2
+icon_alignment = 1
+expand_icon = true
+
+[node name="SlotBtn4" type="Button" parent="BarVBox/SlotsRow"]
+custom_minimum_size = Vector2(50, 48)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 2
+icon_alignment = 1
+expand_icon = true
+
+[node name="SlotBtn5" type="Button" parent="BarVBox/SlotsRow"]
+custom_minimum_size = Vector2(50, 48)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 2
+text = "+"
+
+[node name="InspectorPanel" type="PanelContainer" parent="BarVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="InspectorRow" type="HBoxContainer" parent="BarVBox/InspectorPanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="CapacityLabel" type="Label" parent="BarVBox/InspectorPanel/InspectorRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "5/6"
+
+[node name="DetailLabel" type="Label" parent="BarVBox/InspectorPanel/InspectorRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 9
+text = "Weapon: Rusted Broadsword (Placeholder gear)"
+autowrap_mode = 2

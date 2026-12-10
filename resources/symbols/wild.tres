@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="SlotSymbolData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/slot/slot_symbol_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/symbols/sym_wild.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_script")
+symbol_id = &"wild"
+display_name = "Wild"
+category = 8
+base_weight = 5.0
+payout_tier = 4
+is_wild = true
+is_hazard = false
+allows_wild_match = false
+icon = ExtResource("2_icon")
+summary = "Substitutes for any non-hazard symbol."

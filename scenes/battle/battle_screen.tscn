@@ -1,0 +1,128 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/battle_screen.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/ui/top_hud.tscn" id="2_hud"]
+[ext_resource type="PackedScene" path="res://scenes/battle/battle_arena.tscn" id="3_arena"]
+[ext_resource type="PackedScene" path="res://scenes/ui/slot_machine_panel.tscn" id="4_slot"]
+[ext_resource type="PackedScene" path="res://scenes/ui/bottom_equipment_bar.tscn" id="5_gear"]
+
+[node name="BattleScreen" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_script")
+
+[node name="VoidBackground" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.109804, 0.0862745, 0.129412, 1)
+
+[node name="OuterMargin" type="MarginContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 6
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 6
+theme_override_constants/margin_bottom = 6
+
+[node name="PortraitStack" type="VBoxContainer" parent="OuterMargin"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="TopHud" parent="OuterMargin/PortraitStack" instance=ExtResource("2_hud")]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="BattleArena" parent="OuterMargin/PortraitStack" instance=ExtResource("3_arena")]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="SlotMachinePanel" parent="OuterMargin/PortraitStack" instance=ExtResource("4_slot")]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="BottomEquipmentBar" parent="OuterMargin/PortraitStack" instance=ExtResource("5_gear")]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="SplitRow" type="HBoxContainer" parent="OuterMargin"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="SplitLeftCol" type="VBoxContainer" parent="OuterMargin/SplitRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(320, 0)
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="SplitRightCol" type="VBoxContainer" parent="OuterMargin/SplitRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="GuideOverlay" type="ColorRect" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.05, 0.04, 0.07, 0.84)
+
+[node name="GuideCenter" type="CenterContainer" parent="GuideOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="GuideCard" type="PanelContainer" parent="GuideOverlay/GuideCenter"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(316, 0)
+layout_mode = 2
+
+[node name="CardVBox" type="VBoxContainer" parent="GuideOverlay/GuideCenter/GuideCard"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TitleLabel" type="Label" parent="GuideOverlay/GuideCenter/GuideCard/CardVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "Slotbound Paytable & Odds"
+horizontal_alignment = 1
+
+[node name="GuideBodyLabel" type="Label" parent="GuideOverlay/GuideCenter/GuideCard/CardVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(292, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "Configured Symbol Odds:
+Sword 18%, Shield 15%, Gold 14%, Heart 12%, Lightning 11%, Potion 10%, Skull 9%, Diamond 6%, Wild 5%"
+autowrap_mode = 2
+
+[node name="CloseGuideButton" type="Button" parent="GuideOverlay/GuideCenter/GuideCard/CardVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 44)
+layout_mode = 2
+focus_mode = 2
+text = "Close Guide (Esc)"

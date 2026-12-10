@@ -1,0 +1,56 @@
+class_name UIPalette
+extends RefCounted
+
+# Verified WCAG AA color tokens derived from DESIGN.md.
+const BG_VOID := Color("#1C1621")
+const BG_HUD := Color("#261E2C")
+const BG_CABINET := Color("#3A2F42")
+const BG_CABINET_RECESSED := Color("#221A28")
+const BORDER_IRON_DARK := Color("#120D16")
+const BORDER_IRON_LIGHT := Color("#54465E")
+
+const PARCHMENT_LIGHT := Color("#DFD0AE")
+const PARCHMENT_SHADOW := Color("#BFA982")
+const PARCHMENT_INK := Color("#231914")
+
+const REEL_STONE_FACE := Color("#D4D2CA")
+const REEL_STONE_SHADE := Color("#B5B2A8")
+
+const TAB_STONE_IDLE := Color("#465059")
+const TAB_STONE_HOVER := Color("#55616B")
+const TAB_STONE_BORDER := Color("#78848F")
+const TAB_AMBER_ACTIVE := Color("#D89548")
+const TAB_AMBER_INK := Color("#1E1724")
+
+const ACCENT_CRIMSON := Color("#8F2424")
+const ACCENT_CRIMSON_HOVER := Color("#A82E2E")
+const ACCENT_CRIMSON_PRESSED := Color("#6E1A1A")
+const FOCUS_GOLD := Color("#F5B942")
+
+const TEXT_PRIMARY := Color("#F2E7CC")
+const TEXT_MUTED := Color("#D4C8B4")
+const TEXT_ON_CRIMSON := Color("#FFF6E8")
+const TEXT_GOLD := Color("#F5C76B")
+const TEXT_HP := Color("#FF8A80")
+const TEXT_MANA := Color("#8CCBFF")
+
+
+static func make_pixel_box(
+	bg: Color,
+	border_color: Color = BORDER_IRON_DARK,
+	border_px: int = 2,
+	radius_px: int = 0,
+	pad_h: int = 6,
+	pad_v: int = 4
+) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = bg
+	box.border_color = border_color
+	box.set_border_width_all(border_px)
+	box.set_corner_radius_all(radius_px)
+	box.content_margin_left = pad_h
+	box.content_margin_right = pad_h
+	box.content_margin_top = pad_v
+	box.content_margin_bottom = pad_v
+	box.anti_aliasing = false
+	return box

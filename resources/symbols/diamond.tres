@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="SlotSymbolData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/slot/slot_symbol_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/symbols/sym_diamond.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_script")
+symbol_id = &"diamond"
+display_name = "Diamond"
+category = 7
+base_weight = 6.0
+payout_tier = 3
+is_wild = false
+is_hazard = false
+allows_wild_match = true
+icon = ExtResource("2_icon")
+summary = "High-tier treasure symbol."

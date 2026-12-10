@@ -1,0 +1,13 @@
+class_name CombatStatsData
+extends Resource
+
+@export var unit_id: StringName = &""
+@export var display_name: String = "Combatant"
+@export_range(1, 9999) var max_hp: int = 50
+@export_range(0, 999) var base_attack: int = 7
+@export_range(0, 999) var base_defense: int = 5
+@export_range(0, 999) var base_heal_power: int = 6
+@export_range(0.0, 1.0, 0.01) var crit_chance: float = 0.15
+@export_range(1.0, 5.0, 0.05) var crit_multiplier: float = 1.5
+@export_range(0, 99) var starting_luck: int = 3
+@export var sprite: Texture2D

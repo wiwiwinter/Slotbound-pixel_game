@@ -1,0 +1,21 @@
+class_name CombatActionReport
+extends RefCounted
+
+var damage_to_enemy: int = 0
+var enemy_blocked: int = 0
+var enemy_hp_lost: int = 0
+var was_critical_hit: bool = false
+
+var player_healed: int = 0
+var player_block_gained: int = 0
+var player_gold_gained: int = 0
+var player_self_damage: int = 0
+
+var enemy_damage_to_player: int = 0
+var player_blocked: int = 0
+var player_hp_lost: int = 0
+var enemy_was_crit: bool = false
+var enemy_block_gained: int = 0
+
+var combat_log_line: String = ""
+var sfx_cue: StringName = &""

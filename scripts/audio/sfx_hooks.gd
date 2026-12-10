@@ -10,6 +10,12 @@ const DEFAULT_CUE_PATHS := {
 	&"win_pair": "res://assets/audio/sfx/sfx_win_pair.wav",
 	&"win_triple": "res://assets/audio/sfx/sfx_win_triple.wav",
 	&"skull_omen": "res://assets/audio/sfx/sfx_skull_omen.wav",
+	&"combat_hit": "res://assets/audio/sfx/sfx_combat_hit.wav",
+	&"combat_crit": "res://assets/audio/sfx/sfx_combat_crit.wav",
+	&"combat_block": "res://assets/audio/sfx/sfx_combat_block.wav",
+	&"combat_heal": "res://assets/audio/sfx/sfx_combat_heal.wav",
+	&"battle_victory": "res://assets/audio/sfx/sfx_battle_victory.wav",
+	&"battle_defeat": "res://assets/audio/sfx/sfx_battle_defeat.wav",
 }
 
 @export var muted: bool = false

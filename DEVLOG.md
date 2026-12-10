@@ -1,5 +1,24 @@
 # SLOTBOUND Development Log
 
+## Phase 3: Combat System (Completed: 2026-12-10)
+
+### Completed Features
+- **GitHub Repository Initialization:** Added Godot 4 `.gitignore` and pushed Phase 1 and Phase 2 baseline to `https://github.com/wiwiwinter/Slotbound-pixel_game` (`main` branch).
+- **Combatant Statistics & State (`scripts/combat/`, `resources/combat/`):** Implemented `CombatStatsData` (`combat_stats_data.gd`), `player_ironclad.tres` (50 HP, 8 Atk, 6 Def, 7 Heal, 15% Crit, 1.5x Crit Mult, 3 Luck), `enemy_dune_raider.tres` (44 HP, 7 Atk, 4 Def, 10% Crit), and decoupled runtime `CombatantState` (`combatant_state.gd`) with Block absorption, piercing damage support, clamped healing, gold gain, and defeat signals.
+- **Slot-to-Combat Resolution (`slot_combat_resolver.gd`, `combat_action_report.gd`):** Connected all 9 symbols and combination tiers (`JACKPOT_WILD`, `THREE_OF_A_KIND`, `PAIR` + 3rd-reel kicker, `SINGLE_MIX` skirmish chips, and `HAZARD_PAIR` / `HAZARD_TRIPLE`) to physical/shock/burst attacks, critical hits (including guaranteed Crit on `3x Lightning` and `3x Wild` plus Potion next-attack Crit buffs), Shield/Potion defensive Block, Heart/Potion healing, Gold plunder, and Skull piercing self-damage.
+- **Turn Manager & Enemy Intents (`battle_combat_controller.gd`):** Implemented rotating telegraphed enemy moves (`Strike`, `Guard Bash + Blk`, `Heavy Cleave`), turn-start stale block expiration, enemy counter-attacks, and Victory / Defeat detection.
+- **Live Combat UI & Audio Feedback:** Synced `TopHud` and `BattleArena` HP bars, inline `+NB` block badges, turn combat log banners, brief `0.16s` hit/heal sprite tint flashes, six new replaceable combat `.wav` SFX cues (`combat_hit`, `combat_crit`, `combat_block`, `combat_heal`, `battle_victory`, `battle_defeat`), updated Paytable & Combat guide descriptions, and added the accessible `OutcomeOverlay` Victory/Defeat modal (`New Battle` / `Retry Battle` + `Escape` support).
+- **Automated Combat Verification:** Added `test/test_phase3_combat.gd` testing unit HP/Block/Heal/Pierce math, every combat resolution branch, and full multi-turn UI battles through both Victory and Defeat + restart flows.
+
+### Known Issues
+- None blocking Phase 3.
+
+### Pending Tasks (Upcoming Phases)
+- **Phase 4 (Gameplay Progression):** Randomized roguelike encounter generation (normal, elite, treasure, merchant, rest, boss), progressive difficulty scaling, and post-battle reward selection.
+- **Phase 5 to Phase 11:** Inventory & equipment stats, relics & hold/reroll manipulation, enemy/boss variety, shop economy, persistent save & hub meta-progression, final art/audio polish, and Android export optimization.
+
+---
+
 ## Phase 2: Slot Machine System (Completed: 2026-12-10)
 
 ### Completed Features

@@ -64,6 +64,13 @@ func set_prototype_values(
 	boss_label.text = "Boss in %d" % boss_waves
 
 
+func update_combat_stats(gold: int, hp: int, max_hp: int, block_amt: int, luck_pts: int) -> void:
+	gold_label.text = str(gold)
+	hp_label.text = "%d/%d" % [hp, max_hp]
+	block_label.text = str(block_amt)
+	luck_label.text = str(luck_pts)
+
+
 func set_view_state(state: ViewState, message: String = "") -> void:
 	current_state = state
 	var show_stats := state == ViewState.READY

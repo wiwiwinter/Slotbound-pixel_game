@@ -9,9 +9,11 @@ enum ViewState { LOADING, READY, EMPTY, ERROR }
 @onready var player_name_label: Label = %PlayerNameLabel
 @onready var player_hp_bar: ProgressBar = %PlayerHpBar
 @onready var player_hp_text: Label = %PlayerHpText
+@onready var player_sprite: TextureRect = %PlayerSprite
 @onready var enemy_name_label: Label = %EnemyNameLabel
 @onready var enemy_hp_bar: ProgressBar = %EnemyHpBar
 @onready var enemy_hp_text: Label = %EnemyHpText
+@onready var enemy_sprite: TextureRect = %EnemySprite
 @onready var enemy_intent_panel: PanelContainer = %EnemyIntentPanel
 @onready var enemy_intent_label: Label = %EnemyIntentLabel
 @onready var stage_layer: Control = %StageLayer
@@ -19,6 +21,7 @@ enum ViewState { LOADING, READY, EMPTY, ERROR }
 @onready var state_overlay_label: Label = %ArenaStateLabel
 
 var current_state: ViewState = ViewState.READY
+var _feedback_tween: Tween
 
 
 func _ready() -> void:
@@ -54,17 +57,88 @@ func _apply_styles() -> void:
 
 
 func configure_placeholder_combatants() -> void:
-	encounter_label.text = "Stage 1 (Prototype)"
+	encounter_label.text = "Turn 1: Spin to engage"
 	player_name_label.text = "Ironclad"
 	player_hp_bar.max_value = 50
 	player_hp_bar.value = 50
 	player_hp_text.text = "50/50"
 
 	enemy_name_label.text = "Dune Raider"
-	enemy_hp_bar.max_value = 35
-	enemy_hp_bar.value = 35
-	enemy_hp_text.text = "35/35"
-	enemy_intent_label.text = "Atk 6 (Phase 3)"
+	enemy_hp_bar.max_value = 44
+	enemy_hp_bar.value = 44
+	enemy_hp_text.text = "44/44"
+	enemy_intent_label.text = "Next: Strike 7"
+
+
+func bind_combatants(player: CombatantState, enemy: CombatantState) -> void:
+	if player != null:
+		player_name_label.text = player.display_name
+		if player.stats != null and player.stats.sprite != null:
+			player_sprite.texture = player.stats.sprite
+	if enemy != null:
+		enemy_name_label.text = enemy.display_name
+		if enemy.stats != null and enemy.stats.sprite != null:
+			enemy_sprite.texture = enemy.stats.sprite
+	player_sprite.modulate = Color.WHITE
+	enemy_sprite.modulate = Color.WHITE
+	refresh_vitals(player, enemy)
+
+
+func refresh_vitals(player: CombatantState, enemy: CombatantState) -> void:
+	if player != null:
+		player_hp_bar.max_value = player.max_hp
+		player_hp_bar.value = player.current_hp
+		if player.block > 0:
+			player_hp_text.text = "%d/%d +%dB" % [player.current_hp, player.max_hp, player.block]
+		else:
+			player_hp_text.text = "%d/%d" % [player.current_hp, player.max_hp]
+
+	if enemy != null:
+		enemy_hp_bar.max_value = enemy.max_hp
+		enemy_hp_bar.value = enemy.current_hp
+		if enemy.block > 0:
+			enemy_hp_text.text = "%d/%d +%dB" % [enemy.current_hp, enemy.max_hp, enemy.block]
+		else:
+			enemy_hp_text.text = "%d/%d" % [enemy.current_hp, enemy.max_hp]
+
+
+func set_enemy_intent_text(intent_text: String) -> void:
+	enemy_intent_label.text = intent_text
+
+
+func set_combat_banner(banner_text: String) -> void:
+	encounter_label.text = banner_text
+
+
+func play_exchange_feedback(player_report: CombatActionReport, enemy_report: CombatActionReport) -> void:
+	if _feedback_tween != null and _feedback_tween.is_valid():
+		_feedback_tween.kill()
+	player_sprite.modulate = Color.WHITE
+	enemy_sprite.modulate = Color.WHITE
+
+	if not is_inside_tree():
+		return
+
+	var has_enemy_hit := player_report != null and player_report.enemy_hp_lost > 0
+	var has_player_heal := player_report != null and player_report.player_healed > 0
+	var has_player_hit := (
+		(player_report != null and player_report.player_self_damage > 0)
+		or (enemy_report != null and enemy_report.player_hp_lost > 0)
+	)
+
+	if not has_enemy_hit and not has_player_heal and not has_player_hit:
+		return
+
+	_feedback_tween = create_tween()
+	if has_enemy_hit:
+		enemy_sprite.modulate = Color(1.0, 0.55, 0.55, 1.0)
+		_feedback_tween.tween_property(enemy_sprite, "modulate", Color.WHITE, 0.16)
+	if has_player_hit:
+		player_sprite.modulate = Color(1.0, 0.55, 0.55, 1.0)
+		_feedback_tween.parallel().tween_property(player_sprite, "modulate", Color.WHITE, 0.16)
+	elif has_player_heal:
+		player_sprite.modulate = Color(0.68, 1.0, 0.75, 1.0)
+		_feedback_tween.parallel().tween_property(player_sprite, "modulate", Color.WHITE, 0.16)
 
 
 func set_view_state(state: ViewState, message: String = "") -> void:

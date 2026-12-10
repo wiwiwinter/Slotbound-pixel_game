@@ -1,0 +1,141 @@
+class_name CombatantState
+extends RefCounted
+
+signal hp_changed(current_hp: int, max_hp: int)
+signal block_changed(current_block: int)
+signal gold_changed(current_gold: int)
+signal damaged(incoming: int, blocked: int, hp_lost: int, is_crit: bool)
+signal healed(amount_restored: int)
+signal defeated
+
+var stats: CombatStatsData
+var display_name: String = "Combatant"
+var max_hp: int = 50
+var current_hp: int = 50
+var block: int = 0
+var attack: int = 7
+var defense: int = 5
+var heal_power: int = 6
+var crit_chance: float = 0.15
+var crit_multiplier: float = 1.5
+var luck: int = 3
+var gold: int = 0
+var bonus_crit_chance: float = 0.0
+
+
+func _init(source_stats: CombatStatsData = null) -> void:
+	if source_stats != null:
+		load_from_stats(source_stats)
+
+
+func load_from_stats(source_stats: CombatStatsData) -> void:
+	stats = source_stats
+	display_name = source_stats.display_name
+	max_hp = maxi(1, source_stats.max_hp)
+	current_hp = max_hp
+	block = 0
+	attack = maxi(0, source_stats.base_attack)
+	defense = maxi(0, source_stats.base_defense)
+	heal_power = maxi(0, source_stats.base_heal_power)
+	crit_chance = clampf(source_stats.crit_chance, 0.0, 1.0)
+	crit_multiplier = maxf(1.0, source_stats.crit_multiplier)
+	luck = maxi(0, source_stats.starting_luck)
+	bonus_crit_chance = 0.0
+
+
+func reset_for_new_battle(keep_gold: bool = true) -> void:
+	if stats != null:
+		var saved_gold := gold if keep_gold else 0
+		load_from_stats(stats)
+		gold = saved_gold
+	else:
+		current_hp = max_hp
+		block = 0
+		bonus_crit_chance = 0.0
+		if not keep_gold:
+			gold = 0
+	hp_changed.emit(current_hp, max_hp)
+	block_changed.emit(block)
+	gold_changed.emit(gold)
+
+
+func is_alive() -> bool:
+	return current_hp > 0
+
+
+func get_effective_crit_chance(extra_affinity: float = 0.0) -> float:
+	return clampf(crit_chance + bonus_crit_chance + extra_affinity, 0.0, 1.0)
+
+
+func consume_bonus_crit() -> void:
+	bonus_crit_chance = 0.0
+
+
+func add_bonus_crit(amount: float) -> void:
+	bonus_crit_chance = clampf(bonus_crit_chance + amount, 0.0, 1.0)
+
+
+func add_block(amount: int) -> int:
+	if amount <= 0 or not is_alive():
+		return 0
+	block += amount
+	block_changed.emit(block)
+	return amount
+
+
+func clear_block() -> void:
+	if block != 0:
+		block = 0
+		block_changed.emit(block)
+
+
+func add_gold(amount: int) -> int:
+	if amount <= 0:
+		return 0
+	gold += amount
+	gold_changed.emit(gold)
+	return amount
+
+
+func apply_damage(incoming_damage: int, is_crit: bool = false, ignore_block: bool = false) -> Dictionary:
+	var raw := maxi(0, incoming_damage)
+	if raw == 0 or not is_alive():
+		return {"incoming": 0, "blocked": 0, "hp_lost": 0, "is_crit": is_crit}
+
+	var blocked := 0
+	if not ignore_block and block > 0:
+		blocked = mini(block, raw)
+		block -= blocked
+		block_changed.emit(block)
+
+	var remaining := raw - blocked
+	var prev_hp := current_hp
+	current_hp = maxi(0, current_hp - remaining)
+	var hp_lost := prev_hp - current_hp
+
+	if hp_lost > 0:
+		hp_changed.emit(current_hp, max_hp)
+	damaged.emit(raw, blocked, hp_lost, is_crit)
+
+	if current_hp == 0 and prev_hp > 0:
+		defeated.emit()
+
+	return {
+		"incoming": raw,
+		"blocked": blocked,
+		"hp_lost": hp_lost,
+		"is_crit": is_crit,
+	}
+
+
+func heal(amount: int) -> int:
+	var raw := maxi(0, amount)
+	if raw == 0 or not is_alive():
+		return 0
+	var prev_hp := current_hp
+	current_hp = mini(max_hp, current_hp + raw)
+	var restored := current_hp - prev_hp
+	if restored > 0:
+		hp_changed.emit(current_hp, max_hp)
+	healed.emit(restored)
+	return restored

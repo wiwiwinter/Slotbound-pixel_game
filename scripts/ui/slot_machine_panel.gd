@@ -24,6 +24,7 @@ enum ViewState { LOADING, READY, EMPTY, ERROR }
 var current_state: ViewState = ViewState.READY
 var rng := RandomNumberGenerator.new()
 var is_spinning: bool = false
+var combat_locked: bool = false
 var spin_count: int = 0
 var last_result: SlotSpinResult = null
 
@@ -112,7 +113,7 @@ func set_rng_seed(seed_value: int) -> void:
 
 
 func request_spin(source_control: Control = null) -> bool:
-	if is_spinning or current_state != ViewState.READY or probability_config == null:
+	if is_spinning or combat_locked or current_state != ViewState.READY or probability_config == null:
 		return false
 	if probability_config.get_total_weight() <= 0.0:
 		set_view_state(ViewState.EMPTY, "All symbol weights are zero. Adjust probabilities.")
@@ -203,9 +204,10 @@ func _finalize_spin() -> void:
 	_apply_result_presentation(last_result)
 
 	is_spinning = false
-	lever_button.disabled = current_state != ViewState.READY
+	var should_disable := current_state != ViewState.READY or combat_locked
+	lever_button.disabled = should_disable
 	lever_button.text = "Pull"
-	spin_button.disabled = current_state != ViewState.READY
+	spin_button.disabled = should_disable
 	spin_button.text = "Spin Reels"
 
 	if _focus_restore_target != null and not _focus_restore_target.disabled:
@@ -242,11 +244,18 @@ func _apply_result_presentation(result: SlotSpinResult) -> void:
 			status_tag.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
 
 
+func set_combat_locked(locked: bool) -> void:
+	combat_locked = locked
+	var should_disable := current_state != ViewState.READY or is_spinning or combat_locked
+	lever_button.disabled = should_disable
+	spin_button.disabled = should_disable
+
+
 func set_view_state(state: ViewState, message: String = "") -> void:
 	current_state = state
 	reel_well.visible = state == ViewState.READY
-	lever_button.disabled = state != ViewState.READY or is_spinning
-	spin_button.disabled = state != ViewState.READY or is_spinning
+	lever_button.disabled = state != ViewState.READY or is_spinning or combat_locked
+	spin_button.disabled = state != ViewState.READY or is_spinning or combat_locked
 	match state:
 		ViewState.READY:
 			if last_result == null:

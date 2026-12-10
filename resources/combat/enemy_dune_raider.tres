@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CombatStatsData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/combat_stats_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/enemy_raider.png" id="2_sprite"]
+
+[resource]
+script = ExtResource("1_script")
+unit_id = &"dune_raider"
+display_name = "Dune Raider"
+max_hp = 44
+base_attack = 7
+base_defense = 4
+base_heal_power = 4
+crit_chance = 0.10
+crit_multiplier = 1.5
+starting_luck = 0
+sprite = ExtResource("2_sprite")

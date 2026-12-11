@@ -11,7 +11,8 @@ The project follows an incremental 11-phase roadmap:
 - **Phase 3 (Completed):** Turn-based RPG combat connecting slot outcomes to damage, critical hits, defensive block, healing, gold plunder, Skull curse hazards, telegraphed enemy turns, and Victory/Defeat flows.
 - **Phase 4 (Completed):** Roguelike dungeon progression, randomized encounter generation (Normal, Elite, Treasure, Merchant, Rest, Boss), progressive difficulty scaling, and post-encounter reward selection.
 - **Phase 5 (Completed):** Inventory and equipment builds, weapons/armor/accessories/consumables across four rarity tiers, live stat and slot-machine probability modifiers, and touch-friendly item tooltips.
-- **Phases 6 to 11 (Planned):** Relics and reel hold/reroll manipulation, expanded boss phases and status effects, merchant economy, persistent save and hub meta-progression, final art/audio polish, and Android release packaging.
+- **Phase 6 (Completed):** Collectible passive relics, payline symbol manipulation, per-reel Hold and free-action Reroll mechanics, Luck probability modifiers, special 3x Jackpot effects, and four gear-relic build synergies.
+- **Phases 7 to 11 (Planned):** Expanded enemy behaviors, boss phases, status effects, and enemy animations; merchant shop economy; persistent save and hub meta-progression; final art/audio polish; and Android release packaging.
 
 ## Core Mechanics
 
@@ -39,6 +40,7 @@ The project follows an incremental 11-phase roadmap:
 ├── resources/
 │   ├── combat/                # CombatStatsData .tres definitions for player, normal, elite, and boss units
 │   ├── items/                 # ItemData .tres definitions for weapons, armor, accessories, and consumables
+│   ├── relics/                # RelicData .tres definitions for passive relics and slot manipulators
 │   ├── slot/                  # SlotProbabilityConfig default probability table
 │   ├── symbols/               # Nine SlotSymbolData .tres definitions
 │   └── themes/                # Global dark-fantasy pixel UI Theme resource
@@ -54,6 +56,7 @@ The project follows an incremental 11-phase roadmap:
 │   ├── inventory/             # ItemData, ItemCatalog, and InventoryManager
 │   ├── main/                  # Root screen host script
 │   ├── progression/           # EncounterNodeData, DungeonGenerator, RewardGenerator, RunProgressionController
+│   ├── relics/                # RelicData, RelicCatalog, and RelicManager (passives, manipulation, synergies)
 │   ├── slot/                  # Symbol/probability resources, ReelColumnController, evaluator
 │   └── ui/                    # HUD, slot cabinet, and equipment bar scripts
 └── test/                      # Headless Godot automated smoke, slot, combat, and progression suites
@@ -85,4 +88,5 @@ godot_console --path . --headless -s res://test/test_phase2_slot_machine.gd
 godot_console --path . --headless -s res://test/test_phase3_combat.gd
 godot_console --path . --headless -s res://test/test_phase4_progression.gd
 godot_console --path . --headless -s res://test/test_phase5_inventory.gd
+godot_console --path . --headless -s res://test/test_phase6_relics_manipulation.gd
 ```

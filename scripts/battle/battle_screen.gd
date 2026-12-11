@@ -8,6 +8,7 @@ enum LayoutMode { PORTRAIT_COMPACT, PORTRAIT_TABLET, WIDE_SPLIT }
 @onready var combat_controller: BattleCombatController = %BattleCombatController
 @onready var progression_controller: RunProgressionController = %RunProgressionController
 @onready var inventory_manager: InventoryManager = %InventoryManager
+@onready var relic_manager: RelicManager = %RelicManager
 @onready var outer_margin: MarginContainer = %OuterMargin
 @onready var portrait_stack: VBoxContainer = %PortraitStack
 @onready var split_row: HBoxContainer = %SplitRow
@@ -61,6 +62,7 @@ func _ready() -> void:
 	bottom_equipment_bar.inventory_drawer_requested.connect(open_inventory)
 
 	inventory_modal.bind_inventory(inventory_manager)
+	inventory_modal.bind_relic_manager(relic_manager)
 	inventory_modal.closed.connect(_on_inventory_modal_closed)
 	inventory_modal.action_performed.connect(_on_inventory_action_performed)
 
@@ -71,7 +73,19 @@ func _ready() -> void:
 	inventory_manager.inventory_changed.connect(_sync_hud_and_arena)
 	inventory_manager.item_consumed.connect(_on_item_consumed)
 
+	relic_manager.bind_targets(
+		combat_controller.player_state,
+		slot_machine_panel.probability_config,
+		inventory_manager
+	)
+	relic_manager.relics_changed.connect(_on_relics_changed)
+
+	slot_machine_panel.bind_relic_manager(relic_manager)
+	slot_machine_panel.reroll_started.connect(_on_slot_reroll_started)
+	combat_controller.bind_relic_manager(relic_manager)
+
 	progression_controller.bind_inventory(inventory_manager)
+	progression_controller.bind_relic_manager(relic_manager)
 
 	slot_machine_panel.spin_started.connect(_on_slot_spin_started)
 	slot_machine_panel.spin_completed.connect(_on_slot_spin_completed)
@@ -98,6 +112,7 @@ func _ready() -> void:
 	else:
 		combat_controller.start_new_battle(false)
 		inventory_manager.reset_to_starter_loadout()
+		relic_manager.reset_for_new_run()
 
 
 func set_progression_enabled(enabled: bool) -> void:
@@ -114,6 +129,7 @@ func set_progression_enabled(enabled: bool) -> void:
 		top_hud.update_progression_info(1, 1, 8)
 		combat_controller.start_new_battle(false)
 		inventory_manager.reset_to_starter_loadout()
+		relic_manager.reset_for_new_run()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -177,8 +193,20 @@ func _on_slot_spin_started() -> void:
 	battle_arena.set_combat_banner("Turn %d: Reels spinning..." % combat_controller.turn_number)
 
 
+func _on_slot_reroll_started() -> void:
+	_sync_hud_and_arena()
+	battle_arena.set_combat_banner("Turn %d: Tactical Reroll!" % combat_controller.turn_number)
+
+
 func _on_slot_spin_completed(result: SlotSpinResult) -> void:
-	combat_controller.resolve_spin_turn(result)
+	if slot_machine_panel.is_last_spin_reroll:
+		combat_controller.resolve_reroll_spin(result)
+	else:
+		combat_controller.resolve_spin_turn(result)
+
+
+func _on_relics_changed() -> void:
+	_sync_hud_and_arena()
 
 
 func _on_run_started(floor_num: int, stage_idx: int, total_stages: int) -> void:
@@ -294,6 +322,10 @@ func _on_run_defeated(summary: Dictionary) -> void:
 func _on_battle_started(player: CombatantState, enemy: CombatantState) -> void:
 	outcome_overlay.visible = false
 	slot_machine_panel.set_combat_locked(false)
+	slot_machine_panel.reset_battle_charges(
+		relic_manager.get_max_holds_per_battle(),
+		relic_manager.get_max_rerolls_per_battle()
+	)
 	battle_arena.bind_combatants(player, enemy)
 	_sync_hud_and_arena()
 	if not progression_enabled:
@@ -312,6 +344,8 @@ func _on_round_resolved(
 	player_report: CombatActionReport,
 	enemy_report: CombatActionReport
 ) -> void:
+	if player_report != null and player_report.bonus_holds_restored > 0:
+		slot_machine_panel.grant_bonus_holds(player_report.bonus_holds_restored)
 	_sync_hud_and_arena()
 	battle_arena.play_exchange_feedback(player_report, enemy_report)
 
@@ -425,10 +459,15 @@ func _refresh_guide_odds_text() -> void:
 	var p := combat_controller.player_state
 	var stats_line := ""
 	if p != null:
-		stats_line = "Hero Stats: %d Atk | %d Def | %d%% Crit\n\n" % [
+		var syn_count := relic_manager.active_synergies.size() if relic_manager != null else 0
+		var rel_count := relic_manager.collected_relics.size() if relic_manager != null else 0
+		stats_line = "Hero: %d Atk | %d Def | %d%% Crit | %d Luck | %d Relics (%d Syn)\n\n" % [
 			p.attack,
 			p.defense,
 			roundi(p.crit_chance * 100.0),
+			p.luck,
+			rel_count,
+			syn_count,
 		]
 	guide_body_label.text = (
 		stats_line

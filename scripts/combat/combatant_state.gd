@@ -27,6 +27,7 @@ var equip_defense: int = 0
 var equip_max_hp: int = 0
 var equip_heal_power: int = 0
 var equip_crit_chance: float = 0.0
+var relic_bonus_luck: int = 0
 
 
 func _init(source_stats: CombatStatsData = null) -> void:
@@ -52,6 +53,7 @@ func load_from_stats(source_stats: CombatStatsData) -> void:
 	equip_max_hp = 0
 	equip_heal_power = 0
 	equip_crit_chance = 0.0
+	relic_bonus_luck = 0
 
 
 func reset_for_new_battle(keep_gold: bool = true) -> void:
@@ -103,8 +105,14 @@ func apply_equipment_bonuses(
 	equip_crit_chance = new_crit
 
 
+func apply_relic_luck_bonus(new_bonus_luck: int) -> void:
+	luck = maxi(0, luck + (new_bonus_luck - relic_bonus_luck))
+	relic_bonus_luck = new_bonus_luck
+
+
 func get_effective_crit_chance(extra_affinity: float = 0.0) -> float:
-	return clampf(crit_chance + bonus_crit_chance + extra_affinity, 0.0, 1.0)
+	var luck_crit := float(maxi(0, luck - 3)) * 0.015
+	return clampf(crit_chance + bonus_crit_chance + luck_crit + extra_affinity, 0.0, 1.0)
 
 
 func consume_bonus_crit() -> void:

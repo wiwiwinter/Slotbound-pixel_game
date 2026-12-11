@@ -1,5 +1,29 @@
 # SLOTBOUND Development Log
 
+## Phase 6: Relics and Slot Machine Manipulation (Completed: 2026-12-11)
+
+### Completed Features
+- **Relic System & Passive Abilities (`scripts/relics/`, `resources/relics/`):** Created `RelicData` (`relic_data.gd`), `RelicCatalog` (`relic_catalog.gd`), `RelicManager` (`relic_manager.gd`), 8 custom pixel-art relic icons, and 8 `.tres` passive relics (`Bloodforged Fang`, `Thunderlord Coil`, `Gilded Greed Idol`, `Bone Ward Totem`, `Alchemist Alembic`, `Sanctuary Hourglass`, `Gambler's Loaded Die`, and `Prismatic Crown`).
+- **Symbol Manipulation:** Implemented pre-landing payline transmutation inside `RelicManager.manipulate_rolled_window()`, allowing `Bone Ward Totem` to transmute the first rolled payline `Skull` into `Shield` once per spin and `Alchemist Alembic` to upgrade payline `Potion` symbols into `Wild` (scaling with Luck), visually landing the transmuted symbols on the animated reel strips.
+- **Hold & Reroll Mechanics (`slot_machine_panel.gd`, `slot_machine_panel.tscn`):**
+  - Added three `>=44px`-tall per-reel **Hold** buttons (`Hold 1`, `Hold 2`, `Hold 3`) locking up to 2 reels per spin while remaining unheld reels animate and stop sequentially.
+  - Added a `114x44` **Reroll** button executing a Free-Action Tactical Reroll of unheld reels (resolving payline bonuses and `Loaded Die` Block without triggering an enemy counter-attack), backed by per-battle Hold/Reroll charges boosted by Relics and `3x Potion` jackpots.
+- **Luck Modifiers (`slot_probability_config.gd`, `combatant_state.gd`):** Connected active Luck above baseline (`3`) to dynamically boost `Diamond`, `Wild`, `Lightning`, and `Potion` reel weights, suppress `Skull` hazard weight, and add `+1.5%` Critical Hit chance per point of bonus Luck.
+- **Special Jackpot Effects & Build Synergies (`slot_combat_resolver.gd`):**
+  - Added named 3x Special Jackpots (*Cleave Jackpot* armor-pierce, *Tempest Jackpot* guaranteed Crit + buff, *Vault Jackpot* Gold + Block, *Bulwark Slam* Block-to-damage slam, *Lifeblood Surge* overheal-to-Block, *Elixir Jackpot* `+1 Hold`, *Coin Avalanche*, and `Prismatic Crown` Super-Jackpot).
+  - Implemented 4 dynamic gear + relic **Build Synergies**: `Storm Executioner` (`+0.25x` Crit mult & Crit lifesteal), `Iron Bastion` (`50%` blocked-damage Thorns reflection), `Golden Highroller` (bonus Gold & Gold-scaled attack damage), and `Crimson Alchemist` (`+25%` healing & `+3` Block on heal).
+- **Relic Progression Drops & UI Drawer:** Integrated unowned Relic drops into Elite/Boss rewards and Treasure Chest Relic Shrines, and added a `Relics & Synergies` view toggle inside `InventoryModal`.
+- **Automated Phase 6 Verification:** Added `test/test_phase6_relics_manipulation.gd` verifying all 8 relics, 4,000-roll Luck probability shifts, symbol transmutations, 4 distinct build synergy outcomes, live animated Hold locking, free-action Reroll turns, and Relics modal UI bounds.
+
+### Known Issues
+- None blocking Phase 6.
+
+### Pending Tasks (Upcoming Phases)
+- **Phase 7 (Enemies and Boss System):** Expanded enemy variety, distinct AI behaviors, boss-specific abilities, multi-phase bosses, status effects, enemy animations, and enemy loot tables.
+- **Phase 8 to Phase 11:** Merchant shop UI & buying/selling economy, persistent save & hub meta-progression, final art/audio polish, and Android export optimization.
+
+---
+
 ## Phase 5: Inventory and Equipment (Completed: 2026-12-10)
 
 ### Completed Features

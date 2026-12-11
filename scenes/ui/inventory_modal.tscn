@@ -30,20 +30,31 @@ theme_override_constants/separation = 6
 
 [node name="HeaderRow" type="HBoxContainer" parent="Center/InventoryCard/CardVBox"]
 layout_mode = 2
+theme_override_constants/separation = 6
+alignment = 1
 
 [node name="TitleLabel" type="Label" parent="Center/InventoryCard/CardVBox/HeaderRow"]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 13
-text = "Loadout & Backpack"
+theme_override_font_sizes/font_size = 12
+text = "Loadout & Bag"
 
 [node name="BagCountLabel" type="Label" parent="Center/InventoryCard/CardVBox/HeaderRow"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 11
+theme_override_font_sizes/font_size = 10
 text = "Bag 1/12"
 
+[node name="ToggleRelicsButton" type="Button" parent="Center/InventoryCard/CardVBox/HeaderRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(96, 44)
+layout_mode = 2
+focus_mode = 2
+text = "Relics (0)"
+
 [node name="EquipSectionLabel" type="Label" parent="Center/InventoryCard/CardVBox"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 10
 text = "Equipped (Weapon, Armor, 2x Acc, Belt):"
@@ -95,6 +106,7 @@ icon_alignment = 1
 expand_icon = true
 
 [node name="BagSectionLabel" type="Label" parent="Center/InventoryCard/CardVBox"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 10
 text = "Backpack Items:"

@@ -4,11 +4,15 @@ class_name InventoryModal
 signal closed
 signal action_performed(feedback_text: String)
 
-enum SelectionSource { NONE, EQUIPPED, BACKPACK }
+enum SelectionSource { NONE, EQUIPPED, BACKPACK, RELIC }
 
 @onready var card_panel: PanelContainer = %InventoryCard
+@onready var title_label: Label = %TitleLabel
 @onready var bag_count_label: Label = %BagCountLabel
+@onready var toggle_relics_button: Button = %ToggleRelicsButton
+@onready var equip_section_label: Label = %EquipSectionLabel
 @onready var equipped_row: HBoxContainer = %EquippedRow
+@onready var bag_section_label: Label = %BagSectionLabel
 @onready var empty_bag_label: Label = %EmptyBagLabel
 @onready var bag_scroll: ScrollContainer = %BagScroll
 @onready var bag_grid: GridContainer = %BagGrid
@@ -23,6 +27,7 @@ enum SelectionSource { NONE, EQUIPPED, BACKPACK }
 @onready var close_button: Button = %CloseInventoryButton
 
 var _inventory: InventoryManager = null
+var _relic_manager: RelicManager = null
 var _equip_buttons: Array[Button] = []
 var _bag_buttons: Array[Button] = []
 
@@ -30,11 +35,13 @@ var _sel_source: SelectionSource = SelectionSource.EQUIPPED
 var _sel_index: int = 0
 var _preferred_accessory_slot: int = -1
 var _can_use_consumables: bool = true
+var _showing_relics_tab: bool = false
 
 
 func _ready() -> void:
 	_apply_styles()
 	_setup_equip_buttons()
+	toggle_relics_button.pressed.connect(_on_toggle_relics_pressed)
 	primary_button.pressed.connect(_on_primary_pressed)
 	secondary_button.pressed.connect(_on_secondary_pressed)
 	close_button.pressed.connect(close_modal)
@@ -70,7 +77,16 @@ func bind_inventory(inventory: InventoryManager) -> void:
 		_inventory.inventory_changed.connect(refresh_view)
 
 
-func open_modal(focus_slot_idx: int = 0, allow_consumable_use: bool = true) -> void:
+func bind_relic_manager(rm: RelicManager) -> void:
+	if _relic_manager != null and _relic_manager.relics_changed.is_connected(refresh_view):
+		_relic_manager.relics_changed.disconnect(refresh_view)
+	_relic_manager = rm
+	if _relic_manager != null:
+		_relic_manager.relics_changed.connect(refresh_view)
+
+
+func open_modal(focus_slot_idx: int = 0, allow_consumable_use: bool = true, open_relics: bool = false) -> void:
+	_showing_relics_tab = open_relics
 	_can_use_consumables = allow_consumable_use
 	_preferred_accessory_slot = (
 		focus_slot_idx
@@ -78,7 +94,10 @@ func open_modal(focus_slot_idx: int = 0, allow_consumable_use: bool = true) -> v
 		else -1
 	)
 
-	if focus_slot_idx >= InventoryManager.EQUIP_SLOT_COUNT and _inventory != null and not _inventory.backpack.is_empty():
+	if _showing_relics_tab:
+		_sel_source = SelectionSource.RELIC
+		_sel_index = 0
+	elif focus_slot_idx >= InventoryManager.EQUIP_SLOT_COUNT and _inventory != null and not _inventory.backpack.is_empty():
 		_sel_source = SelectionSource.BACKPACK
 		_sel_index = 0
 	else:
@@ -88,12 +107,29 @@ func open_modal(focus_slot_idx: int = 0, allow_consumable_use: bool = true) -> v
 	visible = true
 	refresh_view()
 
-	if _sel_source == SelectionSource.BACKPACK and _sel_index < _bag_buttons.size():
+	if _showing_relics_tab:
+		if not _bag_buttons.is_empty():
+			_bag_buttons[0].grab_focus()
+		else:
+			toggle_relics_button.grab_focus()
+	elif _sel_source == SelectionSource.BACKPACK and _sel_index < _bag_buttons.size():
 		_bag_buttons[_sel_index].grab_focus()
 	elif _sel_index < _equip_buttons.size():
 		_equip_buttons[_sel_index].grab_focus()
 	else:
 		close_button.grab_focus()
+
+
+func _on_toggle_relics_pressed() -> void:
+	_showing_relics_tab = not _showing_relics_tab
+	if _showing_relics_tab:
+		_sel_source = SelectionSource.RELIC
+		_sel_index = 0
+	else:
+		_sel_source = SelectionSource.EQUIPPED
+		_sel_index = 0
+	refresh_view()
+	toggle_relics_button.grab_focus()
 
 
 func close_modal() -> void:
@@ -117,13 +153,66 @@ func select_backpack_item(bag_idx: int) -> void:
 	_update_selection_visuals_and_tooltip()
 
 
+func select_relic_item(rel_idx: int) -> void:
+	if _relic_manager == null or rel_idx < 0 or rel_idx >= _relic_manager.collected_relics.size():
+		return
+	_sel_source = SelectionSource.RELIC
+	_sel_index = rel_idx
+	_update_selection_visuals_and_tooltip()
+
+
 func refresh_view() -> void:
 	if _inventory == null or _equip_buttons.is_empty():
 		return
 
+	var relic_count := _relic_manager.collected_relics.size() if _relic_manager != null else 0
 	bag_count_label.text = "Bag %d/%d" % [_inventory.backpack.size(), _inventory.max_backpack_size]
 
-	# Populate 5 active equipment slot buttons
+	for child in bag_grid.get_children():
+		bag_grid.remove_child(child)
+		child.free()
+	_bag_buttons.clear()
+
+	if _showing_relics_tab:
+		title_label.text = "Relics & Synergies"
+		toggle_relics_button.text = "Gear & Bag"
+		equip_section_label.visible = false
+		equipped_row.visible = false
+		bag_section_label.text = "Bound Relics (%d):" % relic_count
+
+		var has_relics := relic_count > 0
+		empty_bag_label.visible = not has_relics
+		empty_bag_label.text = "No relics bound yet. Defeat Elites, Bosses, or visit Relic Shrines."
+		bag_scroll.visible = has_relics
+
+		if _relic_manager != null:
+			for r_idx in range(_relic_manager.collected_relics.size()):
+				var rel := _relic_manager.collected_relics[r_idx]
+				var btn := Button.new()
+				btn.name = "RelicBtn%d" % r_idx
+				btn.custom_minimum_size = Vector2(68, 46)
+				btn.focus_mode = Control.FOCUS_ALL
+				btn.icon = rel.icon
+				btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				btn.expand_icon = true
+				btn.tooltip_text = rel.format_full_tooltip()
+				btn.pressed.connect(func() -> void: select_relic_item(r_idx))
+				bag_grid.add_child(btn)
+				_bag_buttons.append(btn)
+
+		_sel_source = SelectionSource.RELIC
+		if _sel_index >= relic_count:
+			_sel_index = maxi(0, relic_count - 1)
+		_update_selection_visuals_and_tooltip()
+		return
+
+	title_label.text = "Loadout & Bag"
+	toggle_relics_button.text = "Relics (%d)" % relic_count
+	equip_section_label.visible = true
+	equipped_row.visible = true
+	bag_section_label.text = "Backpack Items:"
+	empty_bag_label.text = "Backpack is empty. Win battles or open chests to collect gear."
+
 	var short_tags := ["W", "A", "R1", "R2", "C"]
 	for idx in range(_equip_buttons.size()):
 		var btn := _equip_buttons[idx]
@@ -136,12 +225,6 @@ func refresh_view() -> void:
 			btn.icon = null
 			btn.text = short_tags[idx]
 			btn.tooltip_text = "%s (Empty)" % InventoryManager.SLOT_TITLES[idx]
-
-	# Rebuild backpack grid buttons cleanly
-	for child in bag_grid.get_children():
-		bag_grid.remove_child(child)
-		child.free()
-	_bag_buttons.clear()
 
 	var has_bag_items := not _inventory.backpack.is_empty()
 	empty_bag_label.visible = not has_bag_items
@@ -161,7 +244,6 @@ func refresh_view() -> void:
 		bag_grid.add_child(btn)
 		_bag_buttons.append(btn)
 
-	# Clamp selection if backpack shrank after equipping/consuming
 	if _sel_source == SelectionSource.BACKPACK:
 		if _inventory.backpack.is_empty():
 			_sel_source = SelectionSource.EQUIPPED
@@ -174,6 +256,36 @@ func refresh_view() -> void:
 
 func _update_selection_visuals_and_tooltip() -> void:
 	if _inventory == null:
+		return
+
+	if _showing_relics_tab:
+		primary_button.visible = false
+		secondary_button.visible = false
+		var syn_text := _relic_manager.format_synergies_summary() if _relic_manager != null else ""
+		if _relic_manager != null and not _relic_manager.collected_relics.is_empty():
+			for r_idx in range(_bag_buttons.size()):
+				var rel := _relic_manager.collected_relics[r_idx]
+				var border := rel.get_rarity_color()
+				var active := r_idx == _sel_index
+				if active:
+					var box := UIPalette.make_pixel_box(UIPalette.TAB_AMBER_ACTIVE, UIPalette.BORDER_IRON_DARK, 2, 2, 4, 4)
+					_bag_buttons[r_idx].add_theme_stylebox_override("normal", box)
+					_bag_buttons[r_idx].add_theme_stylebox_override("hover", box)
+				else:
+					_bag_buttons[r_idx].add_theme_stylebox_override(
+						"normal",
+						UIPalette.make_pixel_box(UIPalette.TAB_STONE_IDLE, border, 2, 2, 4, 4)
+					)
+			var cur_rel := _relic_manager.collected_relics[clampi(_sel_index, 0, _relic_manager.collected_relics.size() - 1)]
+			tooltip_title_label.text = "[%s Relic] %s" % [cur_rel.get_rarity_name(), cur_rel.display_name]
+			tooltip_title_label.add_theme_color_override("font_color", cur_rel.get_rarity_color())
+			tooltip_stats_label.text = cur_rel.description
+			tooltip_desc_label.text = syn_text
+		else:
+			tooltip_title_label.text = "Passive Relics & Build Synergies"
+			tooltip_title_label.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
+			tooltip_stats_label.text = "Relics activate automatically once collected."
+			tooltip_desc_label.text = syn_text
 		return
 
 	for idx in range(_equip_buttons.size()):
@@ -265,7 +377,7 @@ func _style_slot_button(btn: Button, item: ItemData, is_selected: bool) -> void:
 
 
 func _on_primary_pressed() -> void:
-	if _inventory == null:
+	if _inventory == null or _showing_relics_tab:
 		return
 	if _sel_source == SelectionSource.EQUIPPED:
 		var item := _inventory.get_equipped_item(_sel_index)
@@ -296,7 +408,7 @@ func _on_primary_pressed() -> void:
 
 
 func _on_secondary_pressed() -> void:
-	if _inventory == null:
+	if _inventory == null or _showing_relics_tab:
 		return
 	if _sel_source == SelectionSource.EQUIPPED:
 		var item := _inventory.get_equipped_item(_sel_index)

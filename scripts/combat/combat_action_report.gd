@@ -17,5 +17,9 @@ var player_hp_lost: int = 0
 var enemy_was_crit: bool = false
 var enemy_block_gained: int = 0
 
+var jackpot_name: String = ""
+var bonus_holds_restored: int = 0
+var thorns_damage_to_enemy: int = 0
+
 var combat_log_line: String = ""
 var sfx_cue: StringName = &""

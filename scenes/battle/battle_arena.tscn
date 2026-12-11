@@ -7,9 +7,9 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_swords.png" id="5_swords"]
 
 [node name="BattleArena" type="PanelContainer"]
-custom_minimum_size = Vector2(0, 184)
+custom_minimum_size = Vector2(0, 148)
 offset_right = 348.0
-offset_bottom = 196.0
+offset_bottom = 180.0
 size_flags_horizontal = 3
 size_flags_vertical = 3
 script = ExtResource("1_script")
@@ -55,9 +55,9 @@ anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_left = 10.0
-offset_top = -142.0
+offset_top = -124.0
 offset_right = -10.0
-offset_bottom = -6.0
+offset_bottom = -4.0
 grow_horizontal = 2
 grow_vertical = 0
 alignment = 1
@@ -101,7 +101,7 @@ horizontal_alignment = 1
 
 [node name="PlayerSprite" type="TextureRect" parent="ParchmentFrame/StageLayer/CombatantsRow/PlayerUnit"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(56, 48)
+custom_minimum_size = Vector2(48, 40)
 layout_mode = 2
 size_flags_horizontal = 4
 texture = ExtResource("3_player")
@@ -173,7 +173,7 @@ horizontal_alignment = 1
 
 [node name="EnemySprite" type="TextureRect" parent="ParchmentFrame/StageLayer/CombatantsRow/EnemyUnit"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(56, 48)
+custom_minimum_size = Vector2(48, 40)
 layout_mode = 2
 size_flags_horizontal = 4
 texture = ExtResource("4_enemy")

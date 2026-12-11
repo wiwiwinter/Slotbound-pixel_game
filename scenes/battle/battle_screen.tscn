@@ -9,6 +9,7 @@
 [ext_resource type="Script" path="res://scripts/progression/run_progression_controller.gd" id="7_prog"]
 [ext_resource type="Script" path="res://scripts/inventory/inventory_manager.gd" id="8_inv_mgr"]
 [ext_resource type="PackedScene" path="res://scenes/ui/inventory_modal.tscn" id="9_inv_modal"]
+[ext_resource type="Script" path="res://scripts/relics/relic_manager.gd" id="10_relic_mgr"]
 
 [node name="BattleScreen" type="Control"]
 layout_mode = 3
@@ -30,6 +31,10 @@ script = ExtResource("7_prog")
 [node name="InventoryManager" type="Node" parent="."]
 unique_name_in_owner = true
 script = ExtResource("8_inv_mgr")
+
+[node name="RelicManager" type="Node" parent="."]
+unique_name_in_owner = true
+script = ExtResource("10_relic_mgr")
 
 [node name="VoidBackground" type="ColorRect" parent="."]
 layout_mode = 1

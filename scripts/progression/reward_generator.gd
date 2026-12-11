@@ -7,7 +7,8 @@ static func generate_combat_rewards(
 	floor_num: int,
 	rng: RandomNumberGenerator,
 	count: int = 3,
-	catalog: ItemCatalog = null
+	catalog: ItemCatalog = null,
+	relic_mgr: RelicManager = null
 ) -> Array[Dictionary]:
 	var tier_bonus := 0
 	if enc_type == EncounterNodeData.EncounterType.ELITE:
@@ -108,6 +109,25 @@ static func generate_combat_rewards(
 			})
 
 	var target := mini(count, pool.size() + selected.size())
+	if relic_mgr != null and selected.size() < target:
+		var offer_relic := (
+			enc_type == EncounterNodeData.EncounterType.ELITE
+			or enc_type == EncounterNodeData.EncounterType.BOSS
+			or rng.randf() < 0.25
+		)
+		if offer_relic:
+			var min_rel_rar := ItemData.Rarity.RARE if enc_type == EncounterNodeData.EncounterType.BOSS else ItemData.Rarity.UNCOMMON
+			var rel := relic_mgr.catalog.roll_unowned_relic(rng, relic_mgr.get_owned_relic_ids(), min_rel_rar)
+			if rel != null:
+				selected.append({
+					"id": &"relic_drop",
+					"label": "Relic: [%s] %s" % [rel.get_rarity_name(), rel.display_name],
+					"kind": &"relic_drop",
+					"relic": rel,
+					"cost": 0,
+				})
+				target = mini(count, pool.size() + selected.size())
+
 	while selected.size() < target and not pool.is_empty():
 		var idx := rng.randi_range(0, pool.size() - 1)
 		selected.append(pool[idx])
@@ -120,7 +140,8 @@ static func build_event_options(
 	enc: EncounterNodeData,
 	player: CombatantState,
 	catalog: ItemCatalog = null,
-	rng: RandomNumberGenerator = null
+	rng: RandomNumberGenerator = null,
+	relic_mgr: RelicManager = null
 ) -> Array[Dictionary]:
 	var f := maxi(1, enc.floor_number)
 	match enc.encounter_type:
@@ -150,6 +171,17 @@ static func build_event_options(
 					"cost": 0,
 				},
 			]
+			if relic_mgr != null and rng != null:
+				var shrine_relic := relic_mgr.catalog.roll_unowned_relic(rng, relic_mgr.get_owned_relic_ids(), ItemData.Rarity.UNCOMMON)
+				if shrine_relic != null:
+					opts.append({
+						"id": &"chest_relic",
+						"label": "Relic Shrine: [%s] %s" % [shrine_relic.get_rarity_name(), shrine_relic.display_name],
+						"kind": &"relic_drop",
+						"relic": shrine_relic,
+						"cost": 0,
+					})
+					return opts
 			if catalog != null and rng != null:
 				var vault_item := catalog.roll_loot_item(rng, ItemData.Rarity.UNCOMMON, true)
 				if vault_item != null:
@@ -237,7 +269,8 @@ static func apply_choice_effect(
 	option: Dictionary,
 	player: CombatantState,
 	prob_config: SlotProbabilityConfig,
-	inventory: InventoryManager = null
+	inventory: InventoryManager = null,
+	relic_mgr: RelicManager = null
 ) -> String:
 	if player == null:
 		return ""
@@ -289,6 +322,9 @@ static func apply_choice_effect(
 			player.luck += 1
 			if prob_config != null:
 				prob_config.add_weight_modifier(&"diamond", amt)
+				prob_config.set_luck_points(player.luck)
+			if relic_mgr != null:
+				relic_mgr.notify_external_luck_or_stat_change()
 			return "+1 Luck and boosted Diamond reel probability."
 		&"item_drop":
 			var item := option.get("item") as ItemData
@@ -297,5 +333,12 @@ static func apply_choice_effect(
 					return "Collected [%s] %s in Backpack." % [item.get_rarity_name(), item.display_name]
 				player.add_gold(item.gold_value)
 				return "Backpack full: salvaged %s for +%dG." % [item.display_name, item.gold_value]
+		&"relic_drop":
+			var rel := option.get("relic") as RelicData
+			if rel != null and relic_mgr != null:
+				if relic_mgr.add_relic(rel):
+					return "Bound Relic: [%s] %s!" % [rel.get_rarity_name(), rel.display_name]
+				player.add_gold(rel.gold_value)
+				return "Duplicate relic converted to +%dG." % rel.gold_value
 
 	return "Reward claimed."

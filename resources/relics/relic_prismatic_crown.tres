@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="RelicData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/relics/relic_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/relics/relic_prismatic_crown.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_script")
+relic_id = &"prismatic_crown"
+display_name = "Prismatic Crown"
+rarity = 3
+icon = ExtResource("2_icon")
+description = "+2 Luck, +4 Wild weight, and 3x combos trigger a Prismatic Super-Jackpot (+8 dmg, +6 Blk, +5G)."
+bonus_luck = 2
+bonus_holds_per_battle = 0
+bonus_rerolls_per_battle = 0
+symbol_weight_bonuses = {
+"wild": 4.0
+}
+transmute_payline_skull_to = &""
+upgrade_potion_to_wild_chance = 0.0
+battle_start_block = 0
+reroll_grants_block = 0
+on_crit_heal = 0
+heal_grants_block = 0
+sword_flat_damage = 0
+lightning_flat_damage = 0
+extra_gold_on_match = 0
+gold_scaling_damage = false
+super_jackpot_bonus = true
+gold_value = 60

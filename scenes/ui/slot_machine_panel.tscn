@@ -8,9 +8,9 @@
 [ext_resource type="Script" path="res://scripts/audio/sfx_hooks.gd" id="6_sfx"]
 
 [node name="SlotMachinePanel" type="PanelContainer"]
-custom_minimum_size = Vector2(0, 248)
+custom_minimum_size = Vector2(0, 284)
 offset_right = 348.0
-offset_bottom = 248.0
+offset_bottom = 284.0
 size_flags_horizontal = 3
 script = ExtResource("1_script")
 probability_config = ExtResource("4_probs")
@@ -21,7 +21,7 @@ script = ExtResource("6_sfx")
 
 [node name="CabinetVBox" type="VBoxContainer" parent="."]
 layout_mode = 2
-theme_override_constants/separation = 5
+theme_override_constants/separation = 4
 
 [node name="CabinetHeader" type="PanelContainer" parent="CabinetVBox"]
 unique_name_in_owner = true
@@ -32,10 +32,11 @@ layout_mode = 2
 alignment = 1
 
 [node name="ReelsTag" type="Label" parent="CabinetVBox/CabinetHeader/HeaderRow"]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 10
-text = "3-Reel Cabinet"
+theme_override_font_sizes/font_size = 9
+text = "Hold: 2  Reroll: 1"
 
 [node name="SkullCrest" type="TextureRect" parent="CabinetVBox/CabinetHeader/HeaderRow"]
 custom_minimum_size = Vector2(44, 18)
@@ -73,7 +74,7 @@ text = ">"
 
 [node name="ReelCol0" type="PanelContainer" parent="CabinetVBox/MachineBodyRow/ReelWell/WellRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 118)
+custom_minimum_size = Vector2(0, 116)
 layout_mode = 2
 size_flags_horizontal = 3
 script = ExtResource("5_reel")
@@ -81,7 +82,7 @@ reel_index = 0
 
 [node name="ReelCol1" type="PanelContainer" parent="CabinetVBox/MachineBodyRow/ReelWell/WellRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 118)
+custom_minimum_size = Vector2(0, 116)
 layout_mode = 2
 size_flags_horizontal = 3
 script = ExtResource("5_reel")
@@ -89,7 +90,7 @@ reel_index = 1
 
 [node name="ReelCol2" type="PanelContainer" parent="CabinetVBox/MachineBodyRow/ReelWell/WellRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 118)
+custom_minimum_size = Vector2(0, 116)
 layout_mode = 2
 size_flags_horizontal = 3
 script = ExtResource("5_reel")
@@ -103,7 +104,7 @@ text = "<"
 
 [node name="LeverButton" type="Button" parent="CabinetVBox/MachineBodyRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(48, 124)
+custom_minimum_size = Vector2(48, 122)
 layout_mode = 2
 focus_mode = 2
 tooltip_text = "Pull Lever to Spin Reels"
@@ -113,12 +114,57 @@ icon_alignment = 1
 vertical_icon_alignment = 0
 expand_icon = true
 
-[node name="SpinButton" type="Button" parent="CabinetVBox"]
+[node name="HoldRow" type="HBoxContainer" parent="CabinetVBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="HoldBtn0" type="Button" parent="CabinetVBox/HoldRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(80, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 2
+tooltip_text = "Lock Reel 1 for the next Spin or Reroll"
+text = "Hold 1"
+
+[node name="HoldBtn1" type="Button" parent="CabinetVBox/HoldRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(80, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 2
+tooltip_text = "Lock Reel 2 for the next Spin or Reroll"
+text = "Hold 2"
+
+[node name="HoldBtn2" type="Button" parent="CabinetVBox/HoldRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(80, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 2
+tooltip_text = "Lock Reel 3 for the next Spin or Reroll"
+text = "Hold 3"
+
+[node name="SpinActionRow" type="HBoxContainer" parent="CabinetVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="SpinButton" type="Button" parent="CabinetVBox/SpinActionRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(168, 44)
+layout_mode = 2
+size_flags_horizontal = 3
 focus_mode = 2
 text = "Spin Reels"
+
+[node name="RerollButton" type="Button" parent="CabinetVBox/SpinActionRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(114, 44)
+layout_mode = 2
+focus_mode = 2
+tooltip_text = "Free Bonus Reroll of unheld reels without triggering an enemy attack"
+text = "Reroll (1)"
 
 [node name="ReadoutPanel" type="PanelContainer" parent="CabinetVBox"]
 unique_name_in_owner = true

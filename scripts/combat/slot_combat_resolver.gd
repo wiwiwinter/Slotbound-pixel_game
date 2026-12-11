@@ -11,14 +11,15 @@ static func resolve_player_spin(
 	spin: SlotSpinResult,
 	player: CombatantState,
 	enemy: CombatantState,
-	rng: RandomNumberGenerator
+	rng: RandomNumberGenerator,
+	relic_mgr: RelicManager = null
 ) -> CombatActionReport:
 	var report := CombatActionReport.new()
 	if spin == null or player == null or enemy == null or not player.is_alive():
 		return report
 
 	if spin.combo_type == SlotSpinResult.ComboType.JACKPOT_WILD:
-		return _resolve_wild_jackpot(player, enemy, report)
+		return _resolve_wild_jackpot(player, enemy, report, relic_mgr)
 
 	if spin.combo_type == SlotSpinResult.ComboType.HAZARD_TRIPLE:
 		player.clear_block()
@@ -32,16 +33,21 @@ static func resolve_player_spin(
 		"atk": 0.0,
 		"crit_affinity": 0.0,
 		"guaranteed_crit": false,
+		"ignore_enemy_block": false,
 		"block": 0.0,
 		"heal": 0.0,
 		"gold": 0.0,
 		"self_dmg": 0,
 		"next_crit_buff": 0.0,
+		"touched_sword": false,
+		"touched_lightning": false,
+		"touched_gold": false,
 	}
 
 	match spin.combo_type:
 		SlotSpinResult.ComboType.THREE_OF_A_KIND:
 			_accumulate_symbol(spin.matched_symbol, TRIPLE_SCALE, true, player, acc)
+			_apply_special_triple_jackpot(spin.matched_symbol, player, acc, report)
 		SlotSpinResult.ComboType.PAIR:
 			_accumulate_symbol(spin.matched_symbol, PAIR_SCALE, false, player, acc)
 			for idx in range(spin.payline.size()):
@@ -56,7 +62,11 @@ static func resolve_player_spin(
 			for sym in spin.payline:
 				_accumulate_symbol(sym, MIXED_CHIP_SCALE, false, player, acc)
 
+	_apply_relic_and_synergy_modifiers(spin, player, acc, report, relic_mgr)
+
 	var log_parts: PackedStringArray = []
+	if not report.jackpot_name.is_empty():
+		log_parts.append(report.jackpot_name)
 
 	var self_dmg: int = int(acc["self_dmg"])
 	if self_dmg > 0:
@@ -65,15 +75,27 @@ static func resolve_player_spin(
 		log_parts.append("Curse -%d HP" % report.player_self_damage)
 
 	if player.is_alive():
+		var heal_raw := roundi(float(acc["heal"]))
+		var overheal := 0
+		if heal_raw > 0:
+			var missing := maxi(0, player.max_hp - player.current_hp)
+			overheal = maxi(0, heal_raw - missing)
+			report.player_healed = player.heal(heal_raw)
+			if report.player_healed > 0:
+				log_parts.append("+%d HP" % report.player_healed)
+			if relic_mgr != null:
+				var heal_blk := relic_mgr.get_heal_block_bonus()
+				if heal_blk > 0:
+					acc["block"] = float(acc["block"]) + float(heal_blk)
+
+		# Lifeblood Surge 3x Heart converts overheal 1:1 into bonus Block.
+		if spin.combo_type == SlotSpinResult.ComboType.THREE_OF_A_KIND and spin.matched_symbol != null and spin.matched_symbol.symbol_id == &"heart":
+			acc["block"] = float(acc["block"]) + float(maxi(5, overheal))
+
 		var blk := roundi(float(acc["block"]))
 		if blk > 0:
 			report.player_block_gained = player.add_block(blk)
 			log_parts.append("+%d Blk" % report.player_block_gained)
-
-		var heal_amt := roundi(float(acc["heal"]))
-		if heal_amt > 0:
-			report.player_healed = player.heal(heal_amt)
-			log_parts.append("+%d HP" % report.player_healed)
 
 		var gold_amt := roundi(float(acc["gold"]))
 		if gold_amt > 0:
@@ -87,8 +109,12 @@ static func resolve_player_spin(
 			var is_crit := guaranteed or (eff_crit > 0.0 and rng.randf() < eff_crit)
 			player.consume_bonus_crit()
 
-			var final_dmg := maxi(1, roundi(float(acc["atk"]) * (player.crit_multiplier if is_crit else 1.0)))
-			var hit := enemy.apply_damage(final_dmg, is_crit, false)
+			var crit_mult := player.crit_multiplier
+			if is_crit and relic_mgr != null and relic_mgr.has_synergy(&"storm_executioner"):
+				crit_mult += 0.25
+
+			var final_dmg := maxi(1, roundi(float(acc["atk"]) * (crit_mult if is_crit else 1.0)))
+			var hit := enemy.apply_damage(final_dmg, is_crit, bool(acc["ignore_enemy_block"]))
 			report.damage_to_enemy = int(hit["incoming"])
 			report.enemy_blocked = int(hit["blocked"])
 			report.enemy_hp_lost = int(hit["hp_lost"])
@@ -100,6 +126,14 @@ static func resolve_player_spin(
 			else:
 				log_parts.insert(0, "%s%d dmg" % [prefix, report.enemy_hp_lost])
 
+			if is_crit and relic_mgr != null:
+				var crit_heal := relic_mgr.get_on_crit_heal()
+				if crit_heal > 0:
+					var drained := player.heal(crit_heal)
+					report.player_healed += drained
+					if drained > 0:
+						log_parts.append("Drain +%d HP" % drained)
+
 		var next_buff := float(acc["next_crit_buff"])
 		if next_buff > 0.0:
 			player.add_bonus_crit(next_buff)
@@ -110,25 +144,122 @@ static func resolve_player_spin(
 	return report
 
 
+static func _apply_special_triple_jackpot(
+	sym: SlotSymbolData,
+	player: CombatantState,
+	acc: Dictionary,
+	report: CombatActionReport
+) -> void:
+	if sym == null:
+		return
+	match sym.symbol_id:
+		&"sword":
+			acc["ignore_enemy_block"] = true
+			acc["atk"] = float(acc["atk"]) + 4.0
+			report.jackpot_name = "Cleave Jackpot!"
+		&"lightning":
+			acc["guaranteed_crit"] = true
+			acc["next_crit_buff"] = float(acc["next_crit_buff"]) + 0.30
+			report.jackpot_name = "Tempest Jackpot!"
+		&"diamond":
+			acc["gold"] = float(acc["gold"]) + 10.0
+			acc["block"] = float(acc["block"]) + 6.0
+			report.jackpot_name = "Vault Jackpot!"
+		&"shield":
+			var slam_dmg := float(player.defense) * 1.30 * TRIPLE_SCALE * 0.85
+			acc["atk"] = float(acc["atk"]) + slam_dmg
+			report.jackpot_name = "Bulwark Slam!"
+		&"heart":
+			report.jackpot_name = "Lifeblood Surge!"
+		&"potion":
+			report.bonus_holds_restored = 1
+			acc["next_crit_buff"] = float(acc["next_crit_buff"]) + 0.15
+			report.jackpot_name = "Elixir Jackpot (+1 Hold)!"
+		&"gold":
+			acc["gold"] = float(acc["gold"]) + 8.0
+			acc["atk"] = float(acc["atk"]) + 7.0
+			report.jackpot_name = "Coin Avalanche!"
+
+
+static func _apply_relic_and_synergy_modifiers(
+	spin: SlotSpinResult,
+	player: CombatantState,
+	acc: Dictionary,
+	report: CombatActionReport,
+	relic_mgr: RelicManager
+) -> void:
+	if relic_mgr == null:
+		return
+
+	if bool(acc["touched_sword"]):
+		acc["atk"] = float(acc["atk"]) + float(relic_mgr.get_sword_flat_bonus())
+	if bool(acc["touched_lightning"]):
+		acc["atk"] = float(acc["atk"]) + float(relic_mgr.get_lightning_flat_bonus())
+	if bool(acc["touched_gold"]):
+		acc["gold"] = float(acc["gold"]) + float(relic_mgr.get_extra_gold_on_gold_symbol())
+
+	if relic_mgr.has_gold_scaling_damage() and (bool(acc["touched_gold"]) or float(acc["atk"]) > 0.0):
+		acc["atk"] = float(acc["atk"]) + float(mini(10, player.gold / 8))
+
+	if relic_mgr.has_synergy(&"golden_highroller") and spin.is_winning_spin:
+		acc["gold"] = float(acc["gold"]) + 3.0
+		if float(acc["atk"]) > 0.0:
+			acc["atk"] = float(acc["atk"]) + float(mini(12, player.gold / 10))
+
+	if relic_mgr.has_synergy(&"crimson_alchemist") and float(acc["heal"]) > 0.0:
+		acc["heal"] = float(acc["heal"]) * 1.25
+
+	if spin.combo_type == SlotSpinResult.ComboType.THREE_OF_A_KIND and relic_mgr.has_super_jackpot():
+		acc["atk"] = float(acc["atk"]) + 8.0
+		acc["block"] = float(acc["block"]) + 6.0
+		acc["gold"] = float(acc["gold"]) + 5.0
+		report.jackpot_name = "Prismatic " + (report.jackpot_name if not report.jackpot_name.is_empty() else "Jackpot!")
+
+
 static func _resolve_wild_jackpot(
 	player: CombatantState,
 	enemy: CombatantState,
-	report: CombatActionReport
+	report: CombatActionReport,
+	relic_mgr: RelicManager = null
 ) -> CombatActionReport:
-	var dmg := maxi(1, roundi(float(player.attack) * 2.2 * player.crit_multiplier))
+	var crit_mult := player.crit_multiplier
+	if relic_mgr != null and relic_mgr.has_synergy(&"storm_executioner"):
+		crit_mult += 0.25
+
+	var dmg := maxi(1, roundi(float(player.attack) * 2.2 * crit_mult))
+	var blk := maxi(1, roundi(float(player.defense) * 1.8))
+	var heal_amt := maxi(1, roundi(float(player.heal_power) * 1.5))
+	var gold_amt := 15
+
+	if relic_mgr != null:
+		if relic_mgr.has_super_jackpot():
+			dmg += 8
+			blk += 6
+			gold_amt += 5
+		if relic_mgr.has_synergy(&"golden_highroller"):
+			gold_amt += 3
+			dmg += mini(12, player.gold / 10)
+		if relic_mgr.has_synergy(&"crimson_alchemist"):
+			heal_amt = roundi(float(heal_amt) * 1.25)
+			blk += 3
+
 	player.consume_bonus_crit()
-	var hit := enemy.apply_damage(dmg, true, false)
+	var hit := enemy.apply_damage(dmg, true, true)
 	report.damage_to_enemy = int(hit["incoming"])
 	report.enemy_blocked = int(hit["blocked"])
 	report.enemy_hp_lost = int(hit["hp_lost"])
 	report.was_critical_hit = true
-	report.player_block_gained = player.add_block(maxi(1, roundi(float(player.defense) * 1.8)))
-	report.player_healed = player.heal(maxi(1, roundi(float(player.heal_power) * 1.5)))
-	report.player_gold_gained = player.add_gold(15)
-	report.combat_log_line = "Jackpot Crit! %d dmg | +%d Blk | +%d HP | +15G" % [
+	report.player_block_gained = player.add_block(blk)
+	report.player_healed = player.heal(heal_amt)
+	if relic_mgr != null and relic_mgr.get_on_crit_heal() > 0:
+		report.player_healed += player.heal(relic_mgr.get_on_crit_heal())
+	report.player_gold_gained = player.add_gold(gold_amt)
+	report.jackpot_name = "Slotbound Grand Jackpot!"
+	report.combat_log_line = "Jackpot Crit! %d dmg | +%d Blk | +%d HP | +%dG" % [
 		report.enemy_hp_lost,
 		report.player_block_gained,
 		report.player_healed,
+		report.player_gold_gained,
 	]
 	report.sfx_cue = &"combat_crit"
 	return report
@@ -146,17 +277,20 @@ static func _accumulate_symbol(
 	match sym.symbol_id:
 		&"sword":
 			acc["atk"] = float(acc["atk"]) + float(player.attack) * 1.15 * scale
+			acc["touched_sword"] = true
 			if is_triple:
 				acc["crit_affinity"] = float(acc["crit_affinity"]) + 0.25
 		&"lightning":
 			acc["atk"] = float(acc["atk"]) + float(player.attack + 1) * 1.10 * scale
 			acc["crit_affinity"] = float(acc["crit_affinity"]) + 0.35
+			acc["touched_lightning"] = true
 			if is_triple:
 				acc["guaranteed_crit"] = true
 		&"diamond":
 			acc["atk"] = float(acc["atk"]) + float(player.attack + 3) * 1.15 * scale
 			acc["gold"] = float(acc["gold"]) + 6.0 * scale
 			acc["crit_affinity"] = float(acc["crit_affinity"]) + 0.20
+			acc["touched_gold"] = true
 		&"shield":
 			acc["block"] = float(acc["block"]) + float(player.defense) * 1.30 * scale
 		&"heart":
@@ -168,6 +302,7 @@ static func _accumulate_symbol(
 		&"gold":
 			acc["gold"] = float(acc["gold"]) + 5.0 * scale
 			acc["atk"] = float(acc["atk"]) + float(player.attack) * 0.45 * scale
+			acc["touched_gold"] = true
 		&"wild":
 			acc["atk"] = float(acc["atk"]) + float(player.attack) * 1.10 * scale
 			acc["block"] = float(acc["block"]) + float(player.defense) * 0.80 * scale
@@ -179,13 +314,13 @@ static func resolve_enemy_intent(
 	intent: Dictionary,
 	enemy: CombatantState,
 	player: CombatantState,
-	rng: RandomNumberGenerator
+	rng: RandomNumberGenerator,
+	relic_mgr: RelicManager = null
 ) -> CombatActionReport:
 	var report := CombatActionReport.new()
 	if enemy == null or player == null or not enemy.is_alive() or not player.is_alive():
 		return report
 
-	# Enemy guard from its previous turn expires at the start of its new action.
 	enemy.clear_block()
 
 	var raw_dmg: int = int(intent.get("damage", 0))
@@ -215,6 +350,13 @@ static func resolve_enemy_intent(
 			])
 		else:
 			parts.append("%s%s %s: -%d HP" % [crit_tag, enemy.display_name, move_name, report.player_hp_lost])
+
+		# Iron Bastion Synergy: reflect 50% of blocked damage as piercing Thorns!
+		if report.player_blocked > 0 and relic_mgr != null and relic_mgr.has_synergy(&"iron_bastion") and enemy.is_alive():
+			var thorns := maxi(1, roundi(float(report.player_blocked) * 0.50))
+			var th_hit := enemy.apply_damage(thorns, false, true)
+			report.thorns_damage_to_enemy = int(th_hit["hp_lost"])
+			parts.append("Thorns %d dmg" % report.thorns_damage_to_enemy)
 
 	if raw_blk > 0 and enemy.is_alive():
 		report.enemy_block_gained = enemy.add_block(raw_blk)

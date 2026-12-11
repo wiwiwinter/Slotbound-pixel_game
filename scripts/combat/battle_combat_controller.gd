@@ -17,6 +17,7 @@ enum BattlePhase { PLAYER_READY, PLAYER_SPINNING, VICTORY, DEFEAT }
 
 var player_state: CombatantState
 var enemy_state: CombatantState
+var relic_manager: RelicManager = null
 var rng := RandomNumberGenerator.new()
 
 var phase: BattlePhase = BattlePhase.PLAYER_READY
@@ -41,6 +42,10 @@ func set_rng_seed(seed_value: int) -> void:
 	rng.seed = seed_value
 
 
+func bind_relic_manager(rm: RelicManager) -> void:
+	relic_manager = rm
+
+
 func start_new_battle(keep_player_gold: bool = true) -> void:
 	if player_state == null:
 		player_state = CombatantState.new(player_stats)
@@ -56,6 +61,8 @@ func start_new_battle(keep_player_gold: bool = true) -> void:
 	total_damage_dealt = 0
 	gold_earned_this_battle = 0
 	phase = BattlePhase.PLAYER_READY
+	if relic_manager != null and relic_manager.get_battle_start_block() > 0:
+		player_state.add_block(relic_manager.get_battle_start_block())
 	current_enemy_intent = _build_enemy_intent(turn_number)
 
 	battle_started.emit(player_state, enemy_state)
@@ -78,6 +85,8 @@ func start_encounter_battle(target_enemy_stats: CombatStatsData) -> void:
 	total_damage_dealt = 0
 	gold_earned_this_battle = 0
 	phase = BattlePhase.PLAYER_READY
+	if relic_manager != null and relic_manager.get_battle_start_block() > 0:
+		player_state.add_block(relic_manager.get_battle_start_block())
 	current_enemy_intent = _build_enemy_intent(turn_number)
 
 	battle_started.emit(player_state, enemy_state)
@@ -91,6 +100,36 @@ func notify_spin_started() -> void:
 		phase = BattlePhase.PLAYER_SPINNING
 
 
+func resolve_reroll_spin(spin_result: SlotSpinResult) -> void:
+	if phase == BattlePhase.VICTORY or phase == BattlePhase.DEFEAT:
+		return
+
+	if relic_manager != null and relic_manager.get_reroll_block_bonus() > 0:
+		player_state.add_block(relic_manager.get_reroll_block_bonus())
+
+	var player_report := SlotCombatResolver.resolve_player_spin(
+		spin_result, player_state, enemy_state, rng, relic_manager
+	)
+	player_report.combat_log_line = "[Reroll] " + player_report.combat_log_line
+	total_damage_dealt += player_report.enemy_hp_lost
+	gold_earned_this_battle += player_report.player_gold_gained
+
+	if not enemy_state.is_alive():
+		phase = BattlePhase.VICTORY
+		round_resolved.emit(spin_result, player_report, null)
+		battle_ended.emit(true, _build_battle_summary(true))
+		return
+
+	if not player_state.is_alive():
+		phase = BattlePhase.DEFEAT
+		round_resolved.emit(spin_result, player_report, null)
+		battle_ended.emit(false, _build_battle_summary(false))
+		return
+
+	phase = BattlePhase.PLAYER_READY
+	round_resolved.emit(spin_result, player_report, null)
+
+
 func resolve_spin_turn(spin_result: SlotSpinResult) -> void:
 	if phase == BattlePhase.VICTORY or phase == BattlePhase.DEFEAT:
 		return
@@ -100,7 +139,7 @@ func resolve_spin_turn(spin_result: SlotSpinResult) -> void:
 		player_state.clear_block()
 
 	var player_report := SlotCombatResolver.resolve_player_spin(
-		spin_result, player_state, enemy_state, rng
+		spin_result, player_state, enemy_state, rng, relic_manager
 	)
 	total_damage_dealt += player_report.enemy_hp_lost
 	gold_earned_this_battle += player_report.player_gold_gained
@@ -118,9 +157,15 @@ func resolve_spin_turn(spin_result: SlotSpinResult) -> void:
 		return
 
 	var enemy_report := SlotCombatResolver.resolve_enemy_intent(
-		current_enemy_intent, enemy_state, player_state, rng
+		current_enemy_intent, enemy_state, player_state, rng, relic_manager
 	)
+	total_damage_dealt += enemy_report.thorns_damage_to_enemy
 	round_resolved.emit(spin_result, player_report, enemy_report)
+
+	if not enemy_state.is_alive():
+		phase = BattlePhase.VICTORY
+		battle_ended.emit(true, _build_battle_summary(true))
+		return
 
 	if not player_state.is_alive():
 		phase = BattlePhase.DEFEAT

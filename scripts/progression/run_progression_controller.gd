@@ -22,10 +22,15 @@ var current_encounter: EncounterNodeData = null
 var _pending_options: Array = []
 var _pending_path_nodes: Array[EncounterNodeData] = []
 var _inventory: InventoryManager = null
+var _relic_manager: RelicManager = null
 
 
 func bind_inventory(inventory: InventoryManager) -> void:
 	_inventory = inventory
+
+
+func bind_relic_manager(rm: RelicManager) -> void:
+	_relic_manager = rm
 
 
 func _ready() -> void:
@@ -57,6 +62,8 @@ func start_new_run(
 		prob_config.reset_runtime_modifiers()
 	if _inventory != null:
 		_inventory.reset_to_starter_loadout()
+	if _relic_manager != null:
+		_relic_manager.reset_for_new_run()
 
 	run_started.emit(floor_number, stage_index, stages_per_floor)
 	var opening := generator.create_opening_encounter(
@@ -91,7 +98,7 @@ func on_combat_finished(
 		else EncounterNodeData.EncounterType.NORMAL
 	)
 	var cat := _inventory.catalog if _inventory != null else null
-	_pending_options = RewardGenerator.generate_combat_rewards(enc_type, floor_number, rng, 3, cat)
+	_pending_options = RewardGenerator.generate_combat_rewards(enc_type, floor_number, rng, 3, cat, _relic_manager)
 	step = RunStep.REWARD_SELECTION
 
 	var enemy_title := String(battle_summary.get("enemy_name", "Enemy"))
@@ -112,7 +119,7 @@ func choose_modal_option(
 		if option_index < 0 or option_index >= _pending_options.size():
 			return ""
 		var opt: Dictionary = _pending_options[option_index]
-		var note := RewardGenerator.apply_choice_effect(opt, player, prob_config, _inventory)
+		var note := RewardGenerator.apply_choice_effect(opt, player, prob_config, _inventory, _relic_manager)
 		_advance_to_path_selection(note, player)
 		return note
 
@@ -122,7 +129,7 @@ func choose_modal_option(
 		var opt: Dictionary = _pending_options[option_index]
 		if not RewardGenerator.can_afford_option(opt, player):
 			return "Not enough Gold."
-		var note := RewardGenerator.apply_choice_effect(opt, player, prob_config, _inventory)
+		var note := RewardGenerator.apply_choice_effect(opt, player, prob_config, _inventory, _relic_manager)
 		encounters_cleared += 1
 		_advance_to_path_selection(note, player)
 		return note
@@ -185,7 +192,7 @@ func _enter_encounter(node: EncounterNodeData, player: CombatantState) -> void:
 	step = RunStep.EVENT_CHOICE
 	encounter_activated.emit(node)
 	var cat := _inventory.catalog if _inventory != null else null
-	_pending_options = RewardGenerator.build_event_options(node, player, cat, rng)
+	_pending_options = RewardGenerator.build_event_options(node, player, cat, rng, _relic_manager)
 	var title := "%s (%s)" % [node.title, node.get_type_tag()]
 	var gold_line := "Current Gold: %dG\n" % (player.gold if player != null else 0)
 	var body := gold_line + node.subtitle + ":"

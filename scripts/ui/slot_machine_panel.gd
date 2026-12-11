@@ -2,34 +2,50 @@ extends PanelContainer
 class_name SlotMachinePanel
 
 signal spin_started
+signal reroll_started
 signal reel_landed(reel_index: int, window: Array[SlotSymbolData])
 signal spin_completed(result: SlotSpinResult)
+signal hold_toggled(reel_index: int, is_held: bool)
 
 enum ViewState { LOADING, READY, EMPTY, ERROR }
+
+const MAX_SIMULTANEOUS_HOLDS := 2
 
 @export var probability_config: SlotProbabilityConfig
 @export var first_reel_spin_time: float = 0.18
 @export var reel_stop_stagger: float = 0.06
 
 @onready var header_bar: PanelContainer = %CabinetHeader
+@onready var charges_tag: Label = %ReelsTag
 @onready var status_tag: Label = %CostTag
 @onready var reel_well: PanelContainer = %ReelWell
 @onready var reel_controllers: Array[ReelColumnController] = [%ReelCol0, %ReelCol1, %ReelCol2]
+@onready var hold_row: HBoxContainer = %HoldRow
+@onready var hold_buttons: Array[Button] = [%HoldBtn0, %HoldBtn1, %HoldBtn2]
 @onready var lever_button: Button = %LeverButton
 @onready var spin_button: Button = %SpinButton
+@onready var reroll_button: Button = %RerollButton
 @onready var readout_panel: PanelContainer = %ReadoutPanel
 @onready var readout_label: Label = %ReadoutLabel
 @onready var sfx_hooks: SfxHooks = %SfxHooks
 
 var current_state: ViewState = ViewState.READY
 var rng := RandomNumberGenerator.new()
+var relic_manager: RelicManager = null
+
 var is_spinning: bool = false
 var combat_locked: bool = false
+var is_last_spin_reroll: bool = false
 var spin_count: int = 0
 var last_result: SlotSpinResult = null
 
+var held_reels: Array[bool] = [false, false, false]
+var hold_charges: int = 2
+var reroll_charges: int = 1
+
 var _pending_windows: Array = []
-var _reels_stopped_count: int = 0
+var _spinning_queue: Array[int] = []
+var _current_leading_reel: int = -1
 var _focus_restore_target: Control = null
 var _next_stop_reel_idx: int = -1
 var _stop_delay_remaining: float = 0.0
@@ -43,13 +59,18 @@ func _ready() -> void:
 	_apply_styles()
 	_connect_signals()
 	_initialize_reels()
+	reset_battle_charges(2, 1)
 	set_view_state(ViewState.READY)
+
+
+func bind_relic_manager(rm: RelicManager) -> void:
+	relic_manager = rm
 
 
 func _apply_styles() -> void:
 	add_theme_stylebox_override(
 		"panel",
-		UIPalette.make_pixel_box(UIPalette.BG_CABINET, UIPalette.BORDER_IRON_DARK, 2, 0, 6, 5)
+		UIPalette.make_pixel_box(UIPalette.BG_CABINET, UIPalette.BORDER_IRON_DARK, 2, 0, 6, 4)
 	)
 	header_bar.add_theme_stylebox_override(
 		"panel",
@@ -59,11 +80,7 @@ func _apply_styles() -> void:
 		"panel",
 		UIPalette.make_pixel_box(UIPalette.BG_CABINET_RECESSED, UIPalette.BORDER_IRON_DARK, 2, 0, 4, 4)
 	)
-	for col in reel_controllers:
-		col.add_theme_stylebox_override(
-			"panel",
-			UIPalette.make_pixel_box(UIPalette.REEL_STONE_FACE, UIPalette.BORDER_IRON_DARK, 2, 0, 3, 3)
-		)
+	_refresh_reel_column_borders()
 
 	var spin_normal := UIPalette.make_pixel_box(UIPalette.ACCENT_CRIMSON, UIPalette.BORDER_IRON_DARK, 2, 2, 8, 6)
 	var spin_hover := UIPalette.make_pixel_box(UIPalette.ACCENT_CRIMSON_HOVER, UIPalette.FOCUS_GOLD, 2, 2, 8, 6)
@@ -77,12 +94,16 @@ func _apply_styles() -> void:
 		"panel",
 		UIPalette.make_pixel_box(UIPalette.BG_CABINET_RECESSED, UIPalette.BORDER_IRON_DARK, 1, 0, 6, 3)
 	)
+	charges_tag.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	status_tag.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
 
 
 func _connect_signals() -> void:
 	lever_button.pressed.connect(func() -> void: request_spin(lever_button))
 	spin_button.pressed.connect(func() -> void: request_spin(spin_button))
+	reroll_button.pressed.connect(func() -> void: request_reroll(reroll_button))
+	for idx in range(hold_buttons.size()):
+		hold_buttons[idx].pressed.connect(func() -> void: toggle_reel_hold(idx))
 	for idx in range(reel_controllers.size()):
 		var rc := reel_controllers[idx]
 		rc.reel_index = idx
@@ -94,7 +115,6 @@ func _initialize_reels() -> void:
 	if probability_config == null or probability_config.symbols.size() < 9:
 		set_view_state(ViewState.ERROR, "Symbol definitions missing in probability_config.")
 		return
-	# Display all 9 initial symbols cleanly before the player's first spin.
 	var initial_ids := [
 		[&"shield", &"sword", &"potion"],
 		[&"gold", &"wild", &"heart"],
@@ -112,40 +132,112 @@ func set_rng_seed(seed_value: int) -> void:
 	rng.seed = seed_value
 
 
+func reset_battle_charges(max_holds: int = 2, max_rerolls: int = 1) -> void:
+	held_reels = [false, false, false]
+	hold_charges = maxi(0, max_holds)
+	reroll_charges = maxi(0, max_rerolls)
+	_refresh_manipulation_controls()
+
+
+func grant_bonus_holds(amount: int) -> void:
+	if amount > 0:
+		hold_charges += amount
+		_refresh_manipulation_controls()
+
+
+func get_staged_hold_count() -> int:
+	var c := 0
+	for h in held_reels:
+		if h:
+			c += 1
+	return c
+
+
+func toggle_reel_hold(reel_idx: int) -> bool:
+	if reel_idx < 0 or reel_idx >= held_reels.size():
+		return false
+	if is_spinning or combat_locked or current_state != ViewState.READY:
+		return held_reels[reel_idx]
+
+	if held_reels[reel_idx]:
+		held_reels[reel_idx] = false
+		sfx_hooks.play_cue(&"reel_tick", 0.90)
+	else:
+		var staged := get_staged_hold_count()
+		if staged >= MAX_SIMULTANEOUS_HOLDS or staged >= hold_charges:
+			return false
+		held_reels[reel_idx] = true
+		sfx_hooks.play_cue(&"reel_stop", 1.15)
+
+	_refresh_manipulation_controls()
+	hold_toggled.emit(reel_idx, held_reels[reel_idx])
+	return held_reels[reel_idx]
+
+
 func request_spin(source_control: Control = null) -> bool:
+	return _start_spin_sequence(source_control, false)
+
+
+func request_reroll(source_control: Control = null) -> bool:
+	if reroll_charges <= 0:
+		return false
+	return _start_spin_sequence(source_control, true)
+
+
+func _start_spin_sequence(source_control: Control, as_reroll: bool) -> bool:
 	if is_spinning or combat_locked or current_state != ViewState.READY or probability_config == null:
 		return false
 	if probability_config.get_total_weight() <= 0.0:
 		set_view_state(ViewState.EMPTY, "All symbol weights are zero. Adjust probabilities.")
 		return false
 
+	var staged_holds := get_staged_hold_count()
+	if staged_holds >= reel_controllers.size():
+		return false
+
 	_focus_restore_target = source_control if (source_control != null and source_control.has_focus()) else null
 	is_spinning = true
+	is_last_spin_reroll = as_reroll
 	spin_count += 1
-	_reels_stopped_count = 0
 	_pending_windows.clear()
+	_spinning_queue.clear()
 
-	lever_button.disabled = true
+	if as_reroll:
+		reroll_charges = maxi(0, reroll_charges - 1)
+	hold_charges = maxi(0, hold_charges - staged_holds)
+
+	if relic_manager != null:
+		relic_manager.reset_spin_manipulations()
+
+	_set_all_controls_disabled(true)
 	lever_button.text = "..."
-	spin_button.disabled = true
-	spin_button.text = "Spinning..."
-	status_tag.text = "Spin #%d" % spin_count
-	status_tag.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
-	readout_label.text = "Reels spinning..."
+	spin_button.text = "Rerolling..." if as_reroll else "Spinning..."
+	status_tag.text = "Reroll!" if as_reroll else ("Spin #%d" % spin_count)
+	status_tag.add_theme_color_override("font_color", UIPalette.TEXT_GOLD if as_reroll else UIPalette.TEXT_MUTED)
+	readout_label.text = "Rerolling unheld reels..." if as_reroll else "Reels spinning..."
+	_update_charges_label(0)
 
-	sfx_hooks.play_cue(&"lever_pull")
-	spin_started.emit()
+	sfx_hooks.play_cue(&"lever_pull", 1.15 if as_reroll else 1.0)
+	if as_reroll:
+		reroll_started.emit()
+	else:
+		spin_started.emit()
 
 	for col_idx in range(reel_controllers.size()):
-		var target_win := probability_config.roll_reel_window(rng, col_idx, 3)
-		_pending_windows.append(target_win)
-		reel_controllers[col_idx].start_spin(target_win, probability_config, rng)
+		if held_reels[col_idx]:
+			_pending_windows.append(reel_controllers[col_idx].current_window.duplicate())
+		else:
+			var target_win := probability_config.roll_reel_window(rng, col_idx, 3)
+			if relic_manager != null:
+				target_win = relic_manager.manipulate_rolled_window(col_idx, target_win, probability_config, rng)
+			_pending_windows.append(target_win)
+			reel_controllers[col_idx].start_spin(target_win, probability_config, rng)
+			_spinning_queue.append(col_idx)
 
-	# Trigger Reel 0 stop after initial spin burst; subsequent reels chain causally after each stop.
-	_next_stop_reel_idx = 0
+	_current_leading_reel = _spinning_queue[0]
+	_next_stop_reel_idx = _spinning_queue[0]
 	_stop_delay_remaining = maxf(0.01, first_reel_spin_time)
 	set_process(true)
-
 	return true
 
 
@@ -172,27 +264,32 @@ func finish_spin_immediately() -> void:
 
 
 func _on_reel_ticked(reel_idx: int) -> void:
-	# Play subtle pitch-varied tick only from the leading active reel to avoid audio clutter.
-	if reel_idx == _reels_stopped_count:
+	if reel_idx == _current_leading_reel:
 		sfx_hooks.play_cue(&"reel_tick", 0.96 + float(reel_idx) * 0.05)
 
 
 func _on_single_reel_stopped(reel_idx: int, final_window: Array[SlotSymbolData]) -> void:
-	_reels_stopped_count += 1
 	sfx_hooks.play_cue(&"reel_stop", 0.95 + float(reel_idx) * 0.08)
 	reel_landed.emit(reel_idx, final_window)
 
-	if _reels_stopped_count >= reel_controllers.size():
-		_finalize_spin()
-	else:
-		var next_idx := reel_idx + 1
-		if next_idx < reel_controllers.size() and reel_controllers[next_idx].state == ReelColumnController.ReelState.SPINNING:
+	var pos_in_queue := _spinning_queue.find(reel_idx)
+	if pos_in_queue >= 0 and pos_in_queue + 1 < _spinning_queue.size():
+		var next_idx := _spinning_queue[pos_in_queue + 1]
+		_current_leading_reel = next_idx
+		if reel_controllers[next_idx].state == ReelColumnController.ReelState.SPINNING:
 			if reel_stop_stagger <= 0.0:
 				reel_controllers[next_idx].begin_stopping()
 			else:
 				_next_stop_reel_idx = next_idx
 				_stop_delay_remaining = reel_stop_stagger
 				set_process(true)
+			return
+
+	# Check whether all spinning reels are now IDLE before finalizing.
+	for idx in _spinning_queue:
+		if reel_controllers[idx].is_busy():
+			return
+	_finalize_spin()
 
 
 func _finalize_spin() -> void:
@@ -201,17 +298,22 @@ func _finalize_spin() -> void:
 		final_grid.append(rc.current_window.duplicate())
 
 	last_result = SlotComboEvaluator.evaluate_grid(final_grid)
+	if relic_manager != null and not relic_manager.last_spin_manipulations.is_empty():
+		last_result.summary_text += " (%s)" % ", ".join(relic_manager.last_spin_manipulations)
+
+	held_reels = [false, false, false]
 	_apply_result_presentation(last_result)
 
 	is_spinning = false
-	var should_disable := current_state != ViewState.READY or combat_locked
-	lever_button.disabled = should_disable
 	lever_button.text = "Pull"
-	spin_button.disabled = should_disable
 	spin_button.text = "Spin Reels"
+	_refresh_manipulation_controls()
 
-	if _focus_restore_target != null and not _focus_restore_target.disabled:
-		_focus_restore_target.grab_focus()
+	if _focus_restore_target != null and is_instance_valid(_focus_restore_target):
+		if _focus_restore_target is BaseButton and not (_focus_restore_target as BaseButton).disabled:
+			_focus_restore_target.grab_focus()
+		elif not spin_button.disabled:
+			spin_button.grab_focus()
 	_focus_restore_target = null
 
 	spin_completed.emit(last_result)
@@ -244,23 +346,78 @@ func _apply_result_presentation(result: SlotSpinResult) -> void:
 			status_tag.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
 
 
+func _refresh_reel_column_borders() -> void:
+	for idx in range(reel_controllers.size()):
+		var border := UIPalette.FOCUS_GOLD if held_reels[idx] else UIPalette.BORDER_IRON_DARK
+		reel_controllers[idx].add_theme_stylebox_override(
+			"panel",
+			UIPalette.make_pixel_box(UIPalette.REEL_STONE_FACE, border, 2, 0, 3, 3)
+		)
+
+
+func _update_charges_label(staged_holds: int) -> void:
+	var avail_holds := maxi(0, hold_charges - staged_holds)
+	charges_tag.text = "Hold: %d  Reroll: %d" % [avail_holds, reroll_charges]
+
+
+func _refresh_manipulation_controls() -> void:
+	var locked := current_state != ViewState.READY or is_spinning or combat_locked
+	var staged := get_staged_hold_count()
+	_update_charges_label(staged)
+	_refresh_reel_column_borders()
+
+	lever_button.disabled = locked
+	spin_button.disabled = locked
+	reroll_button.disabled = locked or reroll_charges <= 0
+	reroll_button.text = "Reroll (%d)" % reroll_charges
+
+	for idx in range(hold_buttons.size()):
+		var btn := hold_buttons[idx]
+		var is_held := held_reels[idx]
+		btn.text = ("Held %d" % (idx + 1)) if is_held else ("Hold %d" % (idx + 1))
+		var can_stage_more := staged < MAX_SIMULTANEOUS_HOLDS and staged < hold_charges
+		btn.disabled = locked or (not is_held and not can_stage_more)
+
+		if is_held:
+			var active_box := UIPalette.make_pixel_box(UIPalette.TAB_AMBER_ACTIVE, UIPalette.BORDER_IRON_DARK, 2, 2, 4, 4)
+			btn.add_theme_stylebox_override("normal", active_box)
+			btn.add_theme_stylebox_override("hover", active_box)
+			btn.add_theme_color_override("font_color", UIPalette.TAB_AMBER_INK)
+		else:
+			btn.add_theme_stylebox_override(
+				"normal",
+				UIPalette.make_pixel_box(UIPalette.TAB_STONE_IDLE, UIPalette.BORDER_IRON_DARK, 2, 2, 4, 4)
+			)
+			btn.add_theme_stylebox_override(
+				"hover",
+				UIPalette.make_pixel_box(UIPalette.TAB_STONE_HOVER, UIPalette.TAB_STONE_BORDER, 2, 2, 4, 4)
+			)
+			btn.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
+
+
+func _set_all_controls_disabled(disabled_flag: bool) -> void:
+	lever_button.disabled = disabled_flag
+	spin_button.disabled = disabled_flag
+	reroll_button.disabled = disabled_flag
+	for btn in hold_buttons:
+		btn.disabled = disabled_flag
+
+
 func set_combat_locked(locked: bool) -> void:
 	combat_locked = locked
-	var should_disable := current_state != ViewState.READY or is_spinning or combat_locked
-	lever_button.disabled = should_disable
-	spin_button.disabled = should_disable
+	_refresh_manipulation_controls()
 
 
 func set_view_state(state: ViewState, message: String = "") -> void:
 	current_state = state
 	reel_well.visible = state == ViewState.READY
-	lever_button.disabled = state != ViewState.READY or is_spinning or combat_locked
-	spin_button.disabled = state != ViewState.READY or is_spinning or combat_locked
+	hold_row.visible = state == ViewState.READY
+	_refresh_manipulation_controls()
 	match state:
 		ViewState.READY:
 			if last_result == null:
 				status_tag.text = "Ready"
-				readout_label.text = "Tap Spin Reels or Pull lever to roll the payline."
+				readout_label.text = "Tap Spin Reels, Hold reels, or Reroll the payline."
 			else:
 				readout_label.text = last_result.summary_text
 		ViewState.LOADING:

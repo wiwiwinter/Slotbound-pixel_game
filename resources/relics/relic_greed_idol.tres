@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="RelicData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/relics/relic_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/relics/relic_greed_idol.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_script")
+relic_id = &"greed_idol"
+display_name = "Gilded Greed Idol"
+rarity = 1
+icon = ExtResource("2_icon")
+description = "+5 Gold weight, +4 Gold on Gold spins, and held Gold boosts attack damage."
+bonus_luck = 0
+bonus_holds_per_battle = 0
+bonus_rerolls_per_battle = 0
+symbol_weight_bonuses = {
+"gold": 5.0
+}
+transmute_payline_skull_to = &""
+upgrade_potion_to_wild_chance = 0.0
+battle_start_block = 0
+reroll_grants_block = 0
+on_crit_heal = 0
+heal_grants_block = 0
+sword_flat_damage = 0
+lightning_flat_damage = 0
+extra_gold_on_match = 4
+gold_scaling_damage = true
+super_jackpot_bonus = false
+gold_value = 34

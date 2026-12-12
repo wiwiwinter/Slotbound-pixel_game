@@ -1,0 +1,171 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/character_select_modal.gd" id="1_script"]
+
+[node name="CharacterSelectModal" type="Control"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+script = ExtResource("1_script")
+
+[node name="Dimmer" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.05, 0.04, 0.07, 0.88)
+
+[node name="CenterWrap" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="SelectCard" type="PanelContainer" parent="CenterWrap"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(342, 0)
+layout_mode = 2
+
+[node name="CardVBox" type="VBoxContainer" parent="CenterWrap/SelectCard"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="HeaderRow" type="HBoxContainer" parent="CenterWrap/SelectCard/CardVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="HeaderTitle" type="Label" parent="CenterWrap/SelectCard/CardVBox/HeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 15
+text = "CHOOSE YOUR HERO"
+vertical_alignment = 1
+
+[node name="CloseButton" type="Button" parent="CenterWrap/SelectCard/CardVBox/HeaderRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(56, 44)
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Back"
+
+[node name="ClassTabsRow" type="HBoxContainer" parent="CenterWrap/SelectCard/CardVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="PreviewStage" type="PanelContainer" parent="CenterWrap/SelectCard/CardVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="PreviewVBox" type="VBoxContainer" parent="CenterWrap/SelectCard/CardVBox/PreviewStage"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="PreviewTopRow" type="HBoxContainer" parent="CenterWrap/SelectCard/CardVBox/PreviewStage/PreviewVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ClassTitleLabel" type="Label" parent="CenterWrap/SelectCard/CardVBox/PreviewStage/PreviewVBox/PreviewTopRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 14
+text = "Ironclad (Knight)"
+vertical_alignment = 1
+
+[node name="DifficultyBadge" type="PanelContainer" parent="CenterWrap/SelectCard/CardVBox/PreviewStage/PreviewVBox/PreviewTopRow"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="DifficultyLabel" type="Label" parent="CenterWrap/SelectCard/CardVBox/PreviewStage/PreviewVBox/PreviewTopRow/DifficultyBadge"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "Balanced"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="SpriteCenter" type="CenterContainer" parent="CenterWrap/SelectCard/CardVBox/PreviewStage/PreviewVBox"]
+custom_minimum_size = Vector2(0, 96)
+layout_mode = 2
+
+[node name="PreviewSprite" type="TextureRect" parent="CenterWrap/SelectCard/CardVBox/PreviewStage/PreviewVBox/SpriteCenter"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(112, 96)
+layout_mode = 2
+texture_filter = 1
+expand_mode = 1
+stretch_mode = 5
+
+[node name="StatsLabel" type="Label" parent="CenterWrap/SelectCard/CardVBox/PreviewStage/PreviewVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "HP 50  |  ATK 8  |  DEF 6  |  CRIT 15%  |  LUCK 3"
+horizontal_alignment = 1
+
+[node name="DetailsPanel" type="PanelContainer" parent="CenterWrap/SelectCard/CardVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="DetailsVBox" type="VBoxContainer" parent="CenterWrap/SelectCard/CardVBox/DetailsPanel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="DescriptionLabel" type="Label" parent="CenterWrap/SelectCard/CardVBox/DetailsPanel/DetailsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Class lore..."
+autowrap_mode = 3
+
+[node name="AbilityLabel" type="Label" parent="CenterWrap/SelectCard/CardVBox/DetailsPanel/DetailsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Ability: ..."
+autowrap_mode = 3
+
+[node name="ReelsLabel" type="Label" parent="CenterWrap/SelectCard/CardVBox/DetailsPanel/DetailsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Reels: ..."
+autowrap_mode = 3
+
+[node name="GearLabel" type="Label" parent="CenterWrap/SelectCard/CardVBox/DetailsPanel/DetailsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "Kit: ..."
+autowrap_mode = 3
+
+[node name="ActionRow" type="HBoxContainer" parent="CenterWrap/SelectCard/CardVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ConfirmSelectButton" type="Button" parent="CenterWrap/SelectCard/CardVBox/ActionRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "Select Hero"
+
+[node name="BeginRunButton" type="Button" parent="CenterWrap/SelectCard/CardVBox/ActionRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 13
+text = "Begin Run"

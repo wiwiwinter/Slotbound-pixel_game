@@ -16,7 +16,8 @@ func _assert_cond(cond: bool, msg: String) -> void:
 
 func _run_all_tests() -> void:
 	# 1. Verify mobile release & rendering optimizations in project.godot
-	_assert_cond(String(ProjectSettings.get_setting("application/config/version")) == "1.0.0", "Release version must be 1.0.0")
+	_assert_cond(String(ProjectSettings.get_setting("application/config/version")).begins_with("1."), "Release version must follow 1.x semver")
+	_assert_cond(String(ProjectSettings.get_setting("application/config/icon")) == "res://assets/sprites/ui/app_icon.png", "App icon must point to app_icon.png")
 	_assert_cond(int(ProjectSettings.get_setting("application/run/max_fps")) == 60, "Mobile battery max_fps must be capped at 60")
 	_assert_cond(bool(ProjectSettings.get_setting("rendering/textures/vram_compression/import_etc2_astc")), "Android ETC2/ASTC texture compression must be enabled")
 	_assert_cond(bool(ProjectSettings.get_setting("rendering/rendering_device/fallback_to_opengl3")), "OpenGL3 fallback must be enabled for older Android GPUs")
@@ -31,6 +32,10 @@ func _run_all_tests() -> void:
 		_assert_cond(cfg_text.contains("Android Debug APK") and cfg_text.contains("Android Release AAB"), "export_presets.cfg must define both Android Debug APK and Release AAB presets")
 		_assert_cond(cfg_text.contains("com.slotbound.roguelike") and cfg_text.contains("architectures/arm64-v8a=true"), "Android preset must target com.slotbound.roguelike and arm64-v8a")
 		_assert_cond(cfg_text.contains("exclude_filter=\"test/*,*.md\""), "Android preset must exclude test/* and docs from release packages")
+		_assert_cond(cfg_text.contains("launcher_icons/adaptive_foreground_432x432=\"res://assets/sprites/ui/app_icon_adaptive_fg.png\""), "Android preset must configure adaptive foreground icon")
+		_assert_cond(cfg_text.contains("launcher_icons/adaptive_monochrome_432x432=\"res://assets/sprites/ui/app_icon_adaptive_mono.png\""), "Android preset must configure monochrome adaptive icon")
+		for icon_res in ["res://assets/sprites/ui/app_icon.png", "res://assets/sprites/ui/app_icon_adaptive_fg.png", "res://assets/sprites/ui/app_icon_adaptive_bg.png", "res://assets/sprites/ui/app_icon_adaptive_mono.png"]:
+			_assert_cond(FileAccess.file_exists(ProjectSettings.globalize_path(icon_res)), "App icon asset must exist: " + icon_res)
 	evidence.append("Android Export Config -> verified export_presets.cfg (Debug APK + Release AAB, arm64-v8a/armeabi-v7a, SDK 24-34)")
 
 	# 3. Multi-resolution portrait/tablet/landscape layout & touch-target verification

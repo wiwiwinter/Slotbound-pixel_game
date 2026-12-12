@@ -25,7 +25,15 @@ static func resolve_player_spin(
 		player.clear_block()
 		var doom := player.apply_damage(10, false, true)
 		report.player_self_damage = int(doom["hp_lost"])
-		report.combat_log_line = "Triple Skull Curse! -%d HP & Guard broken" % report.player_self_damage
+		if player.hero_class_id == "warlock" and enemy != null and enemy.is_alive():
+			var hex_hit := enemy.apply_damage(14, false, true)
+			report.damage_to_enemy = int(hex_hit["incoming"])
+			report.enemy_hp_lost = int(hex_hit["hp_lost"])
+			var siphon := player.heal(2)
+			report.player_healed += siphon
+			report.combat_log_line = "Blood Pact! -%d HP -> Hex %d dmg (+%d HP)" % [report.player_self_damage, report.enemy_hp_lost, siphon]
+		else:
+			report.combat_log_line = "Triple Skull Curse! -%d HP & Guard broken" % report.player_self_damage
 		report.sfx_cue = &"skull_omen"
 		return report
 
@@ -64,7 +72,29 @@ static func resolve_player_spin(
 
 	_apply_relic_and_synergy_modifiers(spin, player, acc, report, relic_mgr)
 
+	# Apply Tri-Line Prism off-center row bonuses and Push-Your-Luck Wager (+50%) multiplier.
+	if spin.bonus_line_damage > 0:
+		acc["atk"] = float(acc["atk"]) + float(spin.bonus_line_damage)
+	if spin.bonus_line_block > 0:
+		acc["block"] = float(acc["block"]) + float(spin.bonus_line_block)
+	if spin.bonus_line_gold > 0:
+		acc["gold"] = float(acc["gold"]) + float(spin.bonus_line_gold)
+	if spin.wager_active:
+		acc["atk"] = float(acc["atk"]) * 1.5
+		acc["block"] = float(acc["block"]) * 1.5
+		acc["heal"] = float(acc["heal"]) * 1.5
+
+	# Class passives for Paladin (Holy Ward) and Warlock (Blood Pact on Hazard Pair).
+	if player.hero_class_id == "paladin" and (float(acc["heal"]) > 0.0 or float(acc["block"]) > 0.0):
+		acc["block"] = float(acc["block"]) + 3.0
+	if player.hero_class_id == "warlock" and int(acc["self_dmg"]) > 0:
+		acc["atk"] = float(acc["atk"]) + 7.0
+		acc["ignore_enemy_block"] = true
+		acc["heal"] = float(acc["heal"]) + 2.0
+
 	var log_parts: PackedStringArray = []
+	if spin.wager_active:
+		log_parts.append("WAGER x1.5!")
 	if not report.jackpot_name.is_empty():
 		log_parts.append(report.jackpot_name)
 

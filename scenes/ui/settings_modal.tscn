@@ -74,19 +74,30 @@ theme_override_constants/separation = 6
 
 [node name="SpeedBtn" type="Button" parent="Center/SettingsCard/CardVBox/GameplayRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(120, 44)
+custom_minimum_size = Vector2(90, 44)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 2
+theme_override_font_sizes/font_size = 10
 text = "Speed: 1x"
 
 [node name="ShakeBtn" type="Button" parent="Center/SettingsCard/CardVBox/GameplayRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(120, 44)
+custom_minimum_size = Vector2(90, 44)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 2
+theme_override_font_sizes/font_size = 10
 text = "Shake: On"
+
+[node name="HapticsBtn" type="Button" parent="Center/SettingsCard/CardVBox/GameplayRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(90, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "Vibe: On"
 
 [node name="SaveSectionLabel" type="Label" parent="Center/SettingsCard/CardVBox"]
 unique_name_in_owner = true

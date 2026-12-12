@@ -239,6 +239,13 @@ static func build_event_options(
 					"amount": 2,
 					"cost": 0,
 				},
+				{
+					"id": &"cursed_blood_altar",
+					"label": "Blood Altar (-8 Max HP for +3 Attack & -2 Skull Wt)",
+					"kind": &"blood_altar",
+					"amount": 3,
+					"cost": 0,
+				},
 			]
 
 		EncounterNodeData.EncounterType.MERCHANT:
@@ -347,6 +354,15 @@ static func apply_choice_effect(
 			if relic_mgr != null:
 				relic_mgr.notify_external_luck_or_stat_change()
 			return "+1 Luck and boosted Diamond reel probability."
+		&"blood_altar":
+			var atk_gain := int(option.get("amount", 3))
+			player.max_hp = maxi(16, player.max_hp - 8)
+			player.current_hp = mini(player.current_hp, player.max_hp)
+			player.hp_changed.emit(player.current_hp, player.max_hp)
+			player.attack += atk_gain
+			if prob_config != null:
+				prob_config.add_weight_modifier(&"skull", -2.0)
+			return "Blood Altar pact: -8 Max HP, +%d Attack, and -2 Skull weight." % atk_gain
 		&"item_drop":
 			var item := option.get("item") as ItemData
 			if item != null and inventory != null:

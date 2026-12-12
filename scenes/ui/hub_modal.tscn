@@ -34,44 +34,74 @@ theme_override_constants/separation = 6
 layout_mode = 2
 theme_override_constants/separation = 6
 
+[node name="HallHeroSprite" type="TextureRect" parent="Center/HubCard/CardVBox/HeaderRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(36, 32)
+layout_mode = 2
+texture_filter = 1
+expand_mode = 1
+stretch_mode = 5
+
 [node name="HubTitleLabel" type="Label" parent="Center/HubCard/CardVBox/HeaderRow"]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 12
-text = "Sanctuary Hub"
+text = "Sanctuary Hall"
+vertical_alignment = 1
 
 [node name="ShardsLabel" type="Label" parent="Center/HubCard/CardVBox/HeaderRow"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 12
 text = "0 Shards"
+vertical_alignment = 1
+
+[node name="FacilityHintLabel" type="Label" parent="Center/HubCard/CardVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+text = "Fortune Altar: Permanent stat blessings across all runs."
+horizontal_alignment = 1
 
 [node name="TabRow" type="HBoxContainer" parent="Center/HubCard/CardVBox"]
 layout_mode = 2
-theme_override_constants/separation = 5
+theme_override_constants/separation = 3
 
 [node name="UpgradesTabButton" type="Button" parent="Center/HubCard/CardVBox/TabRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(92, 44)
+custom_minimum_size = Vector2(70, 44)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 2
-text = "Upgrades"
+theme_override_font_sizes/font_size = 10
+text = "Altar"
 
 [node name="UnlocksTabButton" type="Button" parent="Center/HubCard/CardVBox/TabRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(92, 44)
+custom_minimum_size = Vector2(70, 44)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 2
-text = "Unlocks"
+theme_override_font_sizes/font_size = 10
+text = "Smith"
+
+[node name="ShrineTabButton" type="Button" parent="Center/HubCard/CardVBox/TabRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(70, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "Shrine"
 
 [node name="HistoryTabButton" type="Button" parent="Center/HubCard/CardVBox/TabRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(92, 44)
+custom_minimum_size = Vector2(70, 44)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 2
+theme_override_font_sizes/font_size = 10
 text = "History"
 
 [node name="ContentScroll" type="ScrollContainer" parent="Center/HubCard/CardVBox"]

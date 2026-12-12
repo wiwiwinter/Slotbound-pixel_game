@@ -4,6 +4,7 @@
 [ext_resource type="PackedScene" path="res://scenes/battle/battle_screen.tscn" id="2_battle"]
 [ext_resource type="PackedScene" path="res://scenes/ui/main_menu.tscn" id="3_menu"]
 [ext_resource type="PackedScene" path="res://scenes/ui/settings_modal.tscn" id="4_settings"]
+[ext_resource type="PackedScene" path="res://scenes/ui/character_select_modal.tscn" id="5_charselect"]
 
 [node name="Main" type="Control"]
 layout_mode = 3
@@ -33,6 +34,11 @@ visible = false
 layout_mode = 1
 
 [node name="SettingsModal" parent="." instance=ExtResource("4_settings")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+
+[node name="CharacterSelectModal" parent="." instance=ExtResource("5_charselect")]
 unique_name_in_owner = true
 visible = false
 layout_mode = 1

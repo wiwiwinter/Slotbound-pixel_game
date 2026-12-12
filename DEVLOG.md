@@ -1,5 +1,37 @@
 # SLOTBOUND Development Log
 
+## Character Identity, Attack Choreographies & UI/UX Redesign (Stages 4 to 6, Completed: 2026-12-12)
+
+### Completed Features
+- **Unique Class & Mob Attack Animations (`battle_arena.gd`):** Implemented distinct combat attack choreographies per class (`knight_heavy_cleave`, `mage_arcane_bolt`, `rogue_shadow_dash`, `paladin_holy_smite`, `warlock_hex_blast`) and per enemy/boss archetype (`melee_raider_lunge`, `agile_twin_jab`, `caster_spell_surge`, `shield_stomp`, `boss_heavy_slam`).
+- **Stage 4 (Bag & Relics Collection Redesign):** Added category filter tabs (`All`, `Wpn`, `Arm`, `Acc`, `Item`) and live equipped-gear stat comparison deltas (`vs Eq: +ATK/-DEF/+HP`) to `InventoryModal`, plus a Relics Collection showcase (`X/8 Discovered`, `ACTIVE` status badges, and highlight flashes).
+- **Stage 5 (Sanctuary Hub & Categorized Help Codex):** Upgraded `HubModal` into Sanctuary Hall featuring an animated standing hero and 4 facility tabs (`Altar`, `Smith`, `Shrine` listing all 8 relics, and `History`), and added modular `CodexData` (`scripts/ui/codex_data.gd`) with 4 categorized Help tabs (`Odds`, `Symbols`, `Classes`, `Bosses`).
+- **Stage 6 (UI Polish & Full Release Verification):** Applied `UIDesignSystem` styling and tactile press micro-feedback across `MainMenu`, `CharacterSelectModal`, `InventoryModal`, `HubModal`, `ShopModal`, and `SettingsModal`, added `test/test_redesign_stages4_6.gd`, and verified all 19/19 automated test suites pass with 0 failures.
+
+---
+
+## Character Identity, UI/UX Redesign & Idle Animations (Stages 1 to 3, Completed: 2026-12-12)
+
+### Completed Features
+- **Stage 1 (UI/UX Design System):** Created `UIDesignSystem` (`scripts/ui/ui_design_system.gd`) providing unified dark-fantasy pixel cards, recessed info boxes, 5 semantic button variants (`primary`, `amber`, `stone`, `selected`, `danger`), rarity & class accent tokens, difficulty badges, and tactile press micro-feedback, plus `UIMotion` slide/fade/flash helpers.
+- **Stage 2 (5 Playable Classes & Character Selection Screen):** Expanded `HeroClassData` to 5 distinct classes (`Ironclad` Knight, `Stormcaller` Mage, `Gilded Rogue` Rogue, `Paladin` Guardian with Holy Ward `+3` Block, and `Warlock` Occultist with Blood Pact Skull retaliation & HP drain), authored 5 unique 4-frame pixel-art class sprite sheets (`assets/sprites/characters/classes/`), and built `CharacterSelectModal` (`scenes/ui/character_select_modal.tscn`, `scripts/ui/character_select_modal.gd`) with a large live animated preview, difficulty badge, stats, ability, reel bonuses, and starting kit readout.
+- **Stage 3 (Player & Enemy Idle Animations):** Created reusable `CombatantAnimator` (`scripts/animation/combatant_animator.gd`) driving smooth 4-frame pixel-art `IDLE` loops and `ATTACK`/`CAST`/`HURT`/`VICTORY`/`DEFEAT` state transitions for all 5 hero classes and all 10 enemy/boss idle sprite sheets (`assets/sprites/characters/idle/`) inside `BattleArena` and `MainMenu`.
+- **Automated Verification:** Added `test/test_redesign_stages1_3.gd`; all 18/18 automated test suites pass with 0 failures.
+
+---
+
+## Gameplay Depth Expansion (v1.1.0, Completed: 2026-12-12)
+
+### Completed Features
+- **Playable Hero Classes (`scripts/combat/hero_class_data.gd`, `scenes/ui/main_menu.tscn`):** Added 3 selectable starter archetypes on the Main Menu (`Ironclad`, `Stormcaller`, `Gilded Rogue`) with distinct stats, Hold/Reroll charges, starting gear, and reel symbol weight biases, plus a live class stat readout line.
+- **High-Stakes Wager & Multi-Line Paylines (`slot_machine_panel.tscn/.gd`, `slot_combo_evaluator.gd`, `slot_combat_resolver.gd`):** Added a `76x44` `Bet 10G / BET ON` push-your-luck Wager toggle inside `SpinActionRow` (`1.5x` attack, block, and heal power per spin) and a purchasable `Tri-Line Prism` shop upgrade that activates Top and Bottom row paylines alongside the Center payline.
+- **Reel Deckbuilding & Risk-Reward Shrines (`shop_manager.gd`, `reward_generator.gd`):** Added `[Forge] Purge Skulls (-4 Skull Wt)` to the Merchant shop and a `Blood Altar (-8 Max HP for +3 Atk & -2 Skull Wt)` cursed shrine option to Rest encounters.
+- **Ascension Heat (`0..5`), Daily Challenge & Visual Route Preview (`run_progression_controller.gd`, `main_menu.gd`, `save_manager.gd`):** Added selectable `Heat: 0..5` difficulty scaling (+18% enemy HP, +15% enemy Attack, and +25% Soul Shard bonus per Heat), a date-seeded `Daily` challenge button on the Main Menu, and a compact `Route: [Stage X/8] -> Boss in Z` preview in `PATH_SELECTION`.
+- **Floor Arena Themes & Android Haptics (`battle_arena.gd`, `scripts/audio/haptics_helper.gd`, `settings_modal.tscn/.gd`):** Added per-floor arena color themes (Floor 1 Ochre Badlands, Floor 2 Ashen Crypt, Floor 3+ Gilded Vault) and `HapticsHelper` (`Input.vibrate_handheld`) wired to lever pulls, reel stops, wagers, hits, crits, and jackpots, backed by a persisted `Vibe: On / Off` toggle in `SettingsModal`.
+- **Automated Verification:** Added `test/test_expansion_gameplay_depth.gd`; all 17 automated test suites pass with 0 failures and 0 leaked instances.
+
+---
+
 ## Phase 11: Mobile Optimization and Release Preparation (Completed: 2026-12-12)
 
 ### Completed Features

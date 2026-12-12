@@ -46,19 +46,18 @@ func _ready() -> void:
 
 
 func _apply_styles() -> void:
-	card_panel.add_theme_stylebox_override(
-		"panel",
-		UIPalette.make_pixel_box(UIPalette.BG_HUD, UIPalette.FOCUS_GOLD, 2, 0, 10, 8)
-	)
-	tooltip_panel.add_theme_stylebox_override(
-		"panel",
-		UIPalette.make_pixel_box(UIPalette.BG_CABINET_RECESSED, UIPalette.BORDER_IRON_DARK, 1, 0, 8, 5)
-	)
+	UIDesignSystem.style_card(card_panel, UIPalette.FOCUS_GOLD, UIPalette.BG_HUD, 10, 8)
+	UIDesignSystem.style_recessed_box(tooltip_panel, UIPalette.BORDER_IRON_DARK, 8, 5)
 	gold_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	discount_label.add_theme_color_override("font_color", Color("#9BE3A8"))
 	tip_stats_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	tip_desc_label.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
 	feedback_label.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
+	UIDesignSystem.style_button(action_button, &"primary")
+	UIDesignSystem.style_button(restock_button, &"amber")
+	UIDesignSystem.style_button(leave_button, &"stone")
+	for btn in [buy_tab_button, sell_tab_button, action_button, restock_button, leave_button]:
+		UIDesignSystem.attach_press_feedback(btn)
 
 
 func bind_systems(

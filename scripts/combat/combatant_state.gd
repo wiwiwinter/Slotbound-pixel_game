@@ -28,6 +28,7 @@ const NEGATIVE_STATUS_IDS: Array[StringName] = [
 ]
 
 var stats: CombatStatsData
+var hero_class_id: String = "ironclad"
 var display_name: String = "Combatant"
 var max_hp: int = 50
 var current_hp: int = 50

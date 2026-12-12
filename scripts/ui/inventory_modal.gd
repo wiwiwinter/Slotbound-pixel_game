@@ -13,6 +13,7 @@ enum SelectionSource { NONE, EQUIPPED, BACKPACK, RELIC }
 @onready var equip_section_label: Label = %EquipSectionLabel
 @onready var equipped_row: HBoxContainer = %EquippedRow
 @onready var bag_section_label: Label = %BagSectionLabel
+@onready var filter_row: HBoxContainer = %FilterRow
 @onready var empty_bag_label: Label = %EmptyBagLabel
 @onready var bag_scroll: ScrollContainer = %BagScroll
 @onready var bag_grid: GridContainer = %BagGrid
@@ -36,29 +37,66 @@ var _sel_index: int = 0
 var _preferred_accessory_slot: int = -1
 var _can_use_consumables: bool = true
 var _showing_relics_tab: bool = false
+var _active_category_filter: int = -1
+var _filter_buttons: Dictionary = {}
+var _filtered_bag_indices: Array[int] = []
 
 
 func _ready() -> void:
 	_apply_styles()
 	_setup_equip_buttons()
+	_setup_filter_buttons()
 	toggle_relics_button.pressed.connect(_on_toggle_relics_pressed)
 	primary_button.pressed.connect(_on_primary_pressed)
 	secondary_button.pressed.connect(_on_secondary_pressed)
 	close_button.pressed.connect(close_modal)
 
 
+func _setup_filter_buttons() -> void:
+	if filter_row == null:
+		return
+	for c in filter_row.get_children():
+		c.queue_free()
+	_filter_buttons.clear()
+	var filters := [
+		{"id": -1, "label": "All"},
+		{"id": ItemData.ItemCategory.WEAPON, "label": "Wpn"},
+		{"id": ItemData.ItemCategory.ARMOR, "label": "Arm"},
+		{"id": ItemData.ItemCategory.ACCESSORY, "label": "Acc"},
+		{"id": ItemData.ItemCategory.CONSUMABLE, "label": "Item"},
+	]
+	for entry in filters:
+		var fid := int(entry["id"])
+		var btn := Button.new()
+		btn.custom_minimum_size = Vector2(0, 32)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.add_theme_font_size_override("font_size", 10)
+		btn.text = String(entry["label"])
+		btn.pressed.connect(func() -> void:
+			set_category_filter(fid)
+		)
+		UIDesignSystem.attach_press_feedback(btn)
+		filter_row.add_child(btn)
+		_filter_buttons[fid] = btn
+
+
+func set_category_filter(category_id: int) -> void:
+	_active_category_filter = category_id
+	refresh_view()
+
+
 func _apply_styles() -> void:
-	card_panel.add_theme_stylebox_override(
-		"panel",
-		UIPalette.make_pixel_box(UIPalette.BG_HUD, UIPalette.FOCUS_GOLD, 2, 0, 10, 8)
-	)
-	tooltip_panel.add_theme_stylebox_override(
-		"panel",
-		UIPalette.make_pixel_box(UIPalette.BG_CABINET_RECESSED, UIPalette.BORDER_IRON_DARK, 1, 0, 8, 6)
-	)
+	UIDesignSystem.style_card(card_panel, UIPalette.FOCUS_GOLD, UIPalette.BG_HUD, 10, 8)
+	UIDesignSystem.style_recessed_box(tooltip_panel, UIPalette.BORDER_IRON_DARK, 8, 6)
 	bag_count_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	tooltip_stats_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	tooltip_desc_label.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
+	UIDesignSystem.style_button(toggle_relics_button, &"selected")
+	UIDesignSystem.style_button(primary_button, &"primary")
+	UIDesignSystem.style_button(secondary_button, &"amber")
+	UIDesignSystem.style_button(close_button, &"stone")
+	for btn in [toggle_relics_button, primary_button, secondary_button, close_button]:
+		UIDesignSystem.attach_press_feedback(btn)
 
 
 func _setup_equip_buttons() -> void:
@@ -175,11 +213,13 @@ func refresh_view() -> void:
 	_bag_buttons.clear()
 
 	if _showing_relics_tab:
-		title_label.text = "Relics & Synergies"
+		title_label.text = "Relics Collection (%d/8)" % relic_count
 		toggle_relics_button.text = "Gear & Bag"
 		equip_section_label.visible = false
 		equipped_row.visible = false
-		bag_section_label.text = "Bound Relics (%d):" % relic_count
+		if filter_row != null:
+			filter_row.visible = false
+		bag_section_label.text = "Bound Artifacts (%d / 8 Discovered):" % relic_count
 
 		var has_relics := relic_count > 0
 		empty_bag_label.visible = not has_relics
@@ -211,8 +251,12 @@ func refresh_view() -> void:
 	toggle_relics_button.text = "Relics (%d)" % relic_count
 	equip_section_label.visible = true
 	equipped_row.visible = true
+	if filter_row != null:
+		filter_row.visible = true
+		for fid in _filter_buttons.keys():
+			UIDesignSystem.style_button(_filter_buttons[fid], &"selected" if fid == _active_category_filter else &"stone")
 	bag_section_label.text = "Backpack Items:"
-	empty_bag_label.text = "Backpack is empty. Win battles or open chests to collect gear."
+	empty_bag_label.text = "No matching items in backpack." if _active_category_filter != -1 else "Backpack is empty. Win battles or open chests to collect gear."
 
 	var short_tags := ["W", "A", "R1", "R2", "C"]
 	for idx in range(_equip_buttons.size()):
@@ -227,12 +271,12 @@ func refresh_view() -> void:
 			btn.text = short_tags[idx]
 			btn.tooltip_text = "%s (Empty)" % InventoryManager.SLOT_TITLES[idx]
 
-	var has_bag_items := not _inventory.backpack.is_empty()
-	empty_bag_label.visible = not has_bag_items
-	bag_scroll.visible = has_bag_items
-
+	_filtered_bag_indices.clear()
 	for b_idx in range(_inventory.backpack.size()):
 		var item := _inventory.backpack[b_idx]
+		if _active_category_filter != -1 and int(item.category) != _active_category_filter:
+			continue
+		_filtered_bag_indices.append(b_idx)
 		var btn := Button.new()
 		btn.name = "BagItemBtn%d" % b_idx
 		btn.custom_minimum_size = Vector2(68, 46)
@@ -244,6 +288,10 @@ func refresh_view() -> void:
 		btn.pressed.connect(func() -> void: select_backpack_item(b_idx))
 		bag_grid.add_child(btn)
 		_bag_buttons.append(btn)
+
+	var has_bag_items := not _filtered_bag_indices.is_empty()
+	empty_bag_label.visible = not has_bag_items
+	bag_scroll.visible = has_bag_items
 
 	if _sel_source == SelectionSource.BACKPACK:
 		if _inventory.backpack.is_empty():
@@ -278,10 +326,12 @@ func _update_selection_visuals_and_tooltip() -> void:
 						UIPalette.make_pixel_box(UIPalette.TAB_STONE_IDLE, border, 2, 2, 4, 4)
 					)
 			var cur_rel := _relic_manager.collected_relics[clampi(_sel_index, 0, _relic_manager.collected_relics.size() - 1)]
-			tooltip_title_label.text = "[%s Relic] %s" % [cur_rel.get_rarity_name(), cur_rel.display_name]
+			tooltip_title_label.text = "[%s Relic | ACTIVE] %s" % [cur_rel.get_rarity_name(), cur_rel.display_name]
 			tooltip_title_label.add_theme_color_override("font_color", cur_rel.get_rarity_color())
 			tooltip_stats_label.text = cur_rel.description
 			tooltip_desc_label.text = syn_text
+			if _sel_index < _bag_buttons.size():
+				UIMotion.flash_highlight(_bag_buttons[_sel_index], Color(1.25, 1.18, 0.9, 1.0), 0.14)
 		else:
 			tooltip_title_label.text = "Passive Relics & Build Synergies"
 			tooltip_title_label.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
@@ -294,10 +344,11 @@ func _update_selection_visuals_and_tooltip() -> void:
 		var active := (_sel_source == SelectionSource.EQUIPPED and _sel_index == idx)
 		_style_slot_button(_equip_buttons[idx], item, active)
 
-	for b_idx in range(_bag_buttons.size()):
-		var item := _inventory.backpack[b_idx]
-		var active := (_sel_source == SelectionSource.BACKPACK and _sel_index == b_idx)
-		_style_slot_button(_bag_buttons[b_idx], item, active)
+	for vis_idx in range(_bag_buttons.size()):
+		var real_idx := _filtered_bag_indices[vis_idx] if vis_idx < _filtered_bag_indices.size() else vis_idx
+		var item := _inventory.backpack[real_idx]
+		var active := (_sel_source == SelectionSource.BACKPACK and _sel_index == real_idx)
+		_style_slot_button(_bag_buttons[vis_idx], item, active)
 
 	primary_button.visible = false
 	secondary_button.visible = false
@@ -348,8 +399,40 @@ func _populate_item_tooltip(item: ItemData, location_note: String) -> void:
 		item.get_category_name(),
 	]
 	tooltip_title_label.add_theme_color_override("font_color", item.get_rarity_color())
-	tooltip_stats_label.text = item.format_stat_summary()
+	var stat_line := item.format_stat_summary()
+	if _sel_source == SelectionSource.BACKPACK and not item.is_consumable():
+		var cmp := _format_comparison_delta(item)
+		if not cmp.is_empty():
+			stat_line += "  |  " + cmp
+	tooltip_stats_label.text = stat_line
 	tooltip_desc_label.text = "%s  (%s)" % [item.description, location_note]
+
+
+func _format_comparison_delta(item: ItemData) -> String:
+	if _inventory == null or item == null:
+		return ""
+	var slot_idx := InventoryManager.EquipSlot.WEAPON
+	match item.category:
+		ItemData.ItemCategory.ARMOR:
+			slot_idx = InventoryManager.EquipSlot.ARMOR
+		ItemData.ItemCategory.ACCESSORY:
+			slot_idx = _preferred_accessory_slot if _preferred_accessory_slot != -1 else InventoryManager.EquipSlot.ACCESSORY_1
+		_:
+			slot_idx = InventoryManager.EquipSlot.WEAPON
+	var eq := _inventory.get_equipped_item(slot_idx)
+	if eq == null:
+		return "vs Empty"
+	var parts: PackedStringArray = []
+	var d_atk := item.bonus_attack - eq.bonus_attack
+	var d_def := item.bonus_defense - eq.bonus_defense
+	var d_hp := item.bonus_max_hp - eq.bonus_max_hp
+	if d_atk != 0:
+		parts.append("%+d ATK" % d_atk)
+	if d_def != 0:
+		parts.append("%+d DEF" % d_def)
+	if d_hp != 0:
+		parts.append("%+d HP" % d_hp)
+	return ("vs Eq: " + ", ".join(parts)) if not parts.is_empty() else "Same stats"
 
 
 func _style_slot_button(btn: Button, item: ItemData, is_selected: bool) -> void:

@@ -5,6 +5,8 @@ signal settings_menu_requested
 
 enum LayoutMode { PORTRAIT_COMPACT, PORTRAIT_TABLET, WIDE_SPLIT }
 
+const CODEX_DATA = preload("res://scripts/ui/codex_data.gd")
+
 @export var progression_enabled: bool = true
 
 @onready var combat_controller: BattleCombatController = %BattleCombatController
@@ -27,6 +29,7 @@ enum LayoutMode { PORTRAIT_COMPACT, PORTRAIT_TABLET, WIDE_SPLIT }
 
 @onready var guide_overlay: ColorRect = %GuideOverlay
 @onready var guide_card: PanelContainer = %GuideCard
+@onready var codex_tabs_row: HBoxContainer = %CodexTabsRow
 @onready var guide_body_label: Label = %GuideBodyLabel
 @onready var anim_speed_button: Button = %AnimSpeedButton
 @onready var shake_toggle_button: Button = %ShakeToggleButton
@@ -46,6 +49,8 @@ enum LayoutMode { PORTRAIT_COMPACT, PORTRAIT_TABLET, WIDE_SPLIT }
 @onready var hub_modal: HubModal = %HubModal
 
 var current_layout_mode: LayoutMode = LayoutMode.PORTRAIT_COMPACT
+var _active_codex_chapter: int = 0
+var _codex_tab_buttons: Array[Button] = []
 var choice_buttons: Array[Button] = []
 var _speed_index: int = 0
 const SPEED_OPTIONS := [1.0, 1.5, 2.0]
@@ -57,6 +62,7 @@ func _ready() -> void:
 		"panel",
 		UIPalette.make_pixel_box(UIPalette.BG_HUD, UIPalette.FOCUS_GOLD, 2, 0, 10, 10)
 	)
+	_setup_codex_tabs()
 	outcome_card.add_theme_stylebox_override(
 		"panel",
 		UIPalette.make_pixel_box(UIPalette.BG_HUD, UIPalette.FOCUS_GOLD, 2, 0, 10, 10)
@@ -225,7 +231,7 @@ func _on_item_consumed(_item: ItemData, summary_text: String) -> void:
 
 
 func open_guide() -> void:
-	_refresh_guide_odds_text()
+	show_codex_chapter(0)
 	guide_overlay.visible = true
 	UIMotion.pop_in(guide_card)
 	close_guide_button.grab_focus()
@@ -301,6 +307,18 @@ func _apply_saved_settings() -> void:
 	music_toggle_button.text = "Music: Off" if save_manager.saved_music_muted else "Music: On"
 	if slot_machine_panel != null and slot_machine_panel.sfx_hooks != null:
 		slot_machine_panel.sfx_hooks.muted = save_manager.saved_sfx_muted
+	HapticsHelper.enabled = save_manager.saved_haptics_enabled
+
+
+func toggle_haptics() -> bool:
+	HapticsHelper.enabled = not HapticsHelper.enabled
+	if save_manager != null:
+		save_manager.saved_haptics_enabled = HapticsHelper.enabled
+		if save_manager.auto_save_enabled:
+			save_manager.save_meta_profile()
+	if HapticsHelper.enabled:
+		HapticsHelper.tap()
+	return HapticsHelper.enabled
 
 
 func _on_open_settings_pressed() -> void:
@@ -326,6 +344,7 @@ func get_settings_state() -> Dictionary:
 		"sfx_muted": slot_machine_panel.sfx_hooks.muted if slot_machine_panel != null else false,
 		"speed_label": SPEED_LABELS[_speed_index],
 		"reduced_shake": battle_arena.reduced_screen_shake,
+		"haptics_enabled": HapticsHelper.enabled,
 		"has_run_save": save_manager.has_saved_run() if save_manager != null else false,
 	}
 
@@ -382,9 +401,19 @@ func _on_toggle_music() -> void:
 
 
 func _on_slot_spin_started() -> void:
+	if slot_machine_panel.wager_armed and combat_controller.player_state != null:
+		if combat_controller.player_state.gold >= SlotMachinePanel.WAGER_GOLD_COST:
+			combat_controller.player_state.gold -= SlotMachinePanel.WAGER_GOLD_COST
+			combat_controller.player_state.gold_changed.emit(combat_controller.player_state.gold)
+		else:
+			slot_machine_panel.wager_armed = false
 	combat_controller.notify_spin_started()
 	_sync_hud_and_arena()
-	battle_arena.set_combat_banner("Turn %d: Reels spinning..." % combat_controller.turn_number)
+	battle_arena.set_combat_banner(
+		"Turn %d: WAGER Spin!" % combat_controller.turn_number
+		if slot_machine_panel.wager_armed
+		else "Turn %d: Reels spinning..." % combat_controller.turn_number
+	)
 
 
 func _on_slot_reroll_started() -> void:
@@ -405,6 +434,7 @@ func _on_relics_changed() -> void:
 
 func _on_run_started(floor_num: int, stage_idx: int, total_stages: int) -> void:
 	shop_modal.visible = false
+	battle_arena.apply_floor_theme(floor_num)
 	top_hud.update_progression_info(floor_num, stage_idx, total_stages)
 
 
@@ -430,6 +460,7 @@ func _on_shop_closed(summary_note: String) -> void:
 
 
 func _on_encounter_activated(encounter: EncounterNodeData) -> void:
+	battle_arena.apply_floor_theme(encounter.floor_number)
 	top_hud.update_progression_info(
 		encounter.floor_number,
 		encounter.stage_index,
@@ -542,9 +573,10 @@ func _on_run_defeated(summary: Dictionary) -> void:
 func _on_battle_started(player: CombatantState, enemy: CombatantState) -> void:
 	outcome_overlay.visible = false
 	slot_machine_panel.set_combat_locked(false)
+	var cdef := HeroClassData.get_class_def(progression_controller.active_class_id)
 	slot_machine_panel.reset_battle_charges(
-		relic_manager.get_max_holds_per_battle(),
-		relic_manager.get_max_rerolls_per_battle()
+		maxi(1, relic_manager.get_max_holds_per_battle() + int(cdef.get("bonus_holds", 0))),
+		maxi(1, relic_manager.get_max_rerolls_per_battle() + int(cdef.get("bonus_rerolls", 0)))
 	)
 	battle_arena.bind_combatants(player, enemy)
 	_sync_hud_and_arena()
@@ -688,6 +720,8 @@ func _sync_hud_only() -> void:
 	if p != null:
 		top_hud.update_combat_stats(p.gold, p.current_hp, p.max_hp, p.block, p.luck)
 		top_hud.update_player_statuses(p)
+		slot_machine_panel.update_player_gold_for_wager(p.gold)
+	slot_machine_panel.multi_line_enabled = shop_manager != null and shop_manager.tri_line_unlocked
 
 
 func _sync_hud_and_arena() -> void:
@@ -697,6 +731,34 @@ func _sync_hud_and_arena() -> void:
 		battle_arena.refresh_vitals(combat_controller.player_state, combat_controller.enemy_state)
 	else:
 		battle_arena.refresh_vitals(combat_controller.player_state, null)
+
+
+func _setup_codex_tabs() -> void:
+	if codex_tabs_row == null:
+		return
+	for c in codex_tabs_row.get_children():
+		c.queue_free()
+	_codex_tab_buttons.clear()
+	for idx in range(CODEX_DATA.CHAPTER_TITLES.size()):
+		var btn := Button.new()
+		btn.custom_minimum_size = Vector2(0, 32)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.add_theme_font_size_override("font_size", 10)
+		btn.text = CODEX_DATA.CHAPTER_TITLES[idx]
+		btn.pressed.connect(func() -> void: show_codex_chapter(idx))
+		UIDesignSystem.attach_press_feedback(btn)
+		codex_tabs_row.add_child(btn)
+		_codex_tab_buttons.append(btn)
+
+
+func show_codex_chapter(chapter_idx: int) -> void:
+	_active_codex_chapter = clampi(chapter_idx, 0, CODEX_DATA.CHAPTER_TITLES.size() - 1)
+	for i in range(_codex_tab_buttons.size()):
+		UIDesignSystem.style_button(_codex_tab_buttons[i], &"selected" if i == _active_codex_chapter else &"stone")
+	if _active_codex_chapter == 0:
+		_refresh_guide_odds_text()
+	else:
+		guide_body_label.text = CODEX_DATA.get_chapter_text(_active_codex_chapter)
 
 
 func _refresh_guide_odds_text() -> void:

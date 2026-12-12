@@ -10,6 +10,7 @@ signal hold_toggled(reel_index: int, is_held: bool)
 enum ViewState { LOADING, READY, EMPTY, ERROR }
 
 const MAX_SIMULTANEOUS_HOLDS := 2
+const WAGER_GOLD_COST := 10
 
 @export var probability_config: SlotProbabilityConfig
 @export var first_reel_spin_time: float = 0.22
@@ -25,6 +26,7 @@ const MAX_SIMULTANEOUS_HOLDS := 2
 @onready var lever_button: Button = %LeverButton
 @onready var lever_animation: LeverAnimation = %LeverAnimation
 @onready var spin_button: Button = %SpinButton
+@onready var wager_button: Button = %WagerButton
 @onready var reroll_button: Button = %RerollButton
 @onready var readout_panel: PanelContainer = %ReadoutPanel
 @onready var readout_label: Label = %ReadoutLabel
@@ -37,6 +39,9 @@ var relic_manager: RelicManager = null
 var is_spinning: bool = false
 var combat_locked: bool = false
 var is_last_spin_reroll: bool = false
+var wager_armed: bool = false
+var multi_line_enabled: bool = false
+var _player_gold_cache: int = 0
 var spin_count: int = 0
 var last_result: SlotSpinResult = null
 
@@ -125,6 +130,7 @@ func _apply_lever_button_styles() -> void:
 func _connect_signals() -> void:
 	lever_button.pressed.connect(func() -> void: request_spin(lever_button))
 	spin_button.pressed.connect(func() -> void: request_spin(spin_button))
+	wager_button.pressed.connect(toggle_wager)
 	reroll_button.pressed.connect(func() -> void: request_reroll(reroll_button))
 	if lever_animation != null:
 		lever_animation.pull_impacted.connect(_on_lever_pull_impacted)
@@ -224,6 +230,25 @@ func play_jackpot_glow() -> void:
 	_combo_flash_tween.tween_property(reel_well, "modulate", Color.WHITE, 0.32)
 	_combo_flash_tween.parallel().tween_property(header_bar, "modulate", Color.WHITE, 0.32)
 	_combo_flash_tween.parallel().tween_property(readout_panel, "modulate", Color.WHITE, 0.32)
+
+
+func update_player_gold_for_wager(gold: int) -> void:
+	_player_gold_cache = gold
+	if wager_armed and _player_gold_cache < WAGER_GOLD_COST:
+		wager_armed = false
+	_refresh_manipulation_controls()
+
+
+func toggle_wager() -> bool:
+	if is_spinning or combat_locked or current_state != ViewState.READY:
+		return wager_armed
+	if not wager_armed and _player_gold_cache < WAGER_GOLD_COST:
+		return false
+	wager_armed = not wager_armed
+	HapticsHelper.tap()
+	sfx_hooks.play_cue(&"reel_tick", 1.18 if wager_armed else 0.90)
+	_refresh_manipulation_controls()
+	return wager_armed
 
 
 func set_rng_seed(seed_value: int) -> void:
@@ -380,6 +405,7 @@ func finish_spin_immediately() -> void:
 
 
 func _on_lever_pull_impacted() -> void:
+	HapticsHelper.hit()
 	# Subtle mechanical cabinet thump when the lever hits bottom stop.
 	if not is_inside_tree() or reel_well == null:
 		return
@@ -395,6 +421,7 @@ func _on_reel_ticked(reel_idx: int) -> void:
 
 
 func _on_single_reel_stopped(reel_idx: int, final_window: Array[SlotSymbolData]) -> void:
+	HapticsHelper.tap()
 	sfx_hooks.play_cue(&"reel_stop", 0.95 + float(reel_idx) * 0.08)
 	reel_landed.emit(reel_idx, final_window)
 
@@ -423,7 +450,9 @@ func _finalize_spin() -> void:
 	for rc in reel_controllers:
 		final_grid.append(rc.current_window.duplicate())
 
-	last_result = SlotComboEvaluator.evaluate_grid(final_grid)
+	last_result = SlotComboEvaluator.evaluate_grid(final_grid, multi_line_enabled)
+	last_result.wager_active = wager_armed and not is_last_spin_reroll
+	wager_armed = false
 	if relic_manager != null and not relic_manager.last_spin_manipulations.is_empty():
 		last_result.summary_text += " (%s)" % ", ".join(relic_manager.last_spin_manipulations)
 
@@ -529,6 +558,25 @@ func _refresh_manipulation_controls() -> void:
 
 	lever_button.disabled = locked
 	spin_button.disabled = locked
+	wager_button.disabled = locked or (not wager_armed and _player_gold_cache < WAGER_GOLD_COST)
+	wager_button.text = "BET ON" if wager_armed else "Bet 10G"
+	if wager_armed:
+		var bet_box := UIPalette.make_pixel_box(UIPalette.TAB_AMBER_ACTIVE, UIPalette.BORDER_IRON_DARK, 2, 2, 4, 4)
+		wager_button.add_theme_stylebox_override("normal", bet_box)
+		wager_button.add_theme_stylebox_override("hover", bet_box)
+		wager_button.add_theme_color_override("font_color", UIPalette.TAB_AMBER_INK)
+		wager_button.add_theme_color_override("font_focus_color", UIPalette.TAB_AMBER_INK)
+	else:
+		wager_button.add_theme_stylebox_override(
+			"normal",
+			UIPalette.make_pixel_box(UIPalette.TAB_STONE_IDLE, UIPalette.BORDER_IRON_DARK, 2, 2, 4, 4)
+		)
+		wager_button.add_theme_stylebox_override(
+			"hover",
+			UIPalette.make_pixel_box(UIPalette.TAB_STONE_HOVER, UIPalette.FOCUS_GOLD, 2, 2, 4, 4)
+		)
+		wager_button.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+		wager_button.add_theme_color_override("font_focus_color", UIPalette.TEXT_GOLD)
 	reroll_button.disabled = locked or reroll_charges <= 0
 	reroll_button.text = "Reroll (%d)" % reroll_charges
 
@@ -559,6 +607,7 @@ func _refresh_manipulation_controls() -> void:
 func _set_all_controls_disabled(disabled_flag: bool) -> void:
 	lever_button.disabled = disabled_flag
 	spin_button.disabled = disabled_flag
+	wager_button.disabled = disabled_flag
 	reroll_button.disabled = disabled_flag
 	for btn in hold_buttons:
 		btn.disabled = disabled_flag

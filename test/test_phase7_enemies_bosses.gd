@@ -311,8 +311,8 @@ func _test_live_ui_animations_statuses_and_hold_drain() -> void:
 	_assert_cond(cc.enemy_state.boss_phase == 2, "Warden must enter Phase 2 in live UI battle")
 	_assert_cond(arena.enemy_name_label.text.contains("[P2]"), "EnemyNameLabel must display [P2] tag in Boss Phase 2")
 
-	# Wait 0.75s wall-clock so intro/phase/sword-lunge/counter tweens complete and settle cleanly to rest
-	var deadline := Time.get_ticks_msec() + 750
+	# Wait 1.15s wall-clock so intro/phase/sword-lunge/counter tweens complete and settle cleanly to rest
+	var deadline := Time.get_ticks_msec() + 1150
 	while Time.get_ticks_msec() < deadline:
 		await process_frame
 

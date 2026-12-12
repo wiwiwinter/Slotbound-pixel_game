@@ -44,7 +44,7 @@ theme_override_constants/separation = 8
 
 [node name="HeroBanner" type="PanelContainer" parent="Center/MenuCard/MenuVBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 128)
+custom_minimum_size = Vector2(0, 112)
 clip_contents = true
 layout_mode = 2
 
@@ -69,8 +69,10 @@ theme_override_constants/separation = 14
 alignment = 1
 
 [node name="HeroPreview" type="TextureRect" parent="Center/MenuCard/MenuVBox/HeroBanner/BannerVBox/CrestRow"]
+unique_name_in_owner = true
 custom_minimum_size = Vector2(44, 38)
 layout_mode = 2
+texture_filter = 1
 texture = ExtResource("4_hero")
 expand_mode = 1
 stretch_mode = 5
@@ -84,8 +86,10 @@ expand_mode = 1
 stretch_mode = 5
 
 [node name="BossPreview" type="TextureRect" parent="Center/MenuCard/MenuVBox/HeroBanner/BannerVBox/CrestRow"]
+unique_name_in_owner = true
 custom_minimum_size = Vector2(44, 38)
 layout_mode = 2
+texture_filter = 1
 texture = ExtResource("5_boss")
 expand_mode = 1
 stretch_mode = 5
@@ -116,6 +120,42 @@ theme_override_font_sizes/font_size = 10
 text = "Soul Shards: 0  |  Runs Logged: 0"
 horizontal_alignment = 1
 
+[node name="ClassModeRow" type="HBoxContainer" parent="Center/MenuCard/MenuVBox"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="ClassCycleButton" type="Button" parent="Center/MenuCard/MenuVBox/ClassModeRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(126, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "Hero: Ironclad"
+
+[node name="HeatCycleButton" type="Button" parent="Center/MenuCard/MenuVBox/ClassModeRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(76, 44)
+layout_mode = 2
+focus_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "Heat: 0"
+
+[node name="DailyRunButton" type="Button" parent="Center/MenuCard/MenuVBox/ClassModeRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(80, 44)
+layout_mode = 2
+focus_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "Daily"
+
+[node name="ClassSummaryLabel" type="Label" parent="Center/MenuCard/MenuVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+text = "50 HP | 8 Atk | 6 Def | 2 Holds, 1 Reroll"
+horizontal_alignment = 1
+
 [node name="ContinueButton" type="Button" parent="Center/MenuCard/MenuVBox"]
 unique_name_in_owner = true
 visible = false
@@ -124,12 +164,25 @@ layout_mode = 2
 focus_mode = 2
 text = "Continue Run"
 
-[node name="PlayButton" type="Button" parent="Center/MenuCard/MenuVBox"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(280, 48)
+[node name="PlayRow" type="HBoxContainer" parent="Center/MenuCard/MenuVBox"]
 layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="PlayButton" type="Button" parent="Center/MenuCard/MenuVBox/PlayRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(168, 48)
+layout_mode = 2
+size_flags_horizontal = 3
 focus_mode = 2
 text = "Play New Run"
+
+[node name="SelectHeroButton" type="Button" parent="Center/MenuCard/MenuVBox/PlayRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(106, 48)
+layout_mode = 2
+focus_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Choose Hero"
 
 [node name="HubButton" type="Button" parent="Center/MenuCard/MenuVBox"]
 unique_name_in_owner = true

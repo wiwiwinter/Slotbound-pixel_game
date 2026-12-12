@@ -91,6 +91,9 @@ var saved_speed_index: int = 0
 var saved_reduced_shake: bool = false
 var saved_music_muted: bool = false
 var saved_sfx_muted: bool = false
+var saved_haptics_enabled: bool = true
+var selected_class_id: String = "ironclad"
+var selected_heat_level: int = 0
 
 
 func _ready() -> void:
@@ -132,6 +135,9 @@ func reset_meta_profile_in_memory() -> void:
 	saved_reduced_shake = false
 	saved_music_muted = false
 	saved_sfx_muted = false
+	saved_haptics_enabled = true
+	selected_class_id = "ironclad"
+	selected_heat_level = 0
 	meta_changed.emit()
 
 
@@ -149,6 +155,9 @@ func save_meta_profile() -> bool:
 			"reduced_shake": saved_reduced_shake,
 			"music_muted": saved_music_muted,
 			"sfx_muted": saved_sfx_muted,
+			"haptics_enabled": saved_haptics_enabled,
+			"class_id": selected_class_id,
+			"heat_level": selected_heat_level,
 		},
 	}
 	var file := FileAccess.open(get_meta_path(), FileAccess.WRITE)
@@ -202,6 +211,9 @@ func load_meta_profile() -> bool:
 		saved_reduced_shake = bool(raw_settings.get("reduced_shake", false))
 		saved_music_muted = bool(raw_settings.get("music_muted", false))
 		saved_sfx_muted = bool(raw_settings.get("sfx_muted", false))
+		saved_haptics_enabled = bool(raw_settings.get("haptics_enabled", true))
+		selected_class_id = String(raw_settings.get("class_id", "ironclad"))
+		selected_heat_level = clampi(int(raw_settings.get("heat_level", 0)), 0, 5)
 
 	meta_changed.emit()
 	return true
@@ -306,7 +318,8 @@ func record_run_result(summary: Dictionary) -> int:
 	var stages_max := maxi(1, int(summary.get("stages_per_floor", 8)))
 	var clears := maxi(0, int(summary.get("encounters_cleared", 0)))
 	var gold_end := maxi(0, int(summary.get("gold", 0)))
-	var shards_earned := maxi(4, clears * 3 + (floor_num - 1) * 10)
+	var heat_mult := 1.0 + float(selected_heat_level) * 0.25
+	var shards_earned := maxi(4, roundi(float(clears * 3 + (floor_num - 1) * 10) * heat_mult))
 
 	soul_shards += shards_earned
 	run_history.push_front({

@@ -18,6 +18,9 @@ var step: RunStep = RunStep.IN_COMBAT
 var floor_number: int = 1
 var stage_index: int = 1
 var encounters_cleared: int = 0
+var heat_level: int = 0
+var active_class_id: String = "ironclad"
+var is_daily_run: bool = false
 var current_encounter: EncounterNodeData = null
 
 var _pending_options: Array = []
@@ -77,6 +80,10 @@ func start_new_run(
 		_relic_manager.reset_for_new_run()
 	if _shop_manager != null:
 		_shop_manager.reset_for_new_run()
+	if _save_manager != null:
+		active_class_id = _save_manager.selected_class_id
+		heat_level = _save_manager.selected_heat_level
+	HeroClassData.apply_class_to_run(active_class_id, player, _inventory, prob_config)
 	if _save_manager != null:
 		_save_manager.apply_meta_bonuses_to_new_run(player, prob_config)
 
@@ -201,7 +208,13 @@ func _advance_to_path_selection(last_effect_note: String, player: CombatantState
 		title = "Floor %d Boss Gate (%d/%d)" % [floor_number, stage_index, stages_per_floor]
 
 	var prefix := (last_effect_note + "\n\n") if not last_effect_note.is_empty() else ""
-	var body := prefix + "Select your next dungeon encounter:"
+	var boss_rem := maxi(0, stages_per_floor - stage_index)
+	var map_line := "Route: [Stage %d/%d] -> %s" % [
+		stage_index,
+		stages_per_floor,
+		"BOSS GATE" if boss_rem == 0 else ("Boss in %d" % boss_rem),
+	]
+	var body := prefix + map_line + "\nSelect your next dungeon encounter:"
 
 	var entries: Array = []
 	for node in _pending_path_nodes:
@@ -218,6 +231,12 @@ func _enter_encounter(node: EncounterNodeData, player: CombatantState) -> void:
 	stage_index = node.stage_index
 
 	if node.is_combat_encounter():
+		if heat_level > 0 and node.enemy_stats != null:
+			var heat_mult := 1.0 + float(heat_level) * 0.12
+			var scaled := node.enemy_stats.duplicate() as CombatStatsData
+			scaled.max_hp = maxi(10, roundi(float(scaled.max_hp) * heat_mult))
+			scaled.base_attack = maxi(2, roundi(float(scaled.base_attack) * heat_mult))
+			node.enemy_stats = scaled
 		step = RunStep.IN_COMBAT
 		encounter_activated.emit(node)
 		return

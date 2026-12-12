@@ -5,6 +5,7 @@ class_name MainGame
 @onready var battle_screen: BattleScreen = %BattleScreen
 @onready var main_menu: MainMenu = %MainMenu
 @onready var settings_modal: SettingsModal = %SettingsModal
+@onready var character_select_modal: CharacterSelectModal = %CharacterSelectModal
 
 var _settings_opened_from_menu: bool = false
 
@@ -22,6 +23,10 @@ func _ready() -> void:
 
 func _connect_menu_and_settings() -> void:
 	main_menu.play_new_run_requested.connect(_on_play_new_run)
+	main_menu.choose_hero_requested.connect(_on_choose_hero_requested)
+	main_menu.daily_run_requested.connect(_on_daily_run_requested)
+	main_menu.class_cycle_requested.connect(_on_class_cycle_requested)
+	main_menu.heat_cycle_requested.connect(_on_heat_cycle_requested)
 	main_menu.continue_run_requested.connect(_on_continue_run)
 	main_menu.hub_requested.connect(_on_menu_hub_requested)
 	main_menu.settings_requested.connect(func() -> void: open_settings(true))
@@ -34,14 +39,46 @@ func _connect_menu_and_settings() -> void:
 	settings_modal.sfx_toggle_requested.connect(_on_settings_toggle_sfx)
 	settings_modal.speed_cycle_requested.connect(_on_settings_cycle_speed)
 	settings_modal.shake_toggle_requested.connect(_on_settings_toggle_shake)
+	settings_modal.haptics_toggle_requested.connect(_on_settings_toggle_haptics)
 	settings_modal.clear_run_save_requested.connect(_on_settings_clear_save)
 	settings_modal.return_to_menu_requested.connect(_on_settings_return_to_menu)
 	settings_modal.closed.connect(_on_settings_closed)
 
+	character_select_modal.hero_selected.connect(_on_character_selected)
+	character_select_modal.begin_run_requested.connect(_on_character_begin_run)
+	character_select_modal.closed.connect(func() -> void: open_main_menu())
+
 
 func open_main_menu() -> void:
 	settings_modal.visible = false
+	character_select_modal.visible = false
 	main_menu.open_menu(battle_screen.save_manager)
+
+
+func open_character_select() -> void:
+	main_menu.close_menu()
+	character_select_modal.open_modal(battle_screen.save_manager.selected_class_id)
+
+
+func _on_choose_hero_requested() -> void:
+	HapticsHelper.tap()
+	open_character_select()
+
+
+func _on_character_selected(class_id: String) -> void:
+	var sm := battle_screen.save_manager
+	sm.selected_class_id = class_id
+	if sm.auto_save_enabled:
+		sm.save_meta_profile()
+	open_main_menu()
+
+
+func _on_character_begin_run(class_id: String) -> void:
+	var sm := battle_screen.save_manager
+	sm.selected_class_id = class_id
+	if sm.auto_save_enabled:
+		sm.save_meta_profile()
+	_on_play_new_run()
 
 
 func open_settings(from_menu: bool = false) -> void:
@@ -49,7 +86,43 @@ func open_settings(from_menu: bool = false) -> void:
 	settings_modal.open_modal(not from_menu, battle_screen.get_settings_state())
 
 
+func _on_class_cycle_requested() -> void:
+	var sm := battle_screen.save_manager
+	sm.selected_class_id = HeroClassData.get_next_class_id(sm.selected_class_id)
+	if sm.auto_save_enabled:
+		sm.save_meta_profile()
+	HapticsHelper.tap()
+	main_menu.refresh_from_save(sm)
+
+
+func _on_heat_cycle_requested() -> void:
+	var sm := battle_screen.save_manager
+	sm.selected_heat_level = (sm.selected_heat_level + 1) % 6
+	if sm.auto_save_enabled:
+		sm.save_meta_profile()
+	HapticsHelper.tap()
+	main_menu.refresh_from_save(sm)
+
+
+func _on_daily_run_requested() -> void:
+	var d := Time.get_date_dict_from_system()
+	var daily_seed := int(d.get("year", 2026)) * 10000 + int(d.get("month", 1)) * 100 + int(d.get("day", 1))
+	battle_screen.progression_controller.is_daily_run = true
+	battle_screen.progression_controller.set_rng_seed(daily_seed)
+	battle_screen.combat_controller.set_rng_seed(daily_seed)
+	battle_screen.slot_machine_panel.set_rng_seed(daily_seed)
+	main_menu.close_menu()
+	battle_screen.progression_controller.start_new_run(
+		battle_screen.combat_controller.player_state,
+		battle_screen.slot_machine_panel.probability_config,
+		false
+	)
+	battle_screen.battle_arena.set_combat_banner("Daily Challenge #%d" % daily_seed)
+	battle_screen.slot_machine_panel.spin_button.grab_focus()
+
+
 func _on_play_new_run() -> void:
+	battle_screen.progression_controller.is_daily_run = false
 	main_menu.close_menu()
 	battle_screen.progression_controller.start_new_run(
 		battle_screen.combat_controller.player_state,
@@ -113,6 +186,11 @@ func _on_settings_toggle_shake() -> void:
 	settings_modal.sync_labels(battle_screen.get_settings_state())
 
 
+func _on_settings_toggle_haptics() -> void:
+	battle_screen.toggle_haptics()
+	settings_modal.sync_labels(battle_screen.get_settings_state())
+
+
 func _on_settings_clear_save() -> void:
 	battle_screen.save_manager.clear_active_run()
 	settings_modal.sync_labels(battle_screen.get_settings_state())
@@ -159,6 +237,9 @@ func _notification(what: int) -> void:
 func _handle_android_back() -> void:
 	if settings_modal.visible:
 		settings_modal.close_modal()
+	elif character_select_modal.visible:
+		character_select_modal.close_modal()
+		open_main_menu()
 	elif battle_screen.hub_modal.visible:
 		battle_screen.hub_modal.close_hub()
 	elif battle_screen.shop_modal.visible:

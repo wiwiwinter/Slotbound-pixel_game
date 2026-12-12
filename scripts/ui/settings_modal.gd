@@ -6,6 +6,7 @@ signal music_toggle_requested
 signal sfx_toggle_requested
 signal speed_cycle_requested
 signal shake_toggle_requested
+signal haptics_toggle_requested
 signal clear_run_save_requested
 signal return_to_menu_requested
 
@@ -17,6 +18,7 @@ signal return_to_menu_requested
 @onready var sfx_btn: Button = %SfxBtn
 @onready var speed_btn: Button = %SpeedBtn
 @onready var shake_btn: Button = %ShakeBtn
+@onready var haptics_btn: Button = %HapticsBtn
 @onready var clear_save_btn: Button = %ClearSaveBtn
 @onready var return_to_menu_btn: Button = %ReturnToMenuBtn
 @onready var status_label: Label = %SettingsStatusLabel
@@ -31,19 +33,27 @@ func _ready() -> void:
 	sfx_btn.pressed.connect(func() -> void: sfx_toggle_requested.emit())
 	speed_btn.pressed.connect(func() -> void: speed_cycle_requested.emit())
 	shake_btn.pressed.connect(func() -> void: shake_toggle_requested.emit())
+	haptics_btn.pressed.connect(func() -> void: haptics_toggle_requested.emit())
 	clear_save_btn.pressed.connect(_on_clear_pressed)
 	return_to_menu_btn.pressed.connect(func() -> void: return_to_menu_requested.emit())
 	close_btn.pressed.connect(close_modal)
 
 
 func _apply_styles() -> void:
-	card_panel.add_theme_stylebox_override(
-		"panel",
-		UIPalette.make_pixel_box(UIPalette.BG_HUD, UIPalette.FOCUS_GOLD, 2, 0, 12, 10)
-	)
+	UIDesignSystem.style_card(card_panel, UIPalette.FOCUS_GOLD, UIPalette.BG_HUD, 12, 10)
 	for lbl in [audio_section_label, gameplay_section_label, save_section_label]:
 		lbl.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	status_label.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
+	UIDesignSystem.style_button(music_btn, &"stone")
+	UIDesignSystem.style_button(sfx_btn, &"stone")
+	UIDesignSystem.style_button(speed_btn, &"stone")
+	UIDesignSystem.style_button(shake_btn, &"stone")
+	UIDesignSystem.style_button(haptics_btn, &"stone")
+	UIDesignSystem.style_button(clear_save_btn, &"danger")
+	UIDesignSystem.style_button(return_to_menu_btn, &"amber")
+	UIDesignSystem.style_button(close_btn, &"primary")
+	for btn in [music_btn, sfx_btn, speed_btn, shake_btn, haptics_btn, clear_save_btn, return_to_menu_btn, close_btn]:
+		UIDesignSystem.attach_press_feedback(btn)
 
 
 func open_modal(show_return_to_menu: bool, state: Dictionary) -> void:
@@ -71,12 +81,14 @@ func sync_labels(state: Dictionary) -> void:
 	var sfx_muted := bool(state.get("sfx_muted", false))
 	var speed_text := String(state.get("speed_label", "Speed: 1x"))
 	var reduced_shake := bool(state.get("reduced_shake", false))
+	var haptics_on := bool(state.get("haptics_enabled", true))
 	var has_run_save := bool(state.get("has_run_save", false))
 
 	music_btn.text = "Music: Off" if music_muted else "Music: On"
 	sfx_btn.text = "SFX: Off" if sfx_muted else "SFX: On"
 	speed_btn.text = speed_text
 	shake_btn.text = "Shake: Reduced" if reduced_shake else "Shake: On"
+	haptics_btn.text = "Vibe: On" if haptics_on else "Vibe: Off"
 	clear_save_btn.disabled = not has_run_save
 	if not has_run_save:
 		_confirming_clear = false

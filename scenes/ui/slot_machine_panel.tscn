@@ -156,18 +156,28 @@ theme_override_constants/separation = 6
 
 [node name="SpinButton" type="Button" parent="CabinetVBox/SpinActionRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(168, 44)
+custom_minimum_size = Vector2(132, 44)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 2
 text = "Spin Reels"
 
+[node name="WagerButton" type="Button" parent="CabinetVBox/SpinActionRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(76, 44)
+layout_mode = 2
+focus_mode = 2
+tooltip_text = "Push-Your-Luck Bet: wager 10G for +50% Spin power"
+theme_override_font_sizes/font_size = 10
+text = "Bet 10G"
+
 [node name="RerollButton" type="Button" parent="CabinetVBox/SpinActionRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(114, 44)
+custom_minimum_size = Vector2(94, 44)
 layout_mode = 2
 focus_mode = 2
 tooltip_text = "Free Bonus Reroll of unheld reels without triggering an enemy attack"
+theme_override_font_sizes/font_size = 10
 text = "Reroll (1)"
 
 [node name="ReadoutPanel" type="PanelContainer" parent="CabinetVBox"]

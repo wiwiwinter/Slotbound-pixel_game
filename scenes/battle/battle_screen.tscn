@@ -146,8 +146,13 @@ theme_override_constants/separation = 8
 [node name="TitleLabel" type="Label" parent="GuideOverlay/GuideCenter/GuideCard/CardVBox"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
-text = "Slotbound Paytable & Combat"
+text = "Slotbound Codex & Guide"
 horizontal_alignment = 1
+
+[node name="CodexTabsRow" type="HBoxContainer" parent="GuideOverlay/GuideCenter/GuideCard/CardVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 3
 
 [node name="GuideBodyLabel" type="Label" parent="GuideOverlay/GuideCenter/GuideCard/CardVBox"]
 unique_name_in_owner = true

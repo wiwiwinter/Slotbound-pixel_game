@@ -11,6 +11,7 @@ var rng := RandomNumberGenerator.new()
 var current_floor: int = 1
 var discount_level: int = 0
 var extra_stock_slots: int = 0
+var tri_line_unlocked: bool = false
 var restocks_this_visit: int = 0
 var stock_entries: Array[Dictionary] = []
 
@@ -36,6 +37,7 @@ func reset_for_new_run() -> void:
 	current_floor = 1
 	discount_level = 0
 	extra_stock_slots = 0
+	tri_line_unlocked = false
 	restocks_this_visit = 0
 	stock_entries.clear()
 	total_gold_spent = 0
@@ -115,8 +117,9 @@ func _roll_stock(
 				"sold": false,
 			})
 
-	# 3. One randomized Merchant Service (Field Surgery or Reel Calibration)
-	if rng.randf() < 0.55:
+	# 3. One randomized Merchant Service or Symbol Forge (Field Surgery, Purge Skulls, or Reel Calibration)
+	var svc_roll := rng.randf()
+	if svc_roll < 0.36:
 		var heal_cost := economy_config.compute_service_price(
 			economy_config.heal_service_base_cost, current_floor, disc
 		)
@@ -127,6 +130,17 @@ func _roll_stock(
 			"subtitle": "Heal +%d HP immediately" % economy_config.heal_service_amount,
 			"description": "Restore health before facing the deeper chambers of this floor.",
 			"price": heal_cost,
+			"sold": false,
+		})
+	elif svc_roll < 0.68:
+		var purge_cost := economy_config.compute_service_price(18, current_floor, disc)
+		stock_entries.append({
+			"kind": &"forge_purge_skull",
+			"amount": -4.0,
+			"title": "[Forge] Purge Skulls",
+			"subtitle": "-4 Skull hazard weight permanently this run",
+			"description": "Carve Skull faces off the stone drums to sharply lower curse odds.",
+			"price": purge_cost,
 			"sold": false,
 		})
 	else:
@@ -176,6 +190,16 @@ func _roll_stock(
 			"subtitle": "+1 extra item in every shop",
 			"description": "Merchants carry an extra piece of gear or consumable on every restock and floor.",
 			"price": cart_cost,
+			"sold": false,
+		})
+	elif not tri_line_unlocked:
+		var tri_cost := economy_config.compute_service_price(38, current_floor, disc)
+		stock_entries.append({
+			"kind": &"upgrade_triline",
+			"title": "[Upgrade] Tri-Line Prism",
+			"subtitle": "Score Top & Bottom reel rows as bonus paylines",
+			"description": "Unlocks secondary matches on the Top and Bottom rows for extra damage, Block, and Gold every spin.",
+			"price": tri_cost,
 			"sold": false,
 		})
 
@@ -248,6 +272,14 @@ func buy_stock_entry(
 			discount_level = mini(economy_config.max_discount_tiers, discount_level + 1)
 			_reprice_remaining_stock()
 			msg = "Broker's Charter active! Prices reduced by %d%%." % roundi(get_discount_ratio() * 100.0)
+		&"forge_purge_skull":
+			var delta := float(entry.get("amount", -4.0))
+			if prob_config != null:
+				prob_config.add_weight_modifier(&"skull", delta)
+			msg = "Symbol Forge purged Skulls (%.0f Skull wt) for %dG." % [delta, price]
+		&"upgrade_triline":
+			tri_line_unlocked = true
+			msg = "Tri-Line Prism active! Top & Bottom reel rows now score bonus combos."
 		&"upgrade_stock":
 			extra_stock_slots = mini(economy_config.max_extra_stock_slots, extra_stock_slots + 1)
 			msg = "Expanded Cart active! Future shops carry +%d item." % extra_stock_slots

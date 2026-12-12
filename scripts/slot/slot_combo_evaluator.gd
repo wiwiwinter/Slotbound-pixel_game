@@ -2,7 +2,7 @@ class_name SlotComboEvaluator
 extends RefCounted
 
 
-static func evaluate_grid(reel_windows: Array) -> SlotSpinResult:
+static func evaluate_grid(reel_windows: Array, multi_line_enabled: bool = false) -> SlotSpinResult:
 	var payline: Array[SlotSymbolData] = []
 	for col_idx in range(mini(3, reel_windows.size())):
 		var col: Array = reel_windows[col_idx]
@@ -10,6 +10,35 @@ static func evaluate_grid(reel_windows: Array) -> SlotSpinResult:
 			payline.append(col[1])
 	var res := evaluate_payline(payline)
 	res.grid = reel_windows.duplicate(true)
+
+	if multi_line_enabled and reel_windows.size() >= 3:
+		for row_idx in [0, 2]:
+			var sub_line: Array[SlotSymbolData] = []
+			for col_idx in range(3):
+				var col: Array = reel_windows[col_idx]
+				if col.size() > row_idx and col[row_idx] is SlotSymbolData:
+					sub_line.append(col[row_idx])
+			if sub_line.size() == 3:
+				var sub_res := evaluate_payline(sub_line)
+				if sub_res.is_winning_spin and sub_res.matched_symbol != null:
+					var is_triple := sub_res.matched_count >= 3
+					var tag := "Top" if row_idx == 0 else "Bot"
+					match sub_res.matched_symbol.symbol_id:
+						&"shield", &"heart", &"potion":
+							var blk := 10 if is_triple else 5
+							res.bonus_line_block += blk
+							res.bonus_line_notes.append("%s +%d Blk" % [tag, blk])
+						&"gold":
+							var gld := 14 if is_triple else 6
+							res.bonus_line_gold += gld
+							res.bonus_line_notes.append("%s +%dG" % [tag, gld])
+						_:
+							var dmg := 14 if is_triple else 6
+							res.bonus_line_damage += dmg
+							res.bonus_line_notes.append("%s +%d Dmg" % [tag, dmg])
+		if not res.bonus_line_notes.is_empty():
+			res.summary_text += " | Tri-Line: " + ", ".join(res.bonus_line_notes)
+
 	return res
 
 

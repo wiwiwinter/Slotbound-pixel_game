@@ -14,6 +14,7 @@ const PLAYER_ACCENT := Color("#3C9E56")
 const SPRITE_SCALE := 2
 
 @onready var parchment_frame: PanelContainer = %ParchmentFrame
+@onready var backdrop_rect: TextureRect = $ParchmentFrame/Backdrop
 @onready var crest_panel: PanelContainer = %CrestPanel
 @onready var encounter_label: Label = %EncounterLabel
 @onready var player_hud_card: PanelContainer = %PlayerHudCard
@@ -39,6 +40,12 @@ const SPRITE_SCALE := 2
 var current_state: ViewState = ViewState.READY
 var reduced_screen_shake: bool = false
 var animation_speed_scale: float = 1.0
+var player_animator: CombatantAnimator
+var enemy_animator: CombatantAnimator
+var active_player_class_id: String = "ironclad"
+var active_enemy_behavior_id: StringName = &"dune_raider"
+var last_player_attack_style: StringName = &""
+var last_enemy_attack_style: StringName = &""
 
 var _intro_tween: Tween
 var _feedback_tween: Tween
@@ -49,8 +56,24 @@ var _boss_phase2_styled: bool = false
 
 
 func _ready() -> void:
+	player_animator = CombatantAnimator.new()
+	add_child(player_animator)
+	player_animator.bind_sprite(player_sprite)
+
+	enemy_animator = CombatantAnimator.new()
+	add_child(enemy_animator)
+	enemy_animator.bind_sprite(enemy_sprite)
+
 	_apply_styles()
 	configure_placeholder_combatants()
+	var default_p := HeroClassData.get_idle_sheet_texture("ironclad")
+	if default_p != null:
+		player_animator.set_sprite_sheet(default_p, 4)
+	var default_e := CombatantAnimator.get_enemy_idle_sheet(enemy_sprite.texture)
+	if default_e != null:
+		enemy_animator.set_sprite_sheet(default_e, 4)
+	_fit_sprite(player_sprite, player_sprite_slot)
+	_fit_sprite(enemy_sprite, enemy_sprite_slot)
 	set_view_state(ViewState.READY)
 
 
@@ -130,13 +153,32 @@ func bind_combatants(player: CombatantState, enemy: CombatantState) -> void:
 	_reset_sprite_transforms(false)
 	_clear_active_vfx()
 	if player != null:
+		active_player_class_id = player.hero_class_id
 		player_name_label.text = "YOU: %s" % player.display_name
-		if player.stats != null and player.stats.sprite != null:
-			player_sprite.texture = player.stats.sprite
+		var class_sheet := HeroClassData.get_idle_sheet_texture(player.hero_class_id)
+		if class_sheet != null and player_animator != null:
+			player_animator.set_sprite_sheet(class_sheet, 4)
+		elif player.stats != null and player.stats.sprite != null:
+			if player_animator != null:
+				player_animator.set_static_texture(player.stats.sprite)
+			else:
+				player_sprite.texture = player.stats.sprite
+		var p_accent := UIDesignSystem.get_class_accent(player.hero_class_id)
+		player_hud_card.add_theme_stylebox_override(
+			"panel",
+			UIPalette.make_pixel_box(UIPalette.BG_HUD, p_accent, 2, 0, 5, 1)
+		)
 	if enemy != null:
+		active_enemy_behavior_id = enemy.stats.behavior_id if enemy.stats != null else &"dune_raider"
 		enemy_name_label.text = enemy.display_name
 		if enemy.stats != null and enemy.stats.sprite != null:
-			enemy_sprite.texture = enemy.stats.sprite
+			var e_sheet := CombatantAnimator.get_enemy_idle_sheet(enemy.stats.sprite)
+			if e_sheet != null and enemy_animator != null:
+				enemy_animator.set_sprite_sheet(e_sheet, 4)
+			elif enemy_animator != null:
+				enemy_animator.set_static_texture(enemy.stats.sprite)
+			else:
+				enemy_sprite.texture = enemy.stats.sprite
 	enemy_sprite.flip_h = true
 	_fit_sprite(player_sprite, player_sprite_slot)
 	_fit_sprite(enemy_sprite, enemy_sprite_slot)
@@ -152,6 +194,7 @@ func bind_non_combat_event(encounter: EncounterNodeData, player: CombatantState)
 	enemy_status_label.text = ""
 	enemy_status_label.visible = false
 	if player != null:
+		active_player_class_id = player.hero_class_id
 		player_name_label.text = "YOU: %s" % player.display_name
 	if encounter != null:
 		enemy_name_label.text = encounter.title
@@ -160,7 +203,10 @@ func bind_non_combat_event(encounter: EncounterNodeData, player: CombatantState)
 		enemy_hp_text.text = encounter.get_type_tag()
 		enemy_intent_label.text = encounter.get_type_tag()
 		if encounter.event_sprite != null:
-			enemy_sprite.texture = encounter.event_sprite
+			if enemy_animator != null:
+				enemy_animator.set_static_texture(encounter.event_sprite)
+			else:
+				enemy_sprite.texture = encounter.event_sprite
 		enemy_sprite.flip_h = false
 		_fit_sprite(enemy_sprite, enemy_sprite_slot)
 		encounter_label.text = "Stage %d/%d: %s" % [
@@ -197,6 +243,22 @@ func set_combat_banner(banner_text: String) -> void:
 	encounter_label.text = banner_text
 
 
+func apply_floor_theme(floor_num: int) -> void:
+	if backdrop_rect == null:
+		return
+	var theme_idx := maxi(0, floor_num - 1) % 3
+	match theme_idx:
+		0:
+			# Floor 1: Ochre Badlands
+			backdrop_rect.modulate = Color.WHITE
+		1:
+			# Floor 2: Ashen Crypt
+			backdrop_rect.modulate = Color(0.76, 0.72, 0.90, 1.0)
+		_:
+			# Floor 3+: Gilded Vault
+			backdrop_rect.modulate = Color(1.08, 0.94, 0.70, 1.0)
+
+
 func play_enemy_intro_animation() -> void:
 	if not is_inside_tree():
 		return
@@ -218,6 +280,7 @@ func play_boss_phase_transition(phase_title: String) -> void:
 	if _phase_tween != null and _phase_tween.is_valid():
 		_phase_tween.kill()
 	play_screen_shake(4.0, 0.24)
+	HapticsHelper.heavy()
 	spawn_damage_number("PHASE 2!", true, DamageNumber.Style.CRITICAL, 0)
 	enemy_sprite.scale = Vector2(1.22, 1.22)
 	enemy_sprite.modulate = Color(1.0, 0.82, 0.38, 1.0)
@@ -446,6 +509,27 @@ func play_exchange_feedback(
 		or (spin_result != null and spin_result.combo_type == SlotSpinResult.ComboType.JACKPOT_WILD)
 	)
 
+	if player_animator != null:
+		player_animator.speed_scale = animation_speed_scale
+		if enemy_defeated:
+			player_animator.set_state(CombatantAnimator.AnimState.VICTORY, 0.8)
+		elif is_lightning or has_player_heal:
+			player_animator.set_state(CombatantAnimator.AnimState.CAST, _dur(0.45))
+		elif has_player_strike:
+			player_animator.set_state(CombatantAnimator.AnimState.ATTACK, _dur(0.45))
+		elif has_player_hit:
+			player_animator.set_state(CombatantAnimator.AnimState.HURT, _dur(0.35))
+	if enemy_animator != null:
+		enemy_animator.speed_scale = animation_speed_scale
+		if enemy_defeated:
+			enemy_animator.set_state(CombatantAnimator.AnimState.DEFEAT)
+		elif has_enemy_hit:
+			enemy_animator.set_state(CombatantAnimator.AnimState.HURT, _dur(0.35))
+		elif has_enemy_strike:
+			enemy_animator.set_state(CombatantAnimator.AnimState.ATTACK, _dur(0.40))
+		elif has_enemy_cast:
+			enemy_animator.set_state(CombatantAnimator.AnimState.CAST, _dur(0.40))
+
 	_spawn_exchange_floating_numbers(player_report, enemy_report)
 	if has_player_heal:
 		spawn_healing_aura()
@@ -463,37 +547,23 @@ func play_exchange_feedback(
 
 	_feedback_tween = create_tween()
 
-	# 1. Player attack sequence: Lightning magic cast OR physical sword swing.
+	# 1. Player attack sequence: distinct choreography per class (or Lightning cast).
 	if has_player_strike:
-		if is_lightning:
-			# Electric energy gather pose -> lightning discharge -> cyan shock reaction.
-			_feedback_tween.tween_property(player_sprite, "position", Vector2(0.0, -5.0), _dur(0.07)) \
-				.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-			_feedback_tween.parallel().tween_property(player_sprite, "modulate", Color(0.75, 0.96, 1.35, 1.0), _dur(0.07))
-			_feedback_tween.tween_callback(func() -> void: spawn_lightning_strike(is_high_power_lightning))
-			_feedback_tween.tween_interval(_dur(0.06))
-		else:
-			# Sword anticipation backswing -> forward sword lunge + slash arc.
-			_feedback_tween.tween_property(player_sprite, "position", Vector2(-8.0, 0.0), _dur(0.065)) \
-				.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-			_feedback_tween.parallel().tween_property(player_sprite, "rotation_degrees", -10.0, _dur(0.065))
-			_feedback_tween.parallel().tween_property(player_sprite, "scale", Vector2(0.94, 1.06), _dur(0.065))
-
-			_feedback_tween.tween_callback(func() -> void: spawn_sword_slash(is_crit))
-			_feedback_tween.tween_property(player_sprite, "position", Vector2(18.0, 0.0), _dur(0.08)) \
-				.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-			_feedback_tween.parallel().tween_property(player_sprite, "rotation_degrees", 12.0, _dur(0.08))
-			_feedback_tween.parallel().tween_property(player_sprite, "scale", Vector2(1.06, 0.95), _dur(0.08))
+		_queue_class_attack_animation(is_lightning, is_high_power_lightning, is_crit)
 
 		# Enemy impact flash + controlled critical hit-stop + knockback + screen shake.
 		if has_enemy_hit or enemy_defeated:
 			_feedback_tween.tween_callback(func() -> void:
 				enemy_sprite.modulate = Color(0.75, 1.5, 2.2, 1.0) if is_lightning else Color(2.0, 2.0, 2.0, 1.0)
 				if is_crit:
+					HapticsHelper.heavy()
 					spawn_critical_hit()
 					play_screen_shake(5.0, _dur(0.20))
 				elif player_report.damage_to_enemy >= 18 or is_high_power_lightning:
+					HapticsHelper.hit()
 					play_screen_shake(3.0, _dur(0.14))
+				else:
+					HapticsHelper.hit()
 			)
 			if is_crit:
 				_feedback_tween.tween_interval(_dur(0.055))
@@ -529,30 +599,134 @@ func play_exchange_feedback(
 			player_sprite.modulate = Color(0.72, 0.90, 1.0, 1.0)
 			_feedback_tween.tween_property(player_sprite, "modulate", Color.WHITE, 0.18)
 
-	# 3. Enemy counter-attack lunge or cast/fortify hop + player hit knockback.
+	# 3. Enemy counter-attack: distinct choreography per mob/boss archetype + player hit knockback.
 	if has_enemy_strike:
-		_feedback_tween.tween_property(enemy_sprite, "position", Vector2(6.0, 0.0), 0.05)
-		_feedback_tween.tween_property(enemy_sprite, "position", Vector2(-16.0, 0.0), 0.08) \
-			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		if has_player_hit:
-			_feedback_tween.tween_callback(func() -> void:
-				player_sprite.modulate = Color(1.0, 0.52, 0.52, 1.0)
-				play_screen_shake(2.5, 0.12)
-			)
-			_feedback_tween.tween_property(player_sprite, "position", Vector2(-8.0, 0.0), 0.06)
-			_feedback_tween.parallel().tween_property(enemy_sprite, "position", Vector2.ZERO, 0.10)
-			_feedback_tween.tween_property(player_sprite, "position", Vector2.ZERO, 0.10)
-			_feedback_tween.parallel().tween_property(player_sprite, "modulate", Color.WHITE, 0.12)
-		else:
-			_feedback_tween.tween_property(enemy_sprite, "position", Vector2.ZERO, 0.10)
+		_queue_enemy_attack_animation(has_player_hit)
 	elif has_enemy_cast:
-		_feedback_tween.tween_property(enemy_sprite, "position", Vector2(0.0, -7.0), 0.08)
-		_feedback_tween.tween_property(enemy_sprite, "position", Vector2.ZERO, 0.10)
+		last_enemy_attack_style = &"enemy_cast"
+		var cast_tint := Color(1.3, 0.85, 0.55, 1.0) if active_enemy_behavior_id == &"ash_cultist" else Color(0.85, 0.78, 1.35, 1.0)
+		_feedback_tween.tween_property(enemy_sprite, "position", Vector2(0.0, -7.0), _dur(0.08))
+		_feedback_tween.parallel().tween_property(enemy_sprite, "modulate", cast_tint, _dur(0.08))
+		_feedback_tween.tween_property(enemy_sprite, "position", Vector2.ZERO, _dur(0.10))
+		_feedback_tween.parallel().tween_property(enemy_sprite, "modulate", Color.WHITE, _dur(0.10))
 	elif has_player_hit:
 		player_sprite.modulate = Color(1.0, 0.52, 0.52, 1.0)
-		_feedback_tween.tween_property(player_sprite, "position", Vector2(-6.0, 0.0), 0.06)
-		_feedback_tween.tween_property(player_sprite, "position", Vector2.ZERO, 0.10)
-		_feedback_tween.parallel().tween_property(player_sprite, "modulate", Color.WHITE, 0.12)
+		_feedback_tween.tween_property(player_sprite, "position", Vector2(-6.0, 0.0), _dur(0.06))
+		_feedback_tween.tween_property(player_sprite, "position", Vector2.ZERO, _dur(0.10))
+		_feedback_tween.parallel().tween_property(player_sprite, "modulate", Color.WHITE, _dur(0.12))
+
+
+func _queue_class_attack_animation(is_lightning: bool, is_high_power_lightning: bool, is_crit: bool) -> void:
+	if is_lightning or active_player_class_id == "stormcaller":
+		last_player_attack_style = &"mage_arcane_bolt"
+		_feedback_tween.tween_property(player_sprite, "position", Vector2(0.0, -7.0), _dur(0.07)) \
+			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		_feedback_tween.parallel().tween_property(player_sprite, "modulate", Color(0.72, 1.05, 1.45, 1.0), _dur(0.07))
+		_feedback_tween.tween_callback(func() -> void: spawn_lightning_strike(is_high_power_lightning or is_crit))
+		_feedback_tween.tween_interval(_dur(0.06))
+		return
+
+	match active_player_class_id:
+		"gilded_rogue":
+			# Shadow-dash vanish -> blink strike -> rapid twin dagger slash
+			last_player_attack_style = &"rogue_shadow_dash"
+			_feedback_tween.tween_property(player_sprite, "modulate", Color(0.55, 0.35, 0.75, 0.35), _dur(0.05))
+			_feedback_tween.parallel().tween_property(player_sprite, "position", Vector2(-6.0, -2.0), _dur(0.05))
+			_feedback_tween.tween_callback(func() -> void: spawn_sword_slash(is_crit))
+			_feedback_tween.tween_property(player_sprite, "position", Vector2(28.0, 0.0), _dur(0.06)) \
+				.set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+			_feedback_tween.parallel().tween_property(player_sprite, "modulate", Color(1.35, 0.85, 0.95, 1.0), _dur(0.06))
+			_feedback_tween.parallel().tween_property(player_sprite, "rotation_degrees", 16.0, _dur(0.06))
+		"paladin":
+			# Radiant golden lift -> sacred smite lunge + golden slash
+			last_player_attack_style = &"paladin_holy_smite"
+			_feedback_tween.tween_property(player_sprite, "position", Vector2(-4.0, -5.0), _dur(0.07)) \
+				.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			_feedback_tween.parallel().tween_property(player_sprite, "modulate", Color(1.42, 1.30, 0.72, 1.0), _dur(0.07))
+			_feedback_tween.tween_callback(func() -> void: spawn_sword_slash(true))
+			_feedback_tween.tween_property(player_sprite, "position", Vector2(20.0, 0.0), _dur(0.08)) \
+				.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			_feedback_tween.parallel().tween_property(player_sprite, "rotation_degrees", 10.0, _dur(0.08))
+		"warlock":
+			# Levitating void-crimson hex chant -> dark curse bolt
+			last_player_attack_style = &"warlock_hex_blast"
+			_feedback_tween.tween_property(player_sprite, "position", Vector2(-3.0, -6.0), _dur(0.07)) \
+				.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			_feedback_tween.parallel().tween_property(player_sprite, "modulate", Color(1.30, 0.50, 1.45, 1.0), _dur(0.07))
+			_feedback_tween.tween_callback(func() -> void: spawn_lightning_strike(is_crit))
+			_feedback_tween.tween_interval(_dur(0.06))
+		_:
+			# Knight (Ironclad): Heavy broadsword windup -> crushing cleave lunge
+			last_player_attack_style = &"knight_heavy_cleave"
+			_feedback_tween.tween_property(player_sprite, "position", Vector2(-8.0, 0.0), _dur(0.065)) \
+				.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			_feedback_tween.parallel().tween_property(player_sprite, "rotation_degrees", -10.0, _dur(0.065))
+			_feedback_tween.parallel().tween_property(player_sprite, "scale", Vector2(0.94, 1.06), _dur(0.065))
+			_feedback_tween.tween_callback(func() -> void: spawn_sword_slash(is_crit))
+			_feedback_tween.tween_property(player_sprite, "position", Vector2(18.0, 0.0), _dur(0.08)) \
+				.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			_feedback_tween.parallel().tween_property(player_sprite, "rotation_degrees", 12.0, _dur(0.08))
+			_feedback_tween.parallel().tween_property(player_sprite, "scale", Vector2(1.06, 0.95), _dur(0.08))
+
+
+func _queue_enemy_attack_animation(has_player_hit: bool) -> void:
+	match active_enemy_behavior_id:
+		&"venom_scorpion", &"canyon_stalker":
+			# Agile twin-jab double-hop
+			last_enemy_attack_style = &"agile_twin_jab"
+			var tint := Color(0.70, 1.35, 0.72, 1.0) if active_enemy_behavior_id == &"venom_scorpion" else Color(1.25, 0.95, 0.75, 1.0)
+			_feedback_tween.tween_property(enemy_sprite, "position", Vector2(-14.0, -3.0), _dur(0.05))
+			_feedback_tween.parallel().tween_property(enemy_sprite, "modulate", tint, _dur(0.05))
+			_feedback_tween.tween_property(enemy_sprite, "position", Vector2(-5.0, 0.0), _dur(0.04))
+			_feedback_tween.tween_property(enemy_sprite, "position", Vector2(-20.0, -2.0), _dur(0.05))
+		&"ash_cultist", &"hexweaver_archon":
+			# Floating arcane caster blast
+			last_enemy_attack_style = &"caster_spell_surge"
+			var c_tint := Color(1.4, 0.82, 0.48, 1.0) if active_enemy_behavior_id == &"ash_cultist" else Color(0.88, 0.75, 1.45, 1.0)
+			_feedback_tween.tween_property(enemy_sprite, "position", Vector2(0.0, -8.0), _dur(0.07))
+			_feedback_tween.parallel().tween_property(enemy_sprite, "modulate", c_tint, _dur(0.07))
+			_feedback_tween.tween_property(enemy_sprite, "position", Vector2(-10.0, -4.0), _dur(0.06))
+		&"crypt_boneguard":
+			# Armored shield-stomp slam
+			last_enemy_attack_style = &"shield_stomp"
+			_feedback_tween.tween_property(enemy_sprite, "position", Vector2(4.0, -5.0), _dur(0.06))
+			_feedback_tween.tween_property(enemy_sprite, "position", Vector2(-16.0, 0.0), _dur(0.07)) \
+				.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		&"skullvault_warden", &"gilded_automaton":
+			# Boss intimidation swell + crimson/gold heavy slam
+			last_enemy_attack_style = &"boss_heavy_slam"
+			var b_tint := Color(1.45, 0.65, 0.65, 1.0) if active_enemy_behavior_id == &"skullvault_warden" else Color(1.45, 1.25, 0.60, 1.0)
+			_feedback_tween.tween_property(enemy_sprite, "scale", Vector2(1.14, 1.14), _dur(0.07))
+			_feedback_tween.parallel().tween_property(enemy_sprite, "modulate", b_tint, _dur(0.07))
+			_feedback_tween.tween_property(enemy_sprite, "position", Vector2(-22.0, 0.0), _dur(0.08)) \
+				.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_:
+			# Melee raider overhead windup -> forward slash lunge
+			last_enemy_attack_style = &"melee_raider_lunge"
+			_feedback_tween.tween_property(enemy_sprite, "position", Vector2(6.0, 0.0), _dur(0.05))
+			_feedback_tween.parallel().tween_property(enemy_sprite, "rotation_degrees", 8.0, _dur(0.05))
+			_feedback_tween.tween_property(enemy_sprite, "position", Vector2(-16.0, 0.0), _dur(0.08)) \
+				.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			_feedback_tween.parallel().tween_property(enemy_sprite, "rotation_degrees", -8.0, _dur(0.08))
+
+	if has_player_hit:
+		var shake_amt := 4.0 if last_enemy_attack_style == &"boss_heavy_slam" else 2.5
+		_feedback_tween.tween_callback(func() -> void:
+			player_sprite.modulate = Color(1.0, 0.52, 0.52, 1.0)
+			play_screen_shake(shake_amt, _dur(0.12))
+		)
+		_feedback_tween.tween_property(player_sprite, "position", Vector2(-8.0, 0.0), _dur(0.06))
+		_feedback_tween.parallel().tween_property(enemy_sprite, "position", Vector2.ZERO, _dur(0.10))
+		_feedback_tween.parallel().tween_property(enemy_sprite, "rotation_degrees", 0.0, _dur(0.10))
+		_feedback_tween.parallel().tween_property(enemy_sprite, "scale", Vector2.ONE, _dur(0.10))
+		_feedback_tween.parallel().tween_property(enemy_sprite, "modulate", Color.WHITE, _dur(0.10))
+		_feedback_tween.tween_property(player_sprite, "position", Vector2.ZERO, _dur(0.10))
+		_feedback_tween.parallel().tween_property(player_sprite, "modulate", Color.WHITE, _dur(0.12))
+	else:
+		_feedback_tween.tween_property(enemy_sprite, "position", Vector2.ZERO, _dur(0.10))
+		_feedback_tween.parallel().tween_property(enemy_sprite, "rotation_degrees", 0.0, _dur(0.10))
+		_feedback_tween.parallel().tween_property(enemy_sprite, "scale", Vector2.ONE, _dur(0.10))
+		_feedback_tween.parallel().tween_property(enemy_sprite, "modulate", Color.WHITE, _dur(0.10))
 
 
 func _spawn_exchange_floating_numbers(

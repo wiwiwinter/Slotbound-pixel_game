@@ -5,12 +5,16 @@ signal hub_closed
 signal save_run_requested
 signal resume_run_requested
 
-enum HubTab { UPGRADES, UNLOCKS, HISTORY }
+enum HubTab { UPGRADES, UNLOCKS, SHRINE, HISTORY }
 
 @onready var card_panel: PanelContainer = %HubCard
+@onready var hall_hero_sprite: TextureRect = %HallHeroSprite
+@onready var hub_title_label: Label = %HubTitleLabel
 @onready var shards_label: Label = %ShardsLabel
+@onready var facility_hint_label: Label = %FacilityHintLabel
 @onready var upgrades_tab_button: Button = %UpgradesTabButton
 @onready var unlocks_tab_button: Button = %UnlocksTabButton
+@onready var shrine_tab_button: Button = %ShrineTabButton
 @onready var history_tab_button: Button = %HistoryTabButton
 @onready var content_scroll: ScrollContainer = %ContentScroll
 @onready var content_list: VBoxContainer = %ContentList
@@ -23,12 +27,20 @@ enum HubTab { UPGRADES, UNLOCKS, HISTORY }
 var _save_manager: SaveManager = null
 var active_tab: HubTab = HubTab.UPGRADES
 var _item_buttons: Array[Button] = []
+var _hall_animator: CombatantAnimator
+var _relic_catalog: RelicCatalog
 
 
 func _ready() -> void:
+	_relic_catalog = RelicCatalog.new()
+	_hall_animator = CombatantAnimator.new()
+	add_child(_hall_animator)
+	_hall_animator.bind_sprite(hall_hero_sprite)
+
 	_apply_styles()
 	upgrades_tab_button.pressed.connect(func() -> void: set_tab(HubTab.UPGRADES))
 	unlocks_tab_button.pressed.connect(func() -> void: set_tab(HubTab.UNLOCKS))
+	shrine_tab_button.pressed.connect(func() -> void: set_tab(HubTab.SHRINE))
 	history_tab_button.pressed.connect(func() -> void: set_tab(HubTab.HISTORY))
 	save_run_button.pressed.connect(func() -> void: save_run_requested.emit())
 	resume_run_button.pressed.connect(func() -> void: resume_run_requested.emit())
@@ -36,12 +48,16 @@ func _ready() -> void:
 
 
 func _apply_styles() -> void:
-	card_panel.add_theme_stylebox_override(
-		"panel",
-		UIPalette.make_pixel_box(UIPalette.BG_HUD, UIPalette.FOCUS_GOLD, 2, 0, 10, 8)
-	)
+	UIDesignSystem.style_card(card_panel, UIPalette.FOCUS_GOLD, UIPalette.BG_HUD, 10, 8)
+	hub_title_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	shards_label.add_theme_color_override("font_color", UIPalette.TEXT_MANA)
+	facility_hint_label.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
 	feedback_label.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
+	UIDesignSystem.style_button(save_run_button, &"stone")
+	UIDesignSystem.style_button(resume_run_button, &"amber")
+	UIDesignSystem.style_button(close_hub_button, &"stone")
+	for btn in [upgrades_tab_button, unlocks_tab_button, shrine_tab_button, history_tab_button, save_run_button, resume_run_button, close_hub_button]:
+		UIDesignSystem.attach_press_feedback(btn)
 
 
 func bind_save_manager(sm: SaveManager) -> void:
@@ -88,8 +104,24 @@ func refresh_view() -> void:
 	shards_label.text = "%d Shards" % shards
 	resume_run_button.disabled = _save_manager == null or not _save_manager.has_saved_run()
 
+	var cid := _save_manager.selected_class_id if _save_manager != null else "ironclad"
+	var sheet := HeroClassData.get_idle_sheet_texture(cid)
+	if sheet != null and _hall_animator != null:
+		_hall_animator.set_sprite_sheet(sheet, 4)
+
+	match active_tab:
+		HubTab.UPGRADES:
+			facility_hint_label.text = "Fortune Altar: Permanent stat & reel blessings."
+		HubTab.UNLOCKS:
+			facility_hint_label.text = "Blacksmith Vault: Unlock rare equipment for future runs."
+		HubTab.SHRINE:
+			facility_hint_label.text = "Relic Shrine: Study all 8 passive dungeon artifacts."
+		HubTab.HISTORY:
+			facility_hint_label.text = "Chronicle Hall: Record of your past dungeon expeditions."
+
 	_style_tab(upgrades_tab_button, active_tab == HubTab.UPGRADES)
 	_style_tab(unlocks_tab_button, active_tab == HubTab.UNLOCKS)
+	_style_tab(shrine_tab_button, active_tab == HubTab.SHRINE)
 	_style_tab(history_tab_button, active_tab == HubTab.HISTORY)
 
 	_rebuild_list()
@@ -102,6 +134,31 @@ func _style_tab(btn: Button, is_active: bool) -> void:
 		btn.add_theme_stylebox_override("hover", box)
 		btn.add_theme_color_override("font_color", UIPalette.TAB_AMBER_INK)
 		btn.add_theme_color_override("font_focus_color", UIPalette.TAB_AMBER_INK)
+	elif active_tab == HubTab.SHRINE:
+		content_scroll.visible = true
+		empty_history_label.visible = false
+		for rel in _relic_catalog.get_all_relics():
+			var row := PanelContainer.new()
+			UIDesignSystem.style_rarity_card(row, int(rel.rarity), false)
+			var hbox := HBoxContainer.new()
+			hbox.add_theme_constant_override("separation", 6)
+			row.add_child(hbox)
+			var ic := TextureRect.new()
+			ic.custom_minimum_size = Vector2(28, 28)
+			ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			ic.texture = rel.icon
+			ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			hbox.add_child(ic)
+			var lbl := Label.new()
+			lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			lbl.add_theme_font_size_override("font_size", 10)
+			lbl.add_theme_color_override("font_color", rel.get_rarity_color())
+			lbl.text = "[%s] %s\n%s" % [rel.get_rarity_name(), rel.display_name, rel.description]
+			hbox.add_child(lbl)
+			content_list.add_child(row)
+
 	else:
 		btn.add_theme_stylebox_override(
 			"normal",
@@ -175,6 +232,31 @@ func _rebuild_list() -> void:
 			btn.pressed.connect(func() -> void: _on_unlock_item(iid))
 			content_list.add_child(btn)
 			_item_buttons.append(btn)
+
+	elif active_tab == HubTab.SHRINE:
+		content_scroll.visible = true
+		empty_history_label.visible = false
+		for rel in _relic_catalog.get_all_relics():
+			var row := PanelContainer.new()
+			UIDesignSystem.style_rarity_card(row, int(rel.rarity), false)
+			var hbox := HBoxContainer.new()
+			hbox.add_theme_constant_override("separation", 6)
+			row.add_child(hbox)
+			var ic := TextureRect.new()
+			ic.custom_minimum_size = Vector2(28, 28)
+			ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			ic.texture = rel.icon
+			ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			hbox.add_child(ic)
+			var lbl := Label.new()
+			lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			lbl.add_theme_font_size_override("font_size", 10)
+			lbl.add_theme_color_override("font_color", rel.get_rarity_color())
+			lbl.text = "[%s] %s\n%s" % [rel.get_rarity_name(), rel.display_name, rel.description]
+			hbox.add_child(lbl)
+			content_list.add_child(row)
 
 	else:
 		var hist := _save_manager.run_history

@@ -34,6 +34,7 @@ theme/default_font_antialiasing=0
 theme/default_font_hinting=2
 theme/default_font_subpixel_positioning=0
 theme/custom="res://resources/themes/dark_fantasy_theme.tres"
+theme/custom_font="res://assets/fonts/pixelify_sans.ttf"
 
 [input_devices]
 

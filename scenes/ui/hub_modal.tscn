@@ -1,0 +1,132 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/hub_modal.gd" id="1_script"]
+
+[node name="HubModal" type="ColorRect"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.05, 0.04, 0.07, 0.90)
+script = ExtResource("1_script")
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="HubCard" type="PanelContainer" parent="Center"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(326, 0)
+layout_mode = 2
+
+[node name="CardVBox" type="VBoxContainer" parent="Center/HubCard"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="HeaderRow" type="HBoxContainer" parent="Center/HubCard/CardVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="HubTitleLabel" type="Label" parent="Center/HubCard/CardVBox/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "Sanctuary Hub"
+
+[node name="ShardsLabel" type="Label" parent="Center/HubCard/CardVBox/HeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "0 Shards"
+
+[node name="TabRow" type="HBoxContainer" parent="Center/HubCard/CardVBox"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="UpgradesTabButton" type="Button" parent="Center/HubCard/CardVBox/TabRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(92, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 2
+text = "Upgrades"
+
+[node name="UnlocksTabButton" type="Button" parent="Center/HubCard/CardVBox/TabRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(92, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 2
+text = "Unlocks"
+
+[node name="HistoryTabButton" type="Button" parent="Center/HubCard/CardVBox/TabRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(92, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 2
+text = "History"
+
+[node name="ContentScroll" type="ScrollContainer" parent="Center/HubCard/CardVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 196)
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="ContentList" type="VBoxContainer" parent="Center/HubCard/CardVBox/ContentScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 5
+
+[node name="EmptyHistoryLabel" type="Label" parent="Center/HubCard/CardVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "No completed runs recorded yet. Finish a run to earn Soul Shards."
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="HubFeedbackLabel" type="Label" parent="Center/HubCard/CardVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+text = "Permanent upgrades and unlocks persist across all runs."
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="RunActionRow" type="HBoxContainer" parent="Center/HubCard/CardVBox"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="SaveRunButton" type="Button" parent="Center/HubCard/CardVBox/RunActionRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(92, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 2
+text = "Save Run"
+
+[node name="ResumeRunButton" type="Button" parent="Center/HubCard/CardVBox/RunActionRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(92, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 2
+text = "Resume"
+
+[node name="CloseHubButton" type="Button" parent="Center/HubCard/CardVBox/RunActionRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(92, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 2
+text = "Close"

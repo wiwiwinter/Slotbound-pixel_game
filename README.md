@@ -14,7 +14,8 @@ The project follows an incremental 11-phase roadmap:
 - **Phase 6 (Completed):** Collectible passive relics, payline symbol manipulation, per-reel Hold and free-action Reroll mechanics, Luck probability modifiers, special 3x Jackpot effects, and four gear-relic build synergies.
 - **Phase 7 (Completed):** Ten enemy and boss archetypes with distinct AI behaviors, two-phase boss fights (`Skullvault Warden` and `Gilded Automaton`), six combat status effects (`Bleed`, `Poison`, `Weakened`, `Vulnerable`, `Regen`, `Cursed Reels`), event-driven enemy animations, and enemy-specific loot tables.
 - **Phase 8 (Completed):** Configurable economy pricing and reward curves (`EconomyConfig`), dedicated Merchant Shop UI (`ShopModal`), randomized shop inventories (equipment, consumables, relics, services), buying and selling backpack items, escalating stock restocks, and run-persistent shop upgrades (`Broker's Charter`, `Expanded Cart`).
-- **Phases 9 to 11 (Planned):** Persistent save and hub meta-progression; final art/audio polish; and Android release packaging.
+- **Phase 9 (Completed):** Persistent JSON save/load (`SaveManager`) cleanly separating `meta_profile.json` (Soul Shards, permanent upgrades, unlocked equipment, run history, settings) from `active_run.json`, paired with the mobile-first Sanctuary Hub UI (`HubModal`).
+- **Phases 10 to 11 (Planned):** Final art, BGM/SFX audio, and UI polish; and Android release packaging.
 
 ## Core Mechanics
 
@@ -93,6 +94,7 @@ godot_console --path . --headless -s res://test/test_phase5_inventory.gd
 godot_console --path . --headless -s res://test/test_phase6_relics_manipulation.gd
 godot_console --path . --headless -s res://test/test_phase7_enemies_bosses.gd
 godot_console --path . --headless -s res://test/test_phase8_shop_economy.gd
+godot_console --path . --headless -s res://test/test_phase9_save_meta.gd
 godot_console --path . --headless -s res://test/test_stage1_ui_clarity.gd
 godot_console --path . --headless -s res://test/test_stage2_slot_animation.gd
 godot_console --path . --headless -s res://test/test_stage3_physical_combat.gd

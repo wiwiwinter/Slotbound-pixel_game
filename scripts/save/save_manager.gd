@@ -1,0 +1,506 @@
+class_name SaveManager
+extends Node
+
+signal meta_changed
+signal run_save_changed(has_save: bool)
+
+const META_FILE_NAME := "meta_profile.json"
+const RUN_FILE_NAME := "active_run.json"
+const MAX_HISTORY_ENTRIES := 12
+
+const UPGRADE_DEFS := [
+	{
+		"id": "iron_constitution",
+		"title": "Iron Constitution",
+		"desc": "+5 Starting Max HP per rank.",
+		"max_level": 5,
+		"base_cost": 12,
+		"cost_step": 8,
+	},
+	{
+		"id": "sharpened_edge",
+		"title": "Sharpened Edge",
+		"desc": "+1 Starting Attack per rank.",
+		"max_level": 4,
+		"base_cost": 15,
+		"cost_step": 10,
+	},
+	{
+		"id": "starting_purse",
+		"title": "Starting Purse",
+		"desc": "+15 Starting Gold per rank.",
+		"max_level": 4,
+		"base_cost": 10,
+		"cost_step": 8,
+	},
+	{
+		"id": "lucky_coin",
+		"title": "Lucky Coin",
+		"desc": "+1 Starting Luck per rank.",
+		"max_level": 3,
+		"base_cost": 18,
+		"cost_step": 12,
+	},
+]
+
+const UNLOCKABLE_EQUIPMENT := [
+	{
+		"item_id": "stormblade",
+		"title": "Stormblade Rapier",
+		"desc": "Unlock Rare Lightning weapon into your permanent Sanctuary Vault.",
+		"cost": 14,
+	},
+	{
+		"item_id": "aegis_plate",
+		"title": "Aegis Bastion Plate",
+		"desc": "Unlock Rare Shield armor into your permanent Sanctuary Vault.",
+		"cost": 16,
+	},
+	{
+		"item_id": "phoenix_elixir",
+		"title": "Sunfire Elixir",
+		"desc": "Unlock Rare healing + block consumable into your permanent Vault.",
+		"cost": 12,
+	},
+	{
+		"item_id": "reaver_axe",
+		"title": "Bloodiron Greataxe",
+		"desc": "Unlock Epic high-damage axe into your permanent Sanctuary Vault.",
+		"cost": 24,
+	},
+]
+
+var save_dir: String = "user://slotbound_saves"
+var auto_save_enabled: bool = true
+
+# Permanent meta-progression state (persisted in meta_profile.json)
+var soul_shards: int = 0
+var permanent_upgrades: Dictionary = {
+	"iron_constitution": 0,
+	"sharpened_edge": 0,
+	"starting_purse": 0,
+	"lucky_coin": 0,
+}
+var unlocked_equipment: Array[String] = [
+	"rusted_broadsword",
+	"brigandine_coat",
+	"crimson_vial",
+]
+var run_history: Array[Dictionary] = []
+var saved_speed_index: int = 0
+var saved_reduced_shake: bool = false
+
+
+func _ready() -> void:
+	load_meta_profile()
+
+
+func set_save_directory(dir_path: String) -> void:
+	save_dir = dir_path
+
+
+func get_meta_path() -> String:
+	return save_dir.path_join(META_FILE_NAME)
+
+
+func get_run_path() -> String:
+	return save_dir.path_join(RUN_FILE_NAME)
+
+
+func _ensure_save_dir() -> bool:
+	var err := DirAccess.make_dir_recursive_absolute(save_dir)
+	return err == OK
+
+
+func reset_meta_profile_in_memory() -> void:
+	soul_shards = 0
+	permanent_upgrades = {
+		"iron_constitution": 0,
+		"sharpened_edge": 0,
+		"starting_purse": 0,
+		"lucky_coin": 0,
+	}
+	unlocked_equipment = [
+		"rusted_broadsword",
+		"brigandine_coat",
+		"crimson_vial",
+	]
+	run_history.clear()
+	saved_speed_index = 0
+	saved_reduced_shake = false
+	meta_changed.emit()
+
+
+func save_meta_profile() -> bool:
+	if not _ensure_save_dir():
+		return false
+	var payload := {
+		"version": 1,
+		"soul_shards": soul_shards,
+		"permanent_upgrades": permanent_upgrades.duplicate(),
+		"unlocked_equipment": unlocked_equipment.duplicate(),
+		"run_history": run_history.duplicate(true),
+		"settings": {
+			"speed_index": saved_speed_index,
+			"reduced_shake": saved_reduced_shake,
+		},
+	}
+	var file := FileAccess.open(get_meta_path(), FileAccess.WRITE)
+	if file == null:
+		return false
+	file.store_string(JSON.stringify(payload, "\t"))
+	file.close()
+	return true
+
+
+func load_meta_profile() -> bool:
+	var path := get_meta_path()
+	if not FileAccess.file_exists(path):
+		return false
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return false
+	var text := file.get_as_text()
+	file.close()
+
+	var parsed: Variant = JSON.parse_string(text)
+	if not (parsed is Dictionary):
+		return false
+	var data: Dictionary = parsed
+
+	soul_shards = maxi(0, int(data.get("soul_shards", 0)))
+
+	var raw_upg: Variant = data.get("permanent_upgrades", {})
+	if raw_upg is Dictionary:
+		for key in permanent_upgrades.keys():
+			permanent_upgrades[key] = maxi(0, int(raw_upg.get(key, 0)))
+
+	var raw_unlocks: Variant = data.get("unlocked_equipment", [])
+	if raw_unlocks is Array:
+		unlocked_equipment.clear()
+		for entry in raw_unlocks:
+			var s := String(entry)
+			if not s.is_empty() and not unlocked_equipment.has(s):
+				unlocked_equipment.append(s)
+
+	var raw_hist: Variant = data.get("run_history", [])
+	run_history.clear()
+	if raw_hist is Array:
+		for h in raw_hist:
+			if h is Dictionary:
+				run_history.append(h.duplicate(true))
+
+	var raw_settings: Variant = data.get("settings", {})
+	if raw_settings is Dictionary:
+		saved_speed_index = clampi(int(raw_settings.get("speed_index", 0)), 0, 2)
+		saved_reduced_shake = bool(raw_settings.get("reduced_shake", false))
+
+	meta_changed.emit()
+	return true
+
+
+func get_upgrade_level(upgrade_id: String) -> int:
+	return int(permanent_upgrades.get(upgrade_id, 0))
+
+
+func get_upgrade_cost(upgrade_id: String) -> int:
+	for def in UPGRADE_DEFS:
+		if String(def["id"]) == upgrade_id:
+			var lv := get_upgrade_level(upgrade_id)
+			return int(def["base_cost"]) + lv * int(def["cost_step"])
+	return 999
+
+
+func is_upgrade_maxed(upgrade_id: String) -> bool:
+	for def in UPGRADE_DEFS:
+		if String(def["id"]) == upgrade_id:
+			return get_upgrade_level(upgrade_id) >= int(def["max_level"])
+	return true
+
+
+func purchase_upgrade(upgrade_id: String) -> Dictionary:
+	for def in UPGRADE_DEFS:
+		if String(def["id"]) != upgrade_id:
+			continue
+		if is_upgrade_maxed(upgrade_id):
+			return {"ok": false, "message": "%s is already maxed." % String(def["title"])}
+		var cost := get_upgrade_cost(upgrade_id)
+		if soul_shards < cost:
+			return {"ok": false, "message": "Need %d Shards for %s." % [cost, String(def["title"])]}
+		soul_shards -= cost
+		permanent_upgrades[upgrade_id] = get_upgrade_level(upgrade_id) + 1
+		if auto_save_enabled:
+			save_meta_profile()
+		meta_changed.emit()
+		return {
+			"ok": true,
+			"message": "Upgraded %s to Lv %d!" % [String(def["title"]), get_upgrade_level(upgrade_id)],
+		}
+	return {"ok": false, "message": "Unknown upgrade."}
+
+
+func is_equipment_unlocked(item_id: String) -> bool:
+	return unlocked_equipment.has(item_id)
+
+
+func unlock_equipment(item_id: String) -> Dictionary:
+	for def in UNLOCKABLE_EQUIPMENT:
+		if String(def["item_id"]) != item_id:
+			continue
+		if is_equipment_unlocked(item_id):
+			return {"ok": false, "message": "%s is already unlocked." % String(def["title"])}
+		var cost := int(def["cost"])
+		if soul_shards < cost:
+			return {"ok": false, "message": "Need %d Shards to unlock %s." % [cost, String(def["title"])]}
+		soul_shards -= cost
+		unlocked_equipment.append(item_id)
+		if auto_save_enabled:
+			save_meta_profile()
+		meta_changed.emit()
+		return {"ok": true, "message": "Permanently unlocked %s!" % String(def["title"])}
+	return {"ok": false, "message": "Unknown vault item."}
+
+
+func add_soul_shards(amount: int) -> void:
+	if amount <= 0:
+		return
+	soul_shards += amount
+	if auto_save_enabled:
+		save_meta_profile()
+	meta_changed.emit()
+
+
+func apply_meta_bonuses_to_new_run(player: CombatantState, prob_config: SlotProbabilityConfig) -> void:
+	if player == null:
+		return
+	var hp_bonus := get_upgrade_level("iron_constitution") * 5
+	var atk_bonus := get_upgrade_level("sharpened_edge")
+	var gold_bonus := get_upgrade_level("starting_purse") * 15
+	var luck_bonus := get_upgrade_level("lucky_coin")
+
+	if hp_bonus > 0:
+		player.max_hp += hp_bonus
+		player.current_hp = player.max_hp
+		player.hp_changed.emit(player.current_hp, player.max_hp)
+	if atk_bonus > 0:
+		player.attack += atk_bonus
+	if gold_bonus > 0:
+		player.add_gold(gold_bonus)
+	if luck_bonus > 0:
+		player.luck += luck_bonus
+		if prob_config != null:
+			prob_config.set_luck_points(player.luck)
+
+
+func record_run_result(summary: Dictionary) -> int:
+	var floor_num := maxi(1, int(summary.get("floor_number", 1)))
+	var stage_idx := maxi(1, int(summary.get("stage_index", 1)))
+	var stages_max := maxi(1, int(summary.get("stages_per_floor", 8)))
+	var clears := maxi(0, int(summary.get("encounters_cleared", 0)))
+	var gold_end := maxi(0, int(summary.get("gold", 0)))
+	var shards_earned := maxi(4, clears * 3 + (floor_num - 1) * 10)
+
+	soul_shards += shards_earned
+	run_history.push_front({
+		"floor": floor_num,
+		"stage": stage_idx,
+		"stages_max": stages_max,
+		"encounters_cleared": clears,
+		"gold": gold_end,
+		"shards_earned": shards_earned,
+	})
+	while run_history.size() > MAX_HISTORY_ENTRIES:
+		run_history.pop_back()
+
+	clear_active_run()
+	if auto_save_enabled:
+		save_meta_profile()
+	meta_changed.emit()
+	return shards_earned
+
+
+# --- Active Run Save / Load (strictly separated from meta_profile.json) ---
+
+func has_saved_run() -> bool:
+	return FileAccess.file_exists(get_run_path())
+
+
+func clear_active_run() -> void:
+	var path := get_run_path()
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
+	run_save_changed.emit(false)
+
+
+func save_active_run(
+	pc: RunProgressionController,
+	player: CombatantState,
+	inv: InventoryManager,
+	rm: RelicManager,
+	sm: ShopManager,
+	prob_cfg: SlotProbabilityConfig
+) -> bool:
+	if pc == null or player == null or not player.is_alive():
+		return false
+	if not _ensure_save_dir():
+		return false
+
+	var eq_ids: Array[String] = []
+	if inv != null:
+		for i in range(InventoryManager.EQUIP_SLOT_COUNT):
+			var it := inv.get_equipped_item(i)
+			eq_ids.append(String(it.item_id) if it != null else "")
+
+	var bag_ids: Array[String] = []
+	if inv != null:
+		for it in inv.backpack:
+			if it != null:
+				bag_ids.append(String(it.item_id))
+
+	var rel_ids: Array[String] = []
+	if rm != null:
+		for rel in rm.collected_relics:
+			if rel != null:
+				rel_ids.append(String(rel.relic_id))
+
+	var flat_weights: Dictionary = {}
+	if prob_cfg != null:
+		for k in prob_cfg._flat_weight_modifiers.keys():
+			flat_weights[String(k)] = float(prob_cfg._flat_weight_modifiers[k])
+
+	var payload := {
+		"version": 1,
+		"floor_number": pc.floor_number,
+		"stage_index": pc.stage_index,
+		"encounters_cleared": pc.encounters_cleared,
+		"player": {
+			"current_hp": player.current_hp,
+			"max_hp": player.max_hp,
+			"attack": player.attack,
+			"defense": player.defense,
+			"heal_power": player.heal_power,
+			"crit_chance": player.crit_chance,
+			"luck": player.luck,
+			"gold": player.gold,
+		},
+		"equipped_ids": eq_ids,
+		"backpack_ids": bag_ids,
+		"relic_ids": rel_ids,
+		"flat_weight_modifiers": flat_weights,
+		"shop_upgrades": {
+			"discount_level": sm.discount_level if sm != null else 0,
+			"extra_stock_slots": sm.extra_stock_slots if sm != null else 0,
+		},
+	}
+
+	var file := FileAccess.open(get_run_path(), FileAccess.WRITE)
+	if file == null:
+		return false
+	file.store_string(JSON.stringify(payload, "\t"))
+	file.close()
+	run_save_changed.emit(true)
+	return true
+
+
+func load_active_run_data() -> Dictionary:
+	var path := get_run_path()
+	if not FileAccess.file_exists(path):
+		return {}
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return {}
+	var text := file.get_as_text()
+	file.close()
+	var parsed: Variant = JSON.parse_string(text)
+	return parsed if parsed is Dictionary else {}
+
+
+func apply_active_run(
+	data: Dictionary,
+	pc: RunProgressionController,
+	player: CombatantState,
+	inv: InventoryManager,
+	rm: RelicManager,
+	sm: ShopManager,
+	prob_cfg: SlotProbabilityConfig
+) -> bool:
+	if data.is_empty() or pc == null or player == null:
+		return false
+
+	if prob_cfg != null:
+		prob_cfg.reset_runtime_modifiers()
+	player.reset_for_new_battle(false)
+
+	# Restore equipment & backpack first so stat deltas reconcile cleanly.
+	if inv != null:
+		for i in range(InventoryManager.EQUIP_SLOT_COUNT):
+			inv.equipped[i] = null
+		inv.backpack.clear()
+		var raw_eq: Variant = data.get("equipped_ids", [])
+		if raw_eq is Array:
+			for i in range(mini(InventoryManager.EQUIP_SLOT_COUNT, raw_eq.size())):
+				var iid := String(raw_eq[i])
+				if not iid.is_empty():
+					inv.equipped[i] = inv.catalog.get_item(StringName(iid))
+		var raw_bag: Variant = data.get("backpack_ids", [])
+		if raw_bag is Array:
+			for raw_id in raw_bag:
+				var it := inv.catalog.get_item(StringName(String(raw_id)))
+				if it != null:
+					inv.backpack.append(it)
+		inv.recalculate_and_apply_bonuses()
+		inv.inventory_changed.emit()
+
+	# Restore relics
+	if rm != null:
+		rm.reset_for_new_run()
+		var raw_rels: Variant = data.get("relic_ids", [])
+		if raw_rels is Array:
+			for raw_rid in raw_rels:
+				var rel := rm.catalog.get_relic(StringName(String(raw_rid)))
+				if rel != null:
+					rm.add_relic(rel)
+
+	# Restore saved flat reel weights
+	var raw_fw: Variant = data.get("flat_weight_modifiers", {})
+	if prob_cfg != null and raw_fw is Dictionary:
+		for k in raw_fw.keys():
+			prob_cfg.add_weight_modifier(StringName(String(k)), float(raw_fw[k]))
+
+	# Restore exact run player stats & Gold
+	var pdata: Variant = data.get("player", {})
+	if pdata is Dictionary:
+		player.max_hp = maxi(1, int(pdata.get("max_hp", player.max_hp)))
+		player.current_hp = clampi(int(pdata.get("current_hp", player.max_hp)), 1, player.max_hp)
+		player.attack = maxi(1, int(pdata.get("attack", player.attack)))
+		player.defense = maxi(0, int(pdata.get("defense", player.defense)))
+		player.heal_power = maxi(0, int(pdata.get("heal_power", player.heal_power)))
+		player.crit_chance = clampf(float(pdata.get("crit_chance", player.crit_chance)), 0.0, 0.95)
+		player.luck = maxi(0, int(pdata.get("luck", player.luck)))
+		player.gold = maxi(0, int(pdata.get("gold", 0)))
+		player.hp_changed.emit(player.current_hp, player.max_hp)
+		player.gold_changed.emit(player.gold)
+		if prob_cfg != null:
+			prob_cfg.set_luck_points(player.luck)
+
+	# Restore shop run upgrades
+	if sm != null:
+		sm.reset_for_new_run()
+		var sdata: Variant = data.get("shop_upgrades", {})
+		if sdata is Dictionary:
+			sm.discount_level = maxi(0, int(sdata.get("discount_level", 0)))
+			sm.extra_stock_slots = maxi(0, int(sdata.get("extra_stock_slots", 0)))
+
+	# Restore dungeon floor/stage and enter an encounter at that stage
+	pc.floor_number = maxi(1, int(data.get("floor_number", 1)))
+	pc.stage_index = clampi(int(data.get("stage_index", 1)), 1, pc.stages_per_floor)
+	pc.encounters_cleared = maxi(0, int(data.get("encounters_cleared", 0)))
+	var resume_node := pc.generator.build_encounter_of_type(
+		EncounterNodeData.EncounterType.BOSS if pc.stage_index >= pc.stages_per_floor else EncounterNodeData.EncounterType.NORMAL,
+		pc.floor_number,
+		pc.stage_index,
+		pc.stages_per_floor,
+		pc.rng
+	)
+	pc._enter_encounter(resume_node, player)
+	return true

@@ -76,6 +76,14 @@ func _capture() -> void:
 		var wait_sh := Time.get_ticks_msec() + 180
 		while Time.get_ticks_msec() < wait_sh:
 			await process_frame
+	if args.size() > 3 and args[3] == "hub":
+		var bs8: BattleScreen = main_node.battle_screen
+		bs8.save_manager.auto_save_enabled = false
+		bs8.save_manager.soul_shards = 35
+		bs8.hub_modal.open_hub()
+		var wait_hb := Time.get_ticks_msec() + 180
+		while Time.get_ticks_msec() < wait_hb:
+			await process_frame
 	await RenderingServer.frame_post_draw
 	var img := root.get_texture().get_image()
 	img.save_png(out)

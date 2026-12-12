@@ -1,5 +1,22 @@
 # SLOTBOUND Development Log
 
+## Phase 9: Save System and Meta Progression (Completed: 2026-12-12)
+
+### Completed Features
+- **Separated Persistent Save System (`scripts/save/save_manager.gd`):** Implemented `SaveManager` writing two strictly separated JSON files: `meta_profile.json` (permanent Soul Shards, permanent meta upgrades, permanently unlocked equipment, run history log, and speed/screen-shake accessibility settings) and `active_run.json` (run-specific floor, stage, HP, Gold, stats, equipped gear, backpack, relics, flat reel weights, and shop upgrades, cleared automatically when a run ends).
+- **Permanent Upgrades & Unlockable Vault Content:** Added 4 multi-rank permanent upgrades (`Iron Constitution` `+5 Starting Max HP`, `Sharpened Edge` `+1 Starting Attack`, `Starting Purse` `+15 Starting Gold`, `Lucky Coin` `+1 Starting Luck`) and 4 permanently unlockable high-tier vault items (`Stormblade Rapier`, `Aegis Bastion Plate`, `Sunfire Elixir`, `Bloodiron Greataxe`) purchasable with Soul Shards earned from runs.
+- **Sanctuary Hub UI (`scenes/ui/hub_modal.tscn`, `scripts/ui/hub_modal.gd`):** Built a mobile-first `326px`-wide Sanctuary Hub accessible from the Help menu featuring `Upgrades`, `Unlocks`, and `History` tabs, live Soul Shards readout, `Save Run`, `Resume`, and `Close` (`Esc`) actions, and `UIMotion.pop_in()` transitions.
+- **Automated Phase 9 Verification:** Added `test/test_phase9_save_meta.gd` verifying full `meta_profile.json` persistence across simulated app restarts, `active_run.json` save/restore separation, automatic run-save clearing + Soul Shard awards on run end, and live `360x640` `HubModal` UI flows.
+
+### Known Issues
+- None blocking Phase 9.
+
+### Pending Tasks (Upcoming Phases)
+- **Phase 10 (Art, Audio, and Polish):** Replace placeholder sprites with upgraded art, add idle/ambient character & enemy animations, background music, expanded SFX, and final menu/UI polish.
+- **Phase 11 (Mobile Optimization and Release Preparation):** Rendering optimization, multi-resolution & touch verification, Android export configuration, application lifecycle/save persistence checks, and release build preparation.
+
+---
+
 ## Phase 8: Shop and Economy (Completed: 2026-12-12)
 
 ### Completed Features

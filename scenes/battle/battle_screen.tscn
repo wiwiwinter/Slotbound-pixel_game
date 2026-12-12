@@ -12,6 +12,8 @@
 [ext_resource type="Script" path="res://scripts/relics/relic_manager.gd" id="10_relic_mgr"]
 [ext_resource type="Script" path="res://scripts/economy/shop_manager.gd" id="11_shop_mgr"]
 [ext_resource type="PackedScene" path="res://scenes/ui/shop_modal.tscn" id="12_shop_modal"]
+[ext_resource type="Script" path="res://scripts/save/save_manager.gd" id="13_save_mgr"]
+[ext_resource type="PackedScene" path="res://scenes/ui/hub_modal.tscn" id="14_hub_modal"]
 
 [node name="BattleScreen" type="Control"]
 layout_mode = 3
@@ -41,6 +43,10 @@ script = ExtResource("10_relic_mgr")
 [node name="ShopManager" type="Node" parent="."]
 unique_name_in_owner = true
 script = ExtResource("11_shop_mgr")
+
+[node name="SaveManager" type="Node" parent="."]
+unique_name_in_owner = true
+script = ExtResource("13_save_mgr")
 
 [node name="VoidBackground" type="ColorRect" parent="."]
 layout_mode = 1
@@ -169,6 +175,13 @@ focus_mode = 2
 tooltip_text = "Toggle reduced screen shake for accessibility"
 text = "Shake: On"
 
+[node name="OpenHubButton" type="Button" parent="GuideOverlay/GuideCenter/GuideCard/CardVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 44)
+layout_mode = 2
+focus_mode = 2
+text = "Sanctuary Hub (Save & Upgrades)"
+
 [node name="CloseGuideButton" type="Button" parent="GuideOverlay/GuideCenter/GuideCard/CardVBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(120, 44)
@@ -267,6 +280,11 @@ visible = false
 layout_mode = 1
 
 [node name="ShopModal" parent="." instance=ExtResource("12_shop_modal")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+
+[node name="HubModal" parent="." instance=ExtResource("14_hub_modal")]
 unique_name_in_owner = true
 visible = false
 layout_mode = 1

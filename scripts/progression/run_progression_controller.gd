@@ -25,6 +25,7 @@ var _pending_path_nodes: Array[EncounterNodeData] = []
 var _inventory: InventoryManager = null
 var _relic_manager: RelicManager = null
 var _shop_manager: ShopManager = null
+var _save_manager: SaveManager = null
 
 
 func bind_inventory(inventory: InventoryManager) -> void:
@@ -37,6 +38,10 @@ func bind_relic_manager(rm: RelicManager) -> void:
 
 func bind_shop_manager(sm: ShopManager) -> void:
 	_shop_manager = sm
+
+
+func bind_save_manager(svm: SaveManager) -> void:
+	_save_manager = svm
 
 
 func _ready() -> void:
@@ -72,6 +77,8 @@ func start_new_run(
 		_relic_manager.reset_for_new_run()
 	if _shop_manager != null:
 		_shop_manager.reset_for_new_run()
+	if _save_manager != null:
+		_save_manager.apply_meta_bonuses_to_new_run(player, prob_config)
 
 	run_started.emit(floor_number, stage_index, stages_per_floor)
 	var opening := generator.create_opening_encounter(
@@ -92,6 +99,9 @@ func on_combat_finished(
 		fail_summary["stage_index"] = stage_index
 		fail_summary["stages_per_floor"] = stages_per_floor
 		fail_summary["encounters_cleared"] = encounters_cleared
+		fail_summary["gold"] = player.gold if player != null else 0
+		if _save_manager != null:
+			fail_summary["shards_earned"] = _save_manager.record_run_result(fail_summary)
 		run_defeated.emit(fail_summary)
 		return
 

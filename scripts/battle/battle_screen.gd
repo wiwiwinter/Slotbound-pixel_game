@@ -10,6 +10,7 @@ enum LayoutMode { PORTRAIT_COMPACT, PORTRAIT_TABLET, WIDE_SPLIT }
 @onready var inventory_manager: InventoryManager = %InventoryManager
 @onready var relic_manager: RelicManager = %RelicManager
 @onready var shop_manager: ShopManager = %ShopManager
+@onready var save_manager: SaveManager = %SaveManager
 @onready var outer_margin: MarginContainer = %OuterMargin
 @onready var portrait_stack: VBoxContainer = %PortraitStack
 @onready var split_row: HBoxContainer = %SplitRow
@@ -26,6 +27,7 @@ enum LayoutMode { PORTRAIT_COMPACT, PORTRAIT_TABLET, WIDE_SPLIT }
 @onready var guide_body_label: Label = %GuideBodyLabel
 @onready var anim_speed_button: Button = %AnimSpeedButton
 @onready var shake_toggle_button: Button = %ShakeToggleButton
+@onready var open_hub_button: Button = %OpenHubButton
 @onready var close_guide_button: Button = %CloseGuideButton
 
 @onready var outcome_overlay: ColorRect = %OutcomeOverlay
@@ -36,6 +38,7 @@ enum LayoutMode { PORTRAIT_COMPACT, PORTRAIT_TABLET, WIDE_SPLIT }
 @onready var restart_battle_button: Button = %RestartBattleButton
 @onready var inventory_modal: InventoryModal = %InventoryModal
 @onready var shop_modal: ShopModal = %ShopModal
+@onready var hub_modal: HubModal = %HubModal
 
 var current_layout_mode: LayoutMode = LayoutMode.PORTRAIT_COMPACT
 var choice_buttons: Array[Button] = []
@@ -64,6 +67,7 @@ func _ready() -> void:
 	top_hud.inventory_requested.connect(func() -> void: open_inventory(5))
 	anim_speed_button.pressed.connect(_on_cycle_anim_speed)
 	shake_toggle_button.pressed.connect(_on_toggle_screen_shake)
+	open_hub_button.pressed.connect(open_hub)
 	close_guide_button.pressed.connect(close_guide)
 	restart_battle_button.pressed.connect(_on_restart_battle_pressed)
 
@@ -98,6 +102,13 @@ func _ready() -> void:
 	progression_controller.bind_inventory(inventory_manager)
 	progression_controller.bind_relic_manager(relic_manager)
 	progression_controller.bind_shop_manager(shop_manager)
+	progression_controller.bind_save_manager(save_manager)
+
+	hub_modal.bind_save_manager(save_manager)
+	hub_modal.save_run_requested.connect(_on_hub_save_run_requested)
+	hub_modal.resume_run_requested.connect(_on_hub_resume_run_requested)
+	hub_modal.hub_closed.connect(_on_hub_closed)
+	_apply_saved_settings()
 
 	shop_modal.bind_systems(
 		shop_manager,
@@ -158,7 +169,10 @@ func set_progression_enabled(enabled: bool) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
-		if shop_modal.visible:
+		if hub_modal.visible:
+			hub_modal.close_hub()
+			get_viewport().set_input_as_handled()
+		elif shop_modal.visible:
 			shop_modal.close_shop()
 			get_viewport().set_input_as_handled()
 		elif inventory_modal.visible:
@@ -215,18 +229,87 @@ func close_guide() -> void:
 	top_hud.guide_button.grab_focus()
 
 
+func open_hub() -> void:
+	guide_overlay.visible = false
+	hub_modal.open_hub()
+
+
+func _on_hub_closed() -> void:
+	_sync_hud_and_arena()
+	top_hud.guide_button.grab_focus()
+
+
+func _on_hub_save_run_requested() -> void:
+	var ok := save_manager.save_active_run(
+		progression_controller,
+		combat_controller.player_state,
+		inventory_manager,
+		relic_manager,
+		shop_manager,
+		slot_machine_panel.probability_config
+	)
+	hub_modal.show_feedback(
+		"Run progress saved to disk." if ok else "Could not save run right now.",
+		ok
+	)
+
+
+func _on_hub_resume_run_requested() -> void:
+	var data := save_manager.load_active_run_data()
+	var ok := save_manager.apply_active_run(
+		data,
+		progression_controller,
+		combat_controller.player_state,
+		inventory_manager,
+		relic_manager,
+		shop_manager,
+		slot_machine_panel.probability_config
+	)
+	if ok:
+		hub_modal.close_hub()
+		_sync_hud_and_arena()
+		battle_arena.set_combat_banner("Resumed Floor %d, Stage %d/%d" % [
+			progression_controller.floor_number,
+			progression_controller.stage_index,
+			progression_controller.stages_per_floor,
+		])
+	else:
+		hub_modal.show_feedback("No saved run found to resume.", false)
+
+
+func _apply_saved_settings() -> void:
+	if save_manager == null:
+		return
+	_speed_index = clampi(save_manager.saved_speed_index, 0, SPEED_OPTIONS.size() - 1)
+	var spd: float = SPEED_OPTIONS[_speed_index]
+	battle_arena.animation_speed_scale = spd
+	slot_machine_panel.set_animation_speed(spd)
+	anim_speed_button.text = SPEED_LABELS[_speed_index]
+
+	battle_arena.reduced_screen_shake = save_manager.saved_reduced_shake
+	shake_toggle_button.text = "Shake: Reduced" if battle_arena.reduced_screen_shake else "Shake: On"
+
+
 func _on_cycle_anim_speed() -> void:
 	_speed_index = (_speed_index + 1) % SPEED_OPTIONS.size()
 	var spd: float = SPEED_OPTIONS[_speed_index]
 	battle_arena.animation_speed_scale = spd
 	slot_machine_panel.set_animation_speed(spd)
 	anim_speed_button.text = SPEED_LABELS[_speed_index]
+	if save_manager != null:
+		save_manager.saved_speed_index = _speed_index
+		if save_manager.auto_save_enabled:
+			save_manager.save_meta_profile()
 	slot_machine_panel.sfx_hooks.play_cue(&"reel_tick", 1.1)
 
 
 func _on_toggle_screen_shake() -> void:
 	battle_arena.reduced_screen_shake = not battle_arena.reduced_screen_shake
 	shake_toggle_button.text = "Shake: Reduced" if battle_arena.reduced_screen_shake else "Shake: On"
+	if save_manager != null:
+		save_manager.saved_reduced_shake = battle_arena.reduced_screen_shake
+		if save_manager.auto_save_enabled:
+			save_manager.save_meta_profile()
 	slot_machine_panel.sfx_hooks.play_cue(&"reel_tick", 0.95)
 
 
@@ -367,7 +450,7 @@ func _on_run_defeated(summary: Dictionary) -> void:
 	outcome_title_label.text = "Defeat"
 	outcome_title_label.add_theme_color_override("font_color", UIPalette.TEXT_HP)
 	outcome_body_label.text = (
-		"Fell on Floor %d, Stage %d/%d (Turn %d).\nEncounters Cleared: %d  |  Gold: %dG"
+		"Fell on Floor %d, Stage %d/%d (Turn %d).\nEncounters Cleared: %d  |  Gold: %dG\nEarned +%d Soul Shards (Total: %d)"
 		% [
 			int(summary.get("floor_number", 1)),
 			int(summary.get("stage_index", 1)),
@@ -375,6 +458,8 @@ func _on_run_defeated(summary: Dictionary) -> void:
 			int(summary.get("turns", 1)),
 			int(summary.get("encounters_cleared", 0)),
 			combat_controller.player_state.gold if combat_controller.player_state != null else 0,
+			int(summary.get("shards_earned", 0)),
+			save_manager.soul_shards if save_manager != null else 0,
 		]
 	)
 	choice_buttons_box.visible = false

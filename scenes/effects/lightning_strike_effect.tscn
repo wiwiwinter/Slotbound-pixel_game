@@ -1,0 +1,40 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/animation/lightning_strike_effect.gd" id="1_script"]
+
+[node name="LightningStrikeEffect" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
+script = ExtResource("1_script")
+
+[node name="MainBolt" type="Line2D" parent="."]
+unique_name_in_owner = true
+width = 5.0
+default_color = Color(0.32, 0.74, 1, 0.95)
+joint_mode = 1
+
+[node name="CoreBolt" type="Line2D" parent="."]
+unique_name_in_owner = true
+width = 2.0
+default_color = Color(0.92, 0.99, 1, 1)
+joint_mode = 1
+
+[node name="ForkBolt" type="Line2D" parent="."]
+unique_name_in_owner = true
+visible = false
+width = 3.0
+default_color = Color(0.58, 0.88, 1, 0.95)
+joint_mode = 1
+
+[node name="ImpactFlash" type="ColorRect" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 0
+offset_right = 28.0
+offset_bottom = 28.0
+mouse_filter = 2
+color = Color(0.82, 0.96, 1, 0.9)
+
+[node name="SparksRoot" type="Node2D" parent="."]
+unique_name_in_owner = true

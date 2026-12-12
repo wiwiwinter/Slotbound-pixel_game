@@ -11,3 +11,19 @@ extends Resource
 @export_range(1.0, 5.0, 0.05) var crit_multiplier: float = 1.5
 @export_range(0, 99) var starting_luck: int = 3
 @export var sprite: Texture2D
+
+@export_group("AI Behavior & Boss Phases")
+@export var behavior_id: StringName = &"skirmisher"
+@export var is_boss: bool = false
+@export_range(0.1, 0.9, 0.05) var boss_phase2_hp_ratio: float = 0.50
+@export var boss_phase2_title: String = "Phase 2: Unchained Rage!"
+@export var boss_phase2_attack_bonus: int = 3
+@export var boss_phase2_block_gain: int = 10
+@export var boss_phase2_regen_gain: int = 0
+
+@export_group("Loot Table")
+@export var gold_bounty_min: int = 11
+@export var gold_bounty_max: int = 15
+@export var preferred_loot_ids: Array[StringName] = []
+@export var preferred_reward_symbol: StringName = &"sword"
+@export_range(0.0, 1.0, 0.05) var relic_drop_chance: float = 0.25

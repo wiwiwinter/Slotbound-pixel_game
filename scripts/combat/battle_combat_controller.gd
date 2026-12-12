@@ -3,6 +3,7 @@ extends Node
 
 signal battle_started(player: CombatantState, enemy: CombatantState)
 signal turn_updated(turn_number: int, enemy_intent: Dictionary)
+signal boss_phase_shifted(phase_info: Dictionary)
 signal round_resolved(
 	spin: SlotSpinResult,
 	player_report: CombatActionReport,
@@ -18,6 +19,7 @@ enum BattlePhase { PLAYER_READY, PLAYER_SPINNING, VICTORY, DEFEAT }
 var player_state: CombatantState
 var enemy_state: CombatantState
 var relic_manager: RelicManager = null
+var prob_config: SlotProbabilityConfig = null
 var rng := RandomNumberGenerator.new()
 
 var phase: BattlePhase = BattlePhase.PLAYER_READY
@@ -46,6 +48,10 @@ func bind_relic_manager(rm: RelicManager) -> void:
 	relic_manager = rm
 
 
+func bind_probability_config(cfg: SlotProbabilityConfig) -> void:
+	prob_config = cfg
+
+
 func start_new_battle(keep_player_gold: bool = true) -> void:
 	if player_state == null:
 		player_state = CombatantState.new(player_stats)
@@ -57,34 +63,30 @@ func start_new_battle(keep_player_gold: bool = true) -> void:
 	else:
 		enemy_state.reset_for_new_battle(false)
 
-	turn_number = 1
-	total_damage_dealt = 0
-	gold_earned_this_battle = 0
-	phase = BattlePhase.PLAYER_READY
-	if relic_manager != null and relic_manager.get_battle_start_block() > 0:
-		player_state.add_block(relic_manager.get_battle_start_block())
-	current_enemy_intent = _build_enemy_intent(turn_number)
-
-	battle_started.emit(player_state, enemy_state)
-	turn_updated.emit(turn_number, current_enemy_intent)
+	_begin_initialized_battle()
 
 
 func start_encounter_battle(target_enemy_stats: CombatStatsData) -> void:
 	if player_state == null:
 		player_state = CombatantState.new(player_stats)
 	else:
-		# Preserve ongoing run HP, stats, and Gold across dungeon stages; clear only turn-scoped guard/buffs.
 		player_state.clear_block()
 		player_state.consume_bonus_crit()
+		player_state.clear_all_statuses()
 
 	if target_enemy_stats != null:
 		enemy_stats = target_enemy_stats
 	enemy_state = CombatantState.new(enemy_stats)
 
+	_begin_initialized_battle()
+
+
+func _begin_initialized_battle() -> void:
 	turn_number = 1
 	total_damage_dealt = 0
 	gold_earned_this_battle = 0
 	phase = BattlePhase.PLAYER_READY
+	_sync_cursed_reels_hazard()
 	if relic_manager != null and relic_manager.get_battle_start_block() > 0:
 		player_state.add_block(relic_manager.get_battle_start_block())
 	current_enemy_intent = _build_enemy_intent(turn_number)
@@ -95,8 +97,8 @@ func start_encounter_battle(target_enemy_stats: CombatStatsData) -> void:
 
 func notify_spin_started() -> void:
 	if phase == BattlePhase.PLAYER_READY:
-		# Expired player guard from the prior round clears as a new spin begins.
 		player_state.clear_block()
+		_sync_cursed_reels_hazard()
 		phase = BattlePhase.PLAYER_SPINNING
 
 
@@ -115,17 +117,21 @@ func resolve_reroll_spin(spin_result: SlotSpinResult) -> void:
 	gold_earned_this_battle += player_report.player_gold_gained
 
 	if not enemy_state.is_alive():
+		_clear_cursed_reels_hazard()
 		phase = BattlePhase.VICTORY
 		round_resolved.emit(spin_result, player_report, null)
 		battle_ended.emit(true, _build_battle_summary(true))
 		return
 
 	if not player_state.is_alive():
+		_clear_cursed_reels_hazard()
 		phase = BattlePhase.DEFEAT
 		round_resolved.emit(spin_result, player_report, null)
 		battle_ended.emit(false, _build_battle_summary(false))
 		return
 
+	_check_boss_phase_shift(player_report)
+	_sync_cursed_reels_hazard()
 	phase = BattlePhase.PLAYER_READY
 	round_resolved.emit(spin_result, player_report, null)
 
@@ -134,7 +140,6 @@ func resolve_spin_turn(spin_result: SlotSpinResult) -> void:
 	if phase == BattlePhase.VICTORY or phase == BattlePhase.DEFEAT:
 		return
 
-	# Ensure stale player block is cleared even if resolve_spin_turn is called directly in tests.
 	if phase == BattlePhase.PLAYER_READY:
 		player_state.clear_block()
 
@@ -145,32 +150,56 @@ func resolve_spin_turn(spin_result: SlotSpinResult) -> void:
 	gold_earned_this_battle += player_report.player_gold_gained
 
 	if not enemy_state.is_alive():
+		_clear_cursed_reels_hazard()
 		phase = BattlePhase.VICTORY
 		round_resolved.emit(spin_result, player_report, null)
 		battle_ended.emit(true, _build_battle_summary(true))
 		return
 
 	if not player_state.is_alive():
+		_clear_cursed_reels_hazard()
 		phase = BattlePhase.DEFEAT
 		round_resolved.emit(spin_result, player_report, null)
 		battle_ended.emit(false, _build_battle_summary(false))
 		return
+
+	_check_boss_phase_shift(player_report)
 
 	var enemy_report := SlotCombatResolver.resolve_enemy_intent(
 		current_enemy_intent, enemy_state, player_state, rng, relic_manager
 	)
 	total_damage_dealt += enemy_report.thorns_damage_to_enemy
+
+	# Process end-of-round status ticks (Regen, Bleed, Poison, duration decay) on both combatants.
+	if enemy_state.is_alive():
+		var enemy_tick := enemy_state.process_turn_end_statuses()
+		total_damage_dealt += int(enemy_tick["dot_damage"])
+		var esum: String = String(enemy_tick["summary"])
+		if not esum.is_empty():
+			enemy_report.combat_log_line += " (%s)" % esum
+
+	if player_state.is_alive() and enemy_state.is_alive():
+		var player_tick := player_state.process_turn_end_statuses()
+		var psum: String = String(player_tick["summary"])
+		if not psum.is_empty():
+			enemy_report.combat_log_line += " [You: %s]" % psum
+
+	_sync_cursed_reels_hazard()
 	round_resolved.emit(spin_result, player_report, enemy_report)
 
 	if not enemy_state.is_alive():
+		_clear_cursed_reels_hazard()
 		phase = BattlePhase.VICTORY
 		battle_ended.emit(true, _build_battle_summary(true))
 		return
 
 	if not player_state.is_alive():
+		_clear_cursed_reels_hazard()
 		phase = BattlePhase.DEFEAT
 		battle_ended.emit(false, _build_battle_summary(false))
 		return
+
+	_check_boss_phase_shift(null)
 
 	turn_number += 1
 	current_enemy_intent = _build_enemy_intent(turn_number)
@@ -178,38 +207,31 @@ func resolve_spin_turn(spin_result: SlotSpinResult) -> void:
 	turn_updated.emit(turn_number, current_enemy_intent)
 
 
+func _check_boss_phase_shift(player_report: CombatActionReport) -> void:
+	if enemy_state == null:
+		return
+	var shift := enemy_state.check_and_trigger_boss_phase2()
+	if bool(shift.get("triggered", false)):
+		current_enemy_intent = _build_enemy_intent(turn_number)
+		if player_report != null:
+			player_report.combat_log_line += " | " + String(shift.get("title", "Phase 2!"))
+		boss_phase_shifted.emit(shift)
+
+
+func _sync_cursed_reels_hazard() -> void:
+	if prob_config == null or player_state == null:
+		return
+	var hex_stacks := player_state.get_status(&"cursed_reels")
+	prob_config.set_temporary_hazard_bonus(6.0 if hex_stacks > 0 else 0.0)
+
+
+func _clear_cursed_reels_hazard() -> void:
+	if prob_config != null:
+		prob_config.set_temporary_hazard_bonus(0.0)
+
+
 func _build_enemy_intent(turn_idx: int) -> Dictionary:
-	var base_atk := enemy_state.attack if enemy_state != null else 7
-	var base_def := enemy_state.defense if enemy_state != null else 4
-	var pattern_step := (turn_idx - 1) % 3
-	match pattern_step:
-		0:
-			return {
-				"id": &"strike",
-				"label": "Strike",
-				"damage": base_atk,
-				"block": 0,
-				"display": "Next: Strike %d" % base_atk,
-			}
-		1:
-			var bash_dmg := maxi(1, base_atk - 2)
-			var bash_blk := maxi(2, base_def)
-			return {
-				"id": &"guard_bash",
-				"label": "Bash",
-				"damage": bash_dmg,
-				"block": bash_blk,
-				"display": "Next: Bash %d +%d Blk" % [bash_dmg, bash_blk],
-			}
-		_:
-			var heavy_dmg := roundi(float(base_atk) * 1.5)
-			return {
-				"id": &"heavy_cleave",
-				"label": "Cleave",
-				"damage": heavy_dmg,
-				"block": 0,
-				"display": "Next: Cleave %d" % heavy_dmg,
-			}
+	return EnemyBehaviorAI.choose_intent(enemy_state, turn_idx)
 
 
 func _build_battle_summary(is_victory: bool) -> Dictionary:

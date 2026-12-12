@@ -141,6 +141,28 @@ text = "Configured Symbol Odds:
 Sword 18%, Shield 15%, Gold 14%, Heart 12%, Lightning 11%, Potion 10%, Skull 9%, Diamond 6%, Wild 5%"
 autowrap_mode = 2
 
+[node name="SettingsRow" type="HBoxContainer" parent="GuideOverlay/GuideCenter/GuideCard/CardVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="AnimSpeedButton" type="Button" parent="GuideOverlay/GuideCenter/GuideCard/CardVBox/SettingsRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 2
+tooltip_text = "Cycle combat and reel animation speed (1x, 1.5x, 2x)"
+text = "Speed: 1x"
+
+[node name="ShakeToggleButton" type="Button" parent="GuideOverlay/GuideCenter/GuideCard/CardVBox/SettingsRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 2
+tooltip_text = "Toggle reduced screen shake for accessibility"
+text = "Shake: On"
+
 [node name="CloseGuideButton" type="Button" parent="GuideOverlay/GuideCenter/GuideCard/CardVBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(120, 44)

@@ -23,6 +23,8 @@ enum LayoutMode { PORTRAIT_COMPACT, PORTRAIT_TABLET, WIDE_SPLIT }
 @onready var guide_overlay: ColorRect = %GuideOverlay
 @onready var guide_card: PanelContainer = %GuideCard
 @onready var guide_body_label: Label = %GuideBodyLabel
+@onready var anim_speed_button: Button = %AnimSpeedButton
+@onready var shake_toggle_button: Button = %ShakeToggleButton
 @onready var close_guide_button: Button = %CloseGuideButton
 
 @onready var outcome_overlay: ColorRect = %OutcomeOverlay
@@ -35,6 +37,9 @@ enum LayoutMode { PORTRAIT_COMPACT, PORTRAIT_TABLET, WIDE_SPLIT }
 
 var current_layout_mode: LayoutMode = LayoutMode.PORTRAIT_COMPACT
 var choice_buttons: Array[Button] = []
+var _speed_index: int = 0
+const SPEED_OPTIONS := [1.0, 1.5, 2.0]
+const SPEED_LABELS := ["Speed: 1x", "Speed: 1.5x", "Speed: 2x"]
 
 
 func _ready() -> void:
@@ -55,10 +60,13 @@ func _ready() -> void:
 
 	top_hud.guide_requested.connect(open_guide)
 	top_hud.inventory_requested.connect(func() -> void: open_inventory(5))
+	anim_speed_button.pressed.connect(_on_cycle_anim_speed)
+	shake_toggle_button.pressed.connect(_on_toggle_screen_shake)
 	close_guide_button.pressed.connect(close_guide)
 	restart_battle_button.pressed.connect(_on_restart_battle_pressed)
 
 	bottom_equipment_bar.bind_inventory(inventory_manager)
+	bottom_equipment_bar.bind_relic_manager(relic_manager)
 	bottom_equipment_bar.inventory_drawer_requested.connect(open_inventory)
 
 	inventory_modal.bind_inventory(inventory_manager)
@@ -83,6 +91,7 @@ func _ready() -> void:
 	slot_machine_panel.bind_relic_manager(relic_manager)
 	slot_machine_panel.reroll_started.connect(_on_slot_reroll_started)
 	combat_controller.bind_relic_manager(relic_manager)
+	combat_controller.bind_probability_config(slot_machine_panel.probability_config)
 
 	progression_controller.bind_inventory(inventory_manager)
 	progression_controller.bind_relic_manager(relic_manager)
@@ -92,6 +101,7 @@ func _ready() -> void:
 
 	combat_controller.battle_started.connect(_on_battle_started)
 	combat_controller.turn_updated.connect(_on_turn_updated)
+	combat_controller.boss_phase_shifted.connect(_on_boss_phase_shifted)
 	combat_controller.round_resolved.connect(_on_round_resolved)
 	combat_controller.battle_ended.connect(_on_battle_ended)
 
@@ -179,12 +189,28 @@ func _on_item_consumed(_item: ItemData, summary_text: String) -> void:
 func open_guide() -> void:
 	_refresh_guide_odds_text()
 	guide_overlay.visible = true
+	UIMotion.pop_in(guide_card)
 	close_guide_button.grab_focus()
 
 
 func close_guide() -> void:
 	guide_overlay.visible = false
 	top_hud.guide_button.grab_focus()
+
+
+func _on_cycle_anim_speed() -> void:
+	_speed_index = (_speed_index + 1) % SPEED_OPTIONS.size()
+	var spd: float = SPEED_OPTIONS[_speed_index]
+	battle_arena.animation_speed_scale = spd
+	slot_machine_panel.set_animation_speed(spd)
+	anim_speed_button.text = SPEED_LABELS[_speed_index]
+	slot_machine_panel.sfx_hooks.play_cue(&"reel_tick", 1.1)
+
+
+func _on_toggle_screen_shake() -> void:
+	battle_arena.reduced_screen_shake = not battle_arena.reduced_screen_shake
+	shake_toggle_button.text = "Shake: Reduced" if battle_arena.reduced_screen_shake else "Shake: On"
+	slot_machine_panel.sfx_hooks.play_cue(&"reel_tick", 0.95)
 
 
 func _on_slot_spin_started() -> void:
@@ -270,6 +296,7 @@ func _on_modal_choices_ready(
 			btn.visible = false
 
 	outcome_overlay.visible = true
+	UIMotion.pop_in(outcome_card)
 	if first_focus_btn != null:
 		first_focus_btn.grab_focus()
 
@@ -316,6 +343,7 @@ func _on_run_defeated(summary: Dictionary) -> void:
 	restart_battle_button.text = "Start New Run"
 	battle_arena.set_combat_banner("Run Ended on Floor %d" % int(summary.get("floor_number", 1)))
 	outcome_overlay.visible = true
+	UIMotion.pop_in(outcome_card)
 	restart_battle_button.grab_focus()
 
 
@@ -339,15 +367,36 @@ func _on_turn_updated(turn_num: int, enemy_intent: Dictionary) -> void:
 	_sync_hud_and_arena()
 
 
+func _on_boss_phase_shifted(phase_info: Dictionary) -> void:
+	slot_machine_panel.sfx_hooks.play_cue(&"skull_omen", 0.88)
+	battle_arena.set_enemy_intent_text(
+		String(combat_controller.current_enemy_intent.get("display", "Next: Strike"))
+	)
+	_sync_hud_and_arena()
+	battle_arena.play_boss_phase_transition(String(phase_info.get("title", "Boss Phase 2!")))
+
+
 func _on_round_resolved(
-	_spin: SlotSpinResult,
+	spin: SlotSpinResult,
 	player_report: CombatActionReport,
 	enemy_report: CombatActionReport
 ) -> void:
 	if player_report != null and player_report.bonus_holds_restored > 0:
 		slot_machine_panel.grant_bonus_holds(player_report.bonus_holds_restored)
+	if enemy_report != null and enemy_report.bonus_holds_restored < 0:
+		slot_machine_panel.drain_hold_charges(-enemy_report.bonus_holds_restored)
 	_sync_hud_and_arena()
-	battle_arena.play_exchange_feedback(player_report, enemy_report)
+	slot_machine_panel.show_combat_outcome_cue(player_report)
+	if (
+		(player_report != null and not player_report.jackpot_name.is_empty())
+		or (spin != null and spin.combo_type == SlotSpinResult.ComboType.JACKPOT_WILD)
+	):
+		slot_machine_panel.play_jackpot_glow()
+	var enemy_defeated := (
+		combat_controller.enemy_state != null
+		and not combat_controller.enemy_state.is_alive()
+	)
+	battle_arena.play_exchange_feedback(player_report, enemy_report, enemy_defeated, spin)
 
 	if player_report != null and not player_report.sfx_cue.is_empty():
 		slot_machine_panel.sfx_hooks.play_cue(player_report.sfx_cue)
@@ -417,6 +466,7 @@ func _on_battle_ended(is_victory: bool, summary: Dictionary) -> void:
 		battle_arena.set_combat_banner("Defeat! %s fell in battle" % summary.get("player_name", "Hero"))
 
 	outcome_overlay.visible = true
+	UIMotion.pop_in(outcome_card)
 	restart_battle_button.grab_focus()
 
 
@@ -438,10 +488,12 @@ func _sync_hud_only() -> void:
 	var p := combat_controller.player_state
 	if p != null:
 		top_hud.update_combat_stats(p.gold, p.current_hp, p.max_hp, p.block, p.luck)
+		top_hud.update_player_statuses(p)
 
 
 func _sync_hud_and_arena() -> void:
 	_sync_hud_only()
+	slot_machine_panel.refresh_symbol_boost_indicators()
 	if not progression_enabled or progression_controller.step == RunProgressionController.RunStep.IN_COMBAT:
 		battle_arena.refresh_vitals(combat_controller.player_state, combat_controller.enemy_state)
 	else:
@@ -471,14 +523,11 @@ func _refresh_guide_odds_text() -> void:
 		]
 	guide_body_label.text = (
 		stats_line
-		+ "Symbol Odds:\n"
+		+ "Symbol Roles (+ = boosted by gear/relics):\n"
+		+ SymbolGuide.build_paytable_text(cfg)
+		+ "\n\nLive Odds:\n"
 		+ ", ".join(odds_parts)
-		+ "\n\nCombat Outcomes (3x / 2x / Mixed):\n"
-		+ "- Sword: Physical strike.  Lightning: High-crit shock (3x = 100% Crit).\n"
-		+ "- Diamond: Heavy burst + Gold.  Shield: Defensive Block.\n"
-		+ "- Heart: Heal HP.  Potion: Heal + Block + Next-Atk Crit Buff.\n"
-		+ "- Gold: Coins + light poke.  Wild: Substitutes / 3x Jackpot.\n"
-		+ "- Skull: Piercing self-curse (2x = -5 HP, 3x = -10 HP & breaks Block)."
+		+ "\n\nTip: Tap any symbol on the reels to inspect its effect."
 	)
 
 

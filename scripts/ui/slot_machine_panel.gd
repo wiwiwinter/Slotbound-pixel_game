@@ -12,8 +12,8 @@ enum ViewState { LOADING, READY, EMPTY, ERROR }
 const MAX_SIMULTANEOUS_HOLDS := 2
 
 @export var probability_config: SlotProbabilityConfig
-@export var first_reel_spin_time: float = 0.18
-@export var reel_stop_stagger: float = 0.06
+@export var first_reel_spin_time: float = 0.22
+@export var reel_stop_stagger: float = 0.09
 
 @onready var header_bar: PanelContainer = %CabinetHeader
 @onready var charges_tag: Label = %ReelsTag
@@ -23,6 +23,7 @@ const MAX_SIMULTANEOUS_HOLDS := 2
 @onready var hold_row: HBoxContainer = %HoldRow
 @onready var hold_buttons: Array[Button] = [%HoldBtn0, %HoldBtn1, %HoldBtn2]
 @onready var lever_button: Button = %LeverButton
+@onready var lever_animation: LeverAnimation = %LeverAnimation
 @onready var spin_button: Button = %SpinButton
 @onready var reroll_button: Button = %RerollButton
 @onready var readout_panel: PanelContainer = %ReadoutPanel
@@ -49,6 +50,7 @@ var _current_leading_reel: int = -1
 var _focus_restore_target: Control = null
 var _next_stop_reel_idx: int = -1
 var _stop_delay_remaining: float = 0.0
+var _combo_flash_tween: Tween
 
 
 func _ready() -> void:
@@ -82,26 +84,50 @@ func _apply_styles() -> void:
 	)
 	_refresh_reel_column_borders()
 
-	var spin_normal := UIPalette.make_pixel_box(UIPalette.ACCENT_CRIMSON, UIPalette.BORDER_IRON_DARK, 2, 2, 8, 6)
+	var spin_normal := UIPalette.make_pixel_box(UIPalette.ACCENT_CRIMSON, UIPalette.FOCUS_GOLD, 2, 2, 8, 6)
 	var spin_hover := UIPalette.make_pixel_box(UIPalette.ACCENT_CRIMSON_HOVER, UIPalette.FOCUS_GOLD, 2, 2, 8, 6)
 	var spin_pressed := UIPalette.make_pixel_box(UIPalette.ACCENT_CRIMSON_PRESSED, UIPalette.BORDER_IRON_DARK, 2, 2, 8, 6)
+	var spin_disabled := UIPalette.make_pixel_box(UIPalette.BG_CABINET_RECESSED, UIPalette.BORDER_IRON_LIGHT, 2, 2, 8, 6)
 	spin_button.add_theme_stylebox_override("normal", spin_normal)
 	spin_button.add_theme_stylebox_override("hover", spin_hover)
 	spin_button.add_theme_stylebox_override("pressed", spin_pressed)
+	spin_button.add_theme_stylebox_override("disabled", spin_disabled)
 	spin_button.add_theme_color_override("font_color", UIPalette.TEXT_ON_CRIMSON)
+	spin_button.add_theme_color_override("font_disabled_color", UIPalette.TEXT_MUTED)
 
 	readout_panel.add_theme_stylebox_override(
 		"panel",
 		UIPalette.make_pixel_box(UIPalette.BG_CABINET_RECESSED, UIPalette.BORDER_IRON_DARK, 1, 0, 6, 3)
 	)
+	_apply_lever_button_styles()
 	charges_tag.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	status_tag.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
+
+
+func _apply_lever_button_styles() -> void:
+	# Push LeverButton's caption below the 92px rotating LeverAnimation housing.
+	for state_name in ["normal", "hover", "pressed", "disabled"]:
+		var bg := UIPalette.TAB_STONE_IDLE
+		var border := UIPalette.BORDER_IRON_DARK
+		if state_name == "hover":
+			bg = UIPalette.TAB_STONE_HOVER
+			border = UIPalette.FOCUS_GOLD
+		elif state_name == "pressed":
+			bg = UIPalette.BG_HUD
+		elif state_name == "disabled":
+			bg = UIPalette.BG_CABINET_RECESSED
+			border = UIPalette.BORDER_IRON_LIGHT
+		var box := UIPalette.make_pixel_box(bg, border, 2, 2, 2, 4)
+		box.content_margin_top = 96.0
+		lever_button.add_theme_stylebox_override(state_name, box)
 
 
 func _connect_signals() -> void:
 	lever_button.pressed.connect(func() -> void: request_spin(lever_button))
 	spin_button.pressed.connect(func() -> void: request_spin(spin_button))
 	reroll_button.pressed.connect(func() -> void: request_reroll(reroll_button))
+	if lever_animation != null:
+		lever_animation.pull_impacted.connect(_on_lever_pull_impacted)
 	for idx in range(hold_buttons.size()):
 		hold_buttons[idx].pressed.connect(func() -> void: toggle_reel_hold(idx))
 	for idx in range(reel_controllers.size()):
@@ -109,6 +135,7 @@ func _connect_signals() -> void:
 		rc.reel_index = idx
 		rc.reel_ticked.connect(_on_reel_ticked)
 		rc.reel_stopped.connect(_on_single_reel_stopped)
+		rc.symbol_tapped.connect(_on_reel_symbol_tapped)
 
 
 func _initialize_reels() -> void:
@@ -128,6 +155,77 @@ func _initialize_reels() -> void:
 		reel_controllers[col_idx].setup_initial_window(win, probability_config, rng)
 
 
+func refresh_symbol_boost_indicators() -> void:
+	for rc in reel_controllers:
+		rc.refresh_boost_indicators()
+
+
+func show_symbol_tooltip(reel_idx: int, row_idx: int = 1) -> void:
+	if reel_idx < 0 or reel_idx >= reel_controllers.size():
+		return
+	var win := reel_controllers[reel_idx].current_window
+	if row_idx < 0 or row_idx >= win.size():
+		return
+	var sym := win[row_idx]
+	if sym == null:
+		return
+	status_tag.text = SymbolGuide.get_role(sym.symbol_id)
+	status_tag.add_theme_color_override("font_color", SymbolGuide.get_role_color(status_tag.text))
+	readout_label.text = SymbolGuide.describe(sym, probability_config)
+	readout_label.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
+
+
+func _on_reel_symbol_tapped(reel_idx: int, row_idx: int, _symbol: SlotSymbolData) -> void:
+	if is_spinning:
+		return
+	show_symbol_tooltip(reel_idx, row_idx)
+	sfx_hooks.play_cue(&"reel_tick", 1.12)
+
+
+func show_combat_outcome_cue(player_report: CombatActionReport) -> void:
+	if player_report == null:
+		return
+	if not player_report.jackpot_name.is_empty():
+		status_tag.text = "JACKPOT!"
+		status_tag.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+	elif player_report.was_critical_hit:
+		status_tag.text = "CRITICAL!"
+		status_tag.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+	elif player_report.player_self_damage > 0:
+		status_tag.text = "CURSED!"
+		status_tag.add_theme_color_override("font_color", UIPalette.TEXT_HP)
+	elif player_report.player_healed > 0:
+		status_tag.text = "HEALED"
+		status_tag.add_theme_color_override("font_color", Color("#9BE3A8"))
+	elif player_report.player_block_gained > 0 and player_report.enemy_hp_lost == 0:
+		status_tag.text = "DEFENDED"
+		status_tag.add_theme_color_override("font_color", UIPalette.TEXT_MANA)
+
+
+func set_animation_speed(speed_mult: float) -> void:
+	var s := clampf(speed_mult, 0.5, 3.0)
+	first_reel_spin_time = 0.22 / s
+	reel_stop_stagger = 0.09 / s
+	for rc in reel_controllers:
+		rc.spin_speed_px = 560.0 * s
+		rc.stop_speed_px = 460.0 * s
+
+
+func play_jackpot_glow() -> void:
+	if not is_inside_tree():
+		return
+	if _combo_flash_tween != null and _combo_flash_tween.is_valid():
+		_combo_flash_tween.kill()
+	var gold_glow := Color(1.30, 1.22, 0.85, 1.0)
+	reel_well.modulate = gold_glow
+	header_bar.modulate = gold_glow
+	readout_panel.modulate = gold_glow
+	_combo_flash_tween = create_tween()
+	_combo_flash_tween.tween_property(reel_well, "modulate", Color.WHITE, 0.32)
+	_combo_flash_tween.parallel().tween_property(header_bar, "modulate", Color.WHITE, 0.32)
+	_combo_flash_tween.parallel().tween_property(readout_panel, "modulate", Color.WHITE, 0.32)
+
+
 func set_rng_seed(seed_value: int) -> void:
 	rng.seed = seed_value
 
@@ -143,6 +241,21 @@ func grant_bonus_holds(amount: int) -> void:
 	if amount > 0:
 		hold_charges += amount
 		_refresh_manipulation_controls()
+
+
+func drain_hold_charges(amount: int) -> int:
+	if amount <= 0 or hold_charges <= 0:
+		return 0
+	var drained := mini(amount, hold_charges)
+	hold_charges = maxi(0, hold_charges - drained)
+	# Unstage rightmost held reels if remaining hold_charges are below staged count.
+	for idx in range(held_reels.size() - 1, -1, -1):
+		if get_staged_hold_count() <= hold_charges:
+			break
+		if held_reels[idx]:
+			held_reels[idx] = false
+	_refresh_manipulation_controls()
+	return drained
 
 
 func get_staged_hold_count() -> int:
@@ -218,6 +331,9 @@ func _start_spin_sequence(source_control: Control, as_reroll: bool) -> bool:
 	_update_charges_label(0)
 
 	sfx_hooks.play_cue(&"lever_pull", 1.15 if as_reroll else 1.0)
+	if lever_animation != null:
+		lever_animation.play_pull_animation(as_reroll)
+	_set_combo_frame_highlight("none")
 	if as_reroll:
 		reroll_started.emit()
 	else:
@@ -261,6 +377,16 @@ func finish_spin_immediately() -> void:
 	for rc in reel_controllers:
 		if rc.is_busy():
 			rc.force_instant_stop()
+
+
+func _on_lever_pull_impacted() -> void:
+	# Subtle mechanical cabinet thump when the lever hits bottom stop.
+	if not is_inside_tree() or reel_well == null:
+		return
+	reel_well.pivot_offset = reel_well.size * 0.5
+	reel_well.scale = Vector2(1.01, 0.98)
+	var tw := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(reel_well, "scale", Vector2.ONE, 0.11)
 
 
 func _on_reel_ticked(reel_idx: int) -> void:
@@ -324,7 +450,7 @@ func _apply_result_presentation(result: SlotSpinResult) -> void:
 		var mode := "none"
 		if result.winning_reel_indices.has(col_idx):
 			mode = "hazard" if result.is_hazard_outcome else "win"
-		reel_controllers[col_idx].set_payline_highlight(mode)
+		reel_controllers[col_idx].play_payline_highlight_animation(mode)
 
 	readout_label.text = result.summary_text
 
@@ -332,18 +458,53 @@ func _apply_result_presentation(result: SlotSpinResult) -> void:
 		SlotSpinResult.ComboType.JACKPOT_WILD, SlotSpinResult.ComboType.THREE_OF_A_KIND:
 			status_tag.text = "3x Match!"
 			status_tag.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+			_set_combo_frame_highlight("win")
 			sfx_hooks.play_cue(&"win_triple")
 		SlotSpinResult.ComboType.PAIR:
 			status_tag.text = "Pair Match"
 			status_tag.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+			_set_combo_frame_highlight("win")
 			sfx_hooks.play_cue(&"win_pair")
 		SlotSpinResult.ComboType.HAZARD_TRIPLE, SlotSpinResult.ComboType.HAZARD_PAIR:
 			status_tag.text = "Skull Omen"
 			status_tag.add_theme_color_override("font_color", UIPalette.TEXT_HP)
+			_set_combo_frame_highlight("hazard")
 			sfx_hooks.play_cue(&"skull_omen")
 		_:
 			status_tag.text = "No Match"
 			status_tag.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
+			_set_combo_frame_highlight("none")
+
+
+func _set_combo_frame_highlight(mode: String) -> void:
+	if _combo_flash_tween != null and _combo_flash_tween.is_valid():
+		_combo_flash_tween.kill()
+	var well_border := UIPalette.BORDER_IRON_DARK
+	var readout_border := UIPalette.BORDER_IRON_DARK
+	if mode == "win":
+		well_border = UIPalette.FOCUS_GOLD
+		readout_border = UIPalette.FOCUS_GOLD
+	elif mode == "hazard":
+		well_border = UIPalette.ACCENT_CRIMSON_HOVER
+		readout_border = UIPalette.ACCENT_CRIMSON_HOVER
+	reel_well.add_theme_stylebox_override(
+		"panel",
+		UIPalette.make_pixel_box(UIPalette.BG_CABINET_RECESSED, well_border, 2, 0, 4, 4)
+	)
+	readout_panel.add_theme_stylebox_override(
+		"panel",
+		UIPalette.make_pixel_box(UIPalette.BG_CABINET_RECESSED, readout_border, 1, 0, 6, 3)
+	)
+	if mode != "none" and is_inside_tree():
+		var flash := Color(1.22, 1.18, 1.0, 1.0) if mode == "win" else Color(1.22, 0.82, 0.82, 1.0)
+		readout_panel.modulate = flash
+		header_bar.modulate = flash
+		_combo_flash_tween = create_tween()
+		_combo_flash_tween.tween_property(readout_panel, "modulate", Color.WHITE, 0.22)
+		_combo_flash_tween.parallel().tween_property(header_bar, "modulate", Color.WHITE, 0.22)
+	else:
+		readout_panel.modulate = Color.WHITE
+		header_bar.modulate = Color.WHITE
 
 
 func _refresh_reel_column_borders() -> void:
@@ -417,7 +578,7 @@ func set_view_state(state: ViewState, message: String = "") -> void:
 		ViewState.READY:
 			if last_result == null:
 				status_tag.text = "Ready"
-				readout_label.text = "Tap Spin Reels, Hold reels, or Reroll the payline."
+				readout_label.text = "Tap any symbol to inspect it, or press Spin Reels."
 			else:
 				readout_label.text = last_result.summary_text
 		ViewState.LOADING:

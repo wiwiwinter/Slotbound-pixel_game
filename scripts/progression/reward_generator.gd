@@ -8,7 +8,8 @@ static func generate_combat_rewards(
 	rng: RandomNumberGenerator,
 	count: int = 3,
 	catalog: ItemCatalog = null,
-	relic_mgr: RelicManager = null
+	relic_mgr: RelicManager = null,
+	defeated_enemy: CombatStatsData = null
 ) -> Array[Dictionary]:
 	var tier_bonus := 0
 	if enc_type == EncounterNodeData.EncounterType.ELITE:
@@ -30,8 +31,16 @@ static func generate_combat_rewards(
 		{"id": &"lightning", "name": "Lightning"},
 		{"id": &"diamond", "name": "Diamond"},
 		{"id": &"shield", "name": "Shield"},
+		{"id": &"heart", "name": "Heart"},
+		{"id": &"potion", "name": "Potion"},
+		{"id": &"gold", "name": "Gold"},
 	]
 	var sym_pick: Dictionary = fav_symbols[rng.randi_range(0, fav_symbols.size() - 1)]
+	if defeated_enemy != null and not defeated_enemy.preferred_reward_symbol.is_empty():
+		for entry in fav_symbols:
+			if entry["id"] == defeated_enemy.preferred_reward_symbol:
+				sym_pick = entry
+				break
 
 	var pool: Array[Dictionary] = [
 		{
@@ -94,7 +103,14 @@ static func generate_combat_rewards(
 			min_rar = ItemData.Rarity.UNCOMMON
 		elif enc_type == EncounterNodeData.EncounterType.BOSS:
 			min_rar = ItemData.Rarity.RARE
-		var dropped := catalog.roll_loot_item(rng, min_rar, true)
+		var dropped: ItemData = null
+		if defeated_enemy != null and not defeated_enemy.preferred_loot_ids.is_empty() and rng.randf() < 0.80:
+			var pick_id := defeated_enemy.preferred_loot_ids[
+				rng.randi_range(0, defeated_enemy.preferred_loot_ids.size() - 1)
+			]
+			dropped = catalog.get_item(pick_id)
+		if dropped == null:
+			dropped = catalog.roll_loot_item(rng, min_rar, true)
 		if dropped != null:
 			selected.append({
 				"id": &"item_drop",
@@ -110,10 +126,15 @@ static func generate_combat_rewards(
 
 	var target := mini(count, pool.size() + selected.size())
 	if relic_mgr != null and selected.size() < target:
+		var drop_chance := 0.25
+		if defeated_enemy != null:
+			drop_chance = defeated_enemy.relic_drop_chance
+		elif enc_type == EncounterNodeData.EncounterType.ELITE or enc_type == EncounterNodeData.EncounterType.BOSS:
+			drop_chance = 1.0
 		var offer_relic := (
 			enc_type == EncounterNodeData.EncounterType.ELITE
 			or enc_type == EncounterNodeData.EncounterType.BOSS
-			or rng.randf() < 0.25
+			or rng.randf() < drop_chance
 		)
 		if offer_relic:
 			var min_rel_rar := ItemData.Rarity.RARE if enc_type == EncounterNodeData.EncounterType.BOSS else ItemData.Rarity.UNCOMMON

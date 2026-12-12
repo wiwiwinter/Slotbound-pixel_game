@@ -1,0 +1,187 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/animation/lever_animation.gd" id="1_script"]
+
+[node name="LeverAnimation" type="Control"]
+custom_minimum_size = Vector2(44, 92)
+layout_mode = 3
+anchors_preset = 0
+offset_right = 44.0
+offset_bottom = 92.0
+mouse_filter = 2
+script = ExtResource("1_script")
+
+[node name="MountOutline" type="ColorRect" parent="."]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 36.0
+offset_right = 11.0
+offset_bottom = 56.0
+mouse_filter = 2
+color = Color(0.0705882, 0.0509804, 0.0862745, 1)
+
+[node name="MountBody" type="ColorRect" parent="MountOutline"]
+layout_mode = 0
+offset_left = 1.0
+offset_top = 2.0
+offset_right = 9.0
+offset_bottom = 18.0
+mouse_filter = 2
+color = Color(0.329412, 0.27451, 0.368627, 1)
+
+[node name="MountShine" type="ColorRect" parent="MountOutline"]
+layout_mode = 0
+offset_left = 2.0
+offset_top = 3.0
+offset_right = 7.0
+offset_bottom = 6.0
+mouse_filter = 2
+color = Color(0.62, 0.56, 0.68, 1)
+
+[node name="BracketOutline" type="ColorRect" parent="."]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 42.0
+offset_right = 31.0
+offset_bottom = 50.0
+mouse_filter = 2
+color = Color(0.0705882, 0.0509804, 0.0862745, 1)
+
+[node name="BracketMetal" type="ColorRect" parent="BracketOutline"]
+layout_mode = 0
+offset_left = 1.0
+offset_top = 2.0
+offset_right = 21.0
+offset_bottom = 6.0
+mouse_filter = 2
+color = Color(0.76, 0.78, 0.82, 1)
+
+[node name="BracketHighlight" type="ColorRect" parent="BracketOutline"]
+layout_mode = 0
+offset_left = 1.0
+offset_top = 2.0
+offset_right = 20.0
+offset_bottom = 3.0
+mouse_filter = 2
+color = Color(0.96, 0.97, 0.99, 1)
+
+[node name="StemOutline" type="ColorRect" parent="."]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 23.0
+offset_top = 18.0
+offset_right = 31.0
+offset_bottom = 50.0
+mouse_filter = 2
+color = Color(0.0705882, 0.0509804, 0.0862745, 1)
+
+[node name="StemMetal" type="ColorRect" parent="StemOutline"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 2.0
+offset_top = 2.0
+offset_right = -2.0
+offset_bottom = -2.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.76, 0.78, 0.82, 1)
+
+[node name="StemShine" type="ColorRect" parent="StemOutline"]
+layout_mode = 1
+anchors_preset = 9
+anchor_bottom = 1.0
+offset_left = 2.0
+offset_top = 2.0
+offset_right = 4.0
+offset_bottom = -2.0
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.96, 0.97, 0.99, 1)
+
+[node name="ArmPivot" type="Control" parent="."]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 27.0
+offset_top = 46.0
+offset_right = 27.0
+offset_bottom = 46.0
+mouse_filter = 2
+
+[node name="KnobGroup" type="Control" parent="."]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 19.0
+offset_top = 8.0
+offset_right = 35.0
+offset_bottom = 24.0
+pivot_offset = Vector2(8, 8)
+mouse_filter = 2
+
+[node name="KnobOutlineTop" type="ColorRect" parent="KnobGroup"]
+layout_mode = 0
+offset_left = 2.0
+offset_top = 0.0
+offset_right = 14.0
+offset_bottom = 16.0
+mouse_filter = 2
+color = Color(0.0705882, 0.0509804, 0.0862745, 1)
+
+[node name="KnobOutlineMid" type="ColorRect" parent="KnobGroup"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 2.0
+offset_right = 16.0
+offset_bottom = 14.0
+mouse_filter = 2
+color = Color(0.0705882, 0.0509804, 0.0862745, 1)
+
+[node name="KnobBody" type="ColorRect" parent="KnobGroup"]
+layout_mode = 0
+offset_left = 2.0
+offset_top = 2.0
+offset_right = 14.0
+offset_bottom = 14.0
+mouse_filter = 2
+color = Color(0.84, 0.22, 0.28, 1)
+
+[node name="KnobShade" type="ColorRect" parent="KnobGroup"]
+layout_mode = 0
+offset_left = 2.0
+offset_top = 10.0
+offset_right = 14.0
+offset_bottom = 14.0
+mouse_filter = 2
+color = Color(0.48, 0.09, 0.16, 1)
+
+[node name="KnobHighlight" type="ColorRect" parent="KnobGroup"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 4.0
+offset_top = 3.0
+offset_right = 9.0
+offset_bottom = 7.0
+mouse_filter = 2
+color = Color(1, 0.72, 0.76, 1)
+
+[node name="KnobSpec" type="ColorRect" parent="KnobGroup"]
+layout_mode = 0
+offset_left = 5.0
+offset_top = 4.0
+offset_right = 7.0
+offset_bottom = 6.0
+mouse_filter = 2
+color = Color(1, 0.98, 0.96, 1)
+
+[node name="ImpactFlash" type="ColorRect" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 0
+offset_left = 15.0
+offset_top = 66.0
+offset_right = 39.0
+offset_bottom = 86.0
+mouse_filter = 2
+color = Color(1, 0.92, 0.62, 1)

@@ -1,5 +1,37 @@
 # SLOTBOUND Development Log
 
+## UI/UX & Combat Animation Overhaul (Stages 1 to 5, Completed: 2026-12-12)
+
+### Completed Features
+- **Stage 1 (UI Clarity & Visual Hierarchy):** Rebuilt `TopHud` with a prominent Player HP progress bar, explicit text labels (`FLOOR`, `HP`, `Gold`, `Block`, `Fight`, `Boss`, `Bag`, `Help`), and live player status badges; simplified `BattleArena` with green `YOU:` hero vs crimson enemy cards and 2x integer pixel sprites; added tap-to-inspect symbol tooltips (`SymbolGuide`), gold `+` boosted-symbol indicators on reels, readable bottom action bar labels (`Acc1`, `Acc2`, `Relics: N`), and subtle `UIMotion.pop_in()` modal transitions.
+- **Stage 2 (Slot Machine Animation):** Built reusable arcade L-bracket `LeverAnimation` (`scenes/slot_machine/lever_animation.tscn`) with upward anticipation, weighted downward sweep past the horizontal mount, bottom-stop impact flash, and spring-back recoil; added 3D cylindrical drum shading bands, spinning vertical pixel speed-streaks, weighted `3px` clunk + `1px` rebound sequential stops, cabinet pull recoil, and gold/crimson win-frame flashes.
+- **Stage 3 (Physical Combat):** Created reusable `SwordSlashEffect` (`scenes/effects/sword_slash_effect.tscn`) and lane-staggered `DamageNumber` (`scenes/effects/damage_number.tscn`) scenes; wired `VfxLayer`, auto-fading `CombatSummaryPanel`, player anticipation backswing -> forward sword lunge -> traveling slash arc + pixel sparks -> enemy white flash/knockback/death collapse, and arena screen shake.
+- **Stage 4 (Magic, Critical, Defense, Healing, Gold, & Jackpot Effects):** Built reusable `LightningStrikeEffect` (jagged cyan/white arc + sky fork on 3x + electric sparks), `CriticalHitEffect` (controlled hit-stop pause + `CRITICAL!` starburst + stronger shake), `HealingEffect` (rising green/gold heal aura + blue shield barrier mode), and `JackpotEffect` (`JACKPOT!` celebration + coin-burst particles + golden slot cabinet glow).
+- **Stage 5 (Final Polish & Accessibility):** Added `Speed: 1x / 1.5x / 2x` animation speed cycling and `Shake: On / Reduced` accessibility toggles inside the Help modal (`>=44px` touch targets), smooth `TopHud` HP bar transitions, Gold counter gain pop, and non-overlapping VFX label layering verified across `360x640`, `360x780`, `768x1024`, and `960x540`.
+- **Automated Verification:** Added `test_stage1_ui_clarity.gd`, `test_stage2_slot_animation.gd`, `test_stage3_physical_combat.gd`, and `test_stage4_stage5_effects_polish.gd`; all 11 test suites pass with 0 failures and 0 leaked instances.
+
+---
+
+## Phase 7: Enemies and Boss System (Completed: 2026-12-12)
+
+### Completed Features
+- **Expanded Enemy Roster (`assets/sprites/characters/`, `resources/combat/`):** Added 4 new pixel-art enemy and boss sprites and `.tres` combat definitions (`Venom Scorpion`, `Crypt Boneguard`, `Hexweaver Archon`, and Floor 2 Boss `Gilded Automaton`), expanding the dungeon roster to 10 distinct archetypes (5 Normals, 3 Elites, 2 Bosses rotating by floor).
+- **Unique AI Behaviors & Boss Mechanics (`scripts/combat/enemy_behavior_ai.gd`):** Implemented 10 distinct AI turn-intent rotations featuring multi-hit strikes (`Twin Fangs x2`, `Twin Sabers x2`, `Arcane Barrage x2`, `Jackpot Laser x3`), self-healing siphons (`Soul Siphon`, `Blood Tithe`, `Void Aegis`), carapace/bulwark fortifications, and slot-machine Hold-charge draining (`Reel Jinx`, `Soul Shackle`, `Magnetic Clamp`).
+- **Multi-Phase Boss Encounters (`combat_stats_data.gd`, `combatant_state.gd`, `battle_combat_controller.gd`):** Added automatic Boss Phase 2 transitions (`<= 50%` Max HP) for `Skullvault Warden` (*Undying Rage*) and `Gilded Automaton` (*Jackpot Overdrive*), granting Phase 2 Attack/Block/Regen surges, cleansing 1 negative status, emitting `boss_phase_shifted`, and unlocking escalated Phase 2 move sets (`Skullstorm`, `Doomcleave x2`, `Cataclysm`, `Jackpot Laser x3`, `Magnetic Clamp`, `Meltdown`).
+- **Combat Status Effects & Cursed Reels (`combatant_state.gd`, `slot_combat_resolver.gd`, `slot_probability_config.gd`):** Implemented 6 stack/duration status effects (`Bleed` and `Poison` piercing end-of-turn DoTs, `Weakened` `-25%` outgoing damage, `Vulnerable` `+30%` incoming damage, `Regen` end-of-turn healing, and `Cursed Reels` `+6.0` temporary `Skull` hazard weight), plus player combo applications (`3x Sword -> +3 Bleed`, `3x Lightning -> +2 Vulnerable`, `3x Heart -> +2 Regen`, and `Potion -> negative status cleanse`).
+- **Enemy Animations & Status HUD Badges (`battle_arena.tscn`, `battle_arena.gd`, `slot_machine_panel.gd`, `battle_screen.gd`):** Wrapped combatant sprites inside fixed `48x40` `Control` slots for layout-safe event-driven `Tween` animations (spawn slide-in, attack lunges, cast/guard hops, hit knockback flashes, Boss Phase 2 scale/gold tremors, and defeat collapse), added inline `BLD`/`PSN`/`WKN`/`VLN`/`RGN`/`HEX` status badges and `[P2]` Boss card styling, and wired live `drain_hold_charges()` handling.
+- **Enemy-Specific Loot Tables (`combat_stats_data.gd`, `dungeon_generator.gd`, `reward_generator.gd`, `run_progression_controller.gd`):** Configured per-enemy Gold bounty ranges, `preferred_loot_ids`, `preferred_reward_symbol`, and `relic_drop_chance` so post-combat item drops, symbol weight upgrades, and Boss Rare+ relic rewards correspond to defeated enemy types.
+- **Automated Phase 7 Verification:** Added `test/test_phase7_enemies_bosses.gd` verifying all 10 enemy definitions, AI behavior rotations, status effect math and `Cursed Reels` probability shifts, Boss Phase 2 transitions, themed loot table drops, and live `360x640` UI status badges, Hold drains, and settled sprite animations.
+
+### Known Issues
+- None blocking Phase 7.
+
+### Pending Tasks (Upcoming Phases)
+- **Phase 8 (Shop and Economy):** Dedicated Merchant shop UI, randomized shop inventories, buying and selling equipment/consumables/relics, configurable item prices and gold rewards, shop upgrades, and economy balancing.
+- **Phase 9 to Phase 11:** Persistent save system & hub meta-progression, final art/audio polish, and Android export optimization.
+
+---
+
 ## Phase 6: Relics and Slot Machine Manipulation (Completed: 2026-12-11)
 
 ### Completed Features

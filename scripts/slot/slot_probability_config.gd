@@ -12,6 +12,7 @@ var _equipment_weight_modifiers: Dictionary = {}
 var _relic_weight_modifiers: Dictionary = {}
 var _weight_overrides: Dictionary = {}
 var _active_luck_points: int = BASELINE_LUCK
+var _temporary_hazard_bonus: float = 0.0
 
 
 func get_symbol_by_id(symbol_id: StringName) -> SlotSymbolData:
@@ -62,12 +63,25 @@ func get_luck_points() -> int:
 	return _active_luck_points
 
 
+func set_temporary_hazard_bonus(bonus_weight: float) -> void:
+	_temporary_hazard_bonus = maxf(0.0, bonus_weight)
+
+
 func reset_runtime_modifiers() -> void:
 	_flat_weight_modifiers.clear()
 	_equipment_weight_modifiers.clear()
 	_relic_weight_modifiers.clear()
 	_weight_overrides.clear()
 	_active_luck_points = BASELINE_LUCK
+	_temporary_hazard_bonus = 0.0
+
+
+func get_gear_relic_bonus(symbol_id: StringName) -> float:
+	return (
+		float(_flat_weight_modifiers.get(symbol_id, 0.0))
+		+ float(_equipment_weight_modifiers.get(symbol_id, 0.0))
+		+ float(_relic_weight_modifiers.get(symbol_id, 0.0))
+	)
 
 
 func get_luck_weight_delta(sym: SlotSymbolData) -> float:
@@ -101,6 +115,8 @@ func get_effective_weight(sym: SlotSymbolData, reel_index: int = -1) -> float:
 	weight += float(_flat_weight_modifiers.get(sym.symbol_id, 0.0))
 	weight += float(_equipment_weight_modifiers.get(sym.symbol_id, 0.0))
 	weight += float(_relic_weight_modifiers.get(sym.symbol_id, 0.0))
+	if sym.is_hazard and _temporary_hazard_bonus > 0.0:
+		weight += _temporary_hazard_bonus
 
 	var luck_delta := get_luck_weight_delta(sym)
 	if not is_zero_approx(luck_delta):

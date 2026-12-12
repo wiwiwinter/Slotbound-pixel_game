@@ -113,7 +113,8 @@ static func resolve_player_spin(
 			if is_crit and relic_mgr != null and relic_mgr.has_synergy(&"storm_executioner"):
 				crit_mult += 0.25
 
-			var final_dmg := maxi(1, roundi(float(acc["atk"]) * (crit_mult if is_crit else 1.0)))
+			var status_mult := player.get_outgoing_damage_multiplier() * enemy.get_incoming_damage_multiplier()
+			var final_dmg := maxi(1, roundi(float(acc["atk"]) * status_mult * (crit_mult if is_crit else 1.0)))
 			var hit := enemy.apply_damage(final_dmg, is_crit, bool(acc["ignore_enemy_block"]))
 			report.damage_to_enemy = int(hit["incoming"])
 			report.enemy_blocked = int(hit["blocked"])
@@ -133,6 +134,25 @@ static func resolve_player_spin(
 					report.player_healed += drained
 					if drained > 0:
 						log_parts.append("Drain +%d HP" % drained)
+
+		# Apply post-hit status effects from player 3x combos and Potion cleanse
+		if spin.combo_type == SlotSpinResult.ComboType.THREE_OF_A_KIND and spin.matched_symbol != null:
+			match spin.matched_symbol.symbol_id:
+				&"sword":
+					if enemy.is_alive():
+						enemy.add_status(&"bleed", 3)
+						log_parts.append("+3 Bleed")
+				&"lightning":
+					if enemy.is_alive():
+						enemy.add_status(&"vulnerable", 2)
+						log_parts.append("+2 Vuln")
+				&"heart":
+					player.add_status(&"regen", 2)
+					log_parts.append("+2 Regen")
+
+		if spin.matched_symbol != null and spin.matched_symbol.symbol_id == &"potion" and spin.is_winning_spin:
+			if player.cleanse_negative_status(1) > 0:
+				log_parts.append("Cleansed!")
 
 		var next_buff := float(acc["next_crit_buff"])
 		if next_buff > 0.0:
@@ -324,32 +344,56 @@ static func resolve_enemy_intent(
 	enemy.clear_block()
 
 	var raw_dmg: int = int(intent.get("damage", 0))
+	var hits: int = maxi(1, int(intent.get("hits", 1)))
 	var raw_blk: int = int(intent.get("block", 0))
+	var raw_self_heal: int = int(intent.get("self_heal", 0))
+	var status_to_player: StringName = intent.get("apply_status", &"")
+	var status_stacks: int = int(intent.get("status_stacks", 0))
+	var self_status: StringName = intent.get("self_status", &"")
+	var self_status_stacks: int = int(intent.get("self_status_stacks", 0))
+	var drain_hold: int = int(intent.get("drain_hold", 0))
 	var move_name: String = String(intent.get("label", "Strike"))
 	var parts: PackedStringArray = []
 
 	if raw_dmg > 0:
-		var is_crit := enemy.crit_chance > 0.0 and rng.randf() < enemy.crit_chance
-		var scaled_dmg := maxi(1, roundi(float(raw_dmg) * (enemy.crit_multiplier if is_crit else 1.0)))
-		var hit := player.apply_damage(scaled_dmg, is_crit, false)
-		report.enemy_damage_to_player = int(hit["incoming"])
-		report.player_blocked = int(hit["blocked"])
-		report.player_hp_lost = int(hit["hp_lost"])
-		report.enemy_was_crit = is_crit
+		var total_incoming := 0
+		var total_blocked := 0
+		var total_hp_lost := 0
+		var any_crit := false
+		var status_mult := enemy.get_outgoing_damage_multiplier() * player.get_incoming_damage_multiplier()
 
-		var crit_tag := "Crit! " if is_crit else ""
+		for _h in range(hits):
+			if not player.is_alive():
+				break
+			var is_crit := enemy.crit_chance > 0.0 and rng.randf() < enemy.crit_chance
+			if is_crit:
+				any_crit = true
+			var scaled_dmg := maxi(1, roundi(float(raw_dmg) * status_mult * (enemy.crit_multiplier if is_crit else 1.0)))
+			var hit := player.apply_damage(scaled_dmg, is_crit, false)
+			total_incoming += int(hit["incoming"])
+			total_blocked += int(hit["blocked"])
+			total_hp_lost += int(hit["hp_lost"])
+
+		report.enemy_damage_to_player = total_incoming
+		report.player_blocked = total_blocked
+		report.player_hp_lost = total_hp_lost
+		report.enemy_was_crit = any_crit
+
+		var crit_tag := "Crit! " if any_crit else ""
+		var hit_tag := (" x%d" % hits) if hits > 1 else ""
 		if report.player_hp_lost == 0 and report.player_blocked > 0:
-			parts.append("%s%s blocked (%d)" % [crit_tag, enemy.display_name, report.player_blocked])
+			parts.append("%s%s%s blocked (%d)" % [crit_tag, enemy.display_name, hit_tag, report.player_blocked])
 		elif report.player_blocked > 0:
-			parts.append("%s%s %s: -%d HP (%d blk)" % [
+			parts.append("%s%s %s%s: -%d HP (%d blk)" % [
 				crit_tag,
 				enemy.display_name,
 				move_name,
+				hit_tag,
 				report.player_hp_lost,
 				report.player_blocked,
 			])
 		else:
-			parts.append("%s%s %s: -%d HP" % [crit_tag, enemy.display_name, move_name, report.player_hp_lost])
+			parts.append("%s%s %s%s: -%d HP" % [crit_tag, enemy.display_name, move_name, hit_tag, report.player_hp_lost])
 
 		# Iron Bastion Synergy: reflect 50% of blocked damage as piercing Thorns!
 		if report.player_blocked > 0 and relic_mgr != null and relic_mgr.has_synergy(&"iron_bastion") and enemy.is_alive():
@@ -360,7 +404,26 @@ static func resolve_enemy_intent(
 
 	if raw_blk > 0 and enemy.is_alive():
 		report.enemy_block_gained = enemy.add_block(raw_blk)
-		parts.append("%s +%d Blk" % [enemy.display_name, report.enemy_block_gained])
+		parts.append("+%d Blk" % report.enemy_block_gained)
+
+	if raw_self_heal > 0 and enemy.is_alive():
+		var eh := enemy.heal(raw_self_heal)
+		if eh > 0:
+			parts.append("+%d Enemy HP" % eh)
+
+	if not status_to_player.is_empty() and status_stacks > 0 and player.is_alive() and enemy.is_alive():
+		player.add_status(status_to_player, status_stacks)
+		var badge: String = CombatantState.STATUS_BADGE_LABELS.get(status_to_player, String(status_to_player).to_upper())
+		parts.append("+%d %s" % [status_stacks, badge])
+
+	if not self_status.is_empty() and self_status_stacks > 0 and enemy.is_alive():
+		enemy.add_status(self_status, self_status_stacks)
+		var sbadge: String = CombatantState.STATUS_BADGE_LABELS.get(self_status, String(self_status).to_upper())
+		parts.append("Enemy +%d %s" % [self_status_stacks, sbadge])
+
+	if drain_hold > 0 and player.is_alive() and enemy.is_alive():
+		report.bonus_holds_restored = -drain_hold
+		parts.append("-%d Hold" % drain_hold)
 
 	report.combat_log_line = " | ".join(parts) if not parts.is_empty() else "%s waits." % enemy.display_name
 	if report.player_hp_lost == 0 and report.player_blocked > 0:

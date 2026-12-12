@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="CombatStatsData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/combat_stats_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/enemy_boneguard.png" id="2_sprite"]
+
+[resource]
+script = ExtResource("1_script")
+unit_id = &"crypt_boneguard"
+display_name = "Crypt Boneguard"
+max_hp = 46
+base_attack = 7
+base_defense = 6
+base_heal_power = 0
+crit_chance = 0.10
+crit_multiplier = 1.5
+starting_luck = 0
+sprite = ExtResource("2_sprite")
+behavior_id = &"crypt_boneguard"
+is_boss = false
+gold_bounty_min = 13
+gold_bounty_max = 17
+preferred_loot_ids = Array[StringName]([&"ward_signet", &"aegis_plate", &"iron_tonic"])
+preferred_reward_symbol = &"shield"
+relic_drop_chance = 0.25

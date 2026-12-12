@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="CombatStatsData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/combat_stats_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/enemy_archon.png" id="2_sprite"]
+
+[resource]
+script = ExtResource("1_script")
+unit_id = &"hexweaver_archon"
+display_name = "Hexweaver Archon"
+max_hp = 60
+base_attack = 10
+base_defense = 5
+base_heal_power = 5
+crit_chance = 0.20
+crit_multiplier = 1.55
+starting_luck = 0
+sprite = ExtResource("2_sprite")
+behavior_id = &"hexweaver_archon"
+is_boss = false
+gold_bounty_min = 24
+gold_bounty_max = 30
+preferred_loot_ids = Array[StringName]([&"stormblade", &"shadow_cloak", &"phoenix_elixir"])
+preferred_reward_symbol = &"lightning"
+relic_drop_chance = 1.0

@@ -29,24 +29,29 @@ stretch_mode = 6
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="CrestAnchor" type="CenterContainer" parent="ParchmentFrame/StageLayer"]
+[node name="CrestAnchor" type="HBoxContainer" parent="ParchmentFrame/StageLayer"]
 layout_mode = 1
 anchors_preset = 10
 anchor_right = 1.0
+offset_left = 6.0
 offset_top = 4.0
+offset_right = -6.0
 offset_bottom = 26.0
 grow_horizontal = 2
 
 [node name="CrestPanel" type="PanelContainer" parent="ParchmentFrame/StageLayer/CrestAnchor"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 
 [node name="EncounterLabel" type="Label" parent="ParchmentFrame/StageLayer/CrestAnchor/CrestPanel"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 0)
 layout_mode = 2
 theme_override_font_sizes/font_size = 10
 text = "Turn 1: Spin to engage"
 horizontal_alignment = 1
+text_overrun_behavior = 3
 
 [node name="CombatantsRow" type="HBoxContainer" parent="ParchmentFrame/StageLayer"]
 layout_mode = 1
@@ -54,9 +59,9 @@ anchors_preset = 12
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 10.0
-offset_top = -124.0
-offset_right = -10.0
+offset_left = 8.0
+offset_top = -128.0
+offset_right = -8.0
 offset_bottom = -4.0
 grow_horizontal = 2
 grow_vertical = 0
@@ -65,63 +70,52 @@ alignment = 1
 [node name="PlayerUnit" type="VBoxContainer" parent="ParchmentFrame/StageLayer/CombatantsRow"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 3
+theme_override_constants/separation = 2
 alignment = 2
 
 [node name="PlayerHudCard" type="PanelContainer" parent="ParchmentFrame/StageLayer/CombatantsRow/PlayerUnit"]
-custom_minimum_size = Vector2(116, 0)
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 4
 
-[node name="CardVBox" type="VBoxContainer" parent="ParchmentFrame/StageLayer/CombatantsRow/PlayerUnit/PlayerHudCard"]
-layout_mode = 2
-theme_override_constants/separation = 2
-
-[node name="PlayerNameLabel" type="Label" parent="ParchmentFrame/StageLayer/CombatantsRow/PlayerUnit/PlayerHudCard/CardVBox"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 10
-text = "Ironclad"
-horizontal_alignment = 1
-
-[node name="PlayerHpBar" type="ProgressBar" parent="ParchmentFrame/StageLayer/CombatantsRow/PlayerUnit/PlayerHudCard/CardVBox"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(96, 8)
-layout_mode = 2
-max_value = 50.0
-value = 50.0
-show_percentage = false
-
-[node name="PlayerHpText" type="Label" parent="ParchmentFrame/StageLayer/CombatantsRow/PlayerUnit/PlayerHudCard/CardVBox"]
+[node name="PlayerNameLabel" type="Label" parent="ParchmentFrame/StageLayer/CombatantsRow/PlayerUnit/PlayerHudCard"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 9
-text = "50/50"
+text = "YOU: Ironclad"
 horizontal_alignment = 1
 
-[node name="PlayerSprite" type="TextureRect" parent="ParchmentFrame/StageLayer/CombatantsRow/PlayerUnit"]
+[node name="PlayerSpriteSlot" type="Control" parent="ParchmentFrame/StageLayer/CombatantsRow/PlayerUnit"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(48, 40)
+custom_minimum_size = Vector2(56, 48)
 layout_mode = 2
 size_flags_horizontal = 4
+
+[node name="PlayerSprite" type="TextureRect" parent="ParchmentFrame/StageLayer/CombatantsRow/PlayerUnit/PlayerSpriteSlot"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_right = 56.0
+offset_bottom = 48.0
+pivot_offset = Vector2(28, 24)
 texture = ExtResource("3_player")
 expand_mode = 1
 stretch_mode = 5
 
 [node name="ArenaSpacer" type="Control" parent="ParchmentFrame/StageLayer/CombatantsRow"]
-custom_minimum_size = Vector2(20, 0)
+custom_minimum_size = Vector2(12, 0)
 layout_mode = 2
 
 [node name="EnemyUnit" type="VBoxContainer" parent="ParchmentFrame/StageLayer/CombatantsRow"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 3
+theme_override_constants/separation = 2
 alignment = 2
 
 [node name="EnemyIntentPanel" type="PanelContainer" parent="ParchmentFrame/StageLayer/CombatantsRow/EnemyUnit"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 4
+tooltip_text = "What the enemy will do after your next spin"
 
 [node name="IntentRow" type="HBoxContainer" parent="ParchmentFrame/StageLayer/CombatantsRow/EnemyUnit/EnemyIntentPanel"]
 layout_mode = 2
@@ -141,13 +135,14 @@ theme_override_font_sizes/font_size = 9
 text = "Next: Strike 7"
 
 [node name="EnemyHudCard" type="PanelContainer" parent="ParchmentFrame/StageLayer/CombatantsRow/EnemyUnit"]
-custom_minimum_size = Vector2(116, 0)
+unique_name_in_owner = true
+custom_minimum_size = Vector2(128, 0)
 layout_mode = 2
 size_flags_horizontal = 4
 
 [node name="CardVBox" type="VBoxContainer" parent="ParchmentFrame/StageLayer/CombatantsRow/EnemyUnit/EnemyHudCard"]
 layout_mode = 2
-theme_override_constants/separation = 2
+theme_override_constants/separation = 1
 
 [node name="EnemyNameLabel" type="Label" parent="ParchmentFrame/StageLayer/CombatantsRow/EnemyUnit/EnemyHudCard/CardVBox"]
 unique_name_in_owner = true
@@ -155,31 +150,82 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 10
 text = "Dune Raider"
 horizontal_alignment = 1
+text_overrun_behavior = 3
 
-[node name="EnemyHpBar" type="ProgressBar" parent="ParchmentFrame/StageLayer/CombatantsRow/EnemyUnit/EnemyHudCard/CardVBox"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(96, 8)
+[node name="HpRow" type="HBoxContainer" parent="ParchmentFrame/StageLayer/CombatantsRow/EnemyUnit/EnemyHudCard/CardVBox"]
 layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="EnemyHpBar" type="ProgressBar" parent="ParchmentFrame/StageLayer/CombatantsRow/EnemyUnit/EnemyHudCard/CardVBox/HpRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(48, 8)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
 max_value = 35.0
 value = 35.0
 show_percentage = false
 
-[node name="EnemyHpText" type="Label" parent="ParchmentFrame/StageLayer/CombatantsRow/EnemyUnit/EnemyHudCard/CardVBox"]
+[node name="EnemyHpText" type="Label" parent="ParchmentFrame/StageLayer/CombatantsRow/EnemyUnit/EnemyHudCard/CardVBox/HpRow"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 9
 text = "35/35"
+
+[node name="EnemyStatusLabel" type="Label" parent="ParchmentFrame/StageLayer/CombatantsRow/EnemyUnit/EnemyHudCard/CardVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_font_sizes/font_size = 8
 horizontal_alignment = 1
 
-[node name="EnemySprite" type="TextureRect" parent="ParchmentFrame/StageLayer/CombatantsRow/EnemyUnit"]
+[node name="EnemySpriteSlot" type="Control" parent="ParchmentFrame/StageLayer/CombatantsRow/EnemyUnit"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(48, 40)
+custom_minimum_size = Vector2(56, 48)
 layout_mode = 2
 size_flags_horizontal = 4
+
+[node name="EnemySprite" type="TextureRect" parent="ParchmentFrame/StageLayer/CombatantsRow/EnemyUnit/EnemySpriteSlot"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_right = 56.0
+offset_bottom = 48.0
+pivot_offset = Vector2(28, 24)
 texture = ExtResource("4_enemy")
 expand_mode = 1
 stretch_mode = 5
 flip_h = true
+
+[node name="VfxLayer" type="Control" parent="ParchmentFrame"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+
+[node name="SummaryAnchor" type="CenterContainer" parent="ParchmentFrame/VfxLayer"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 12.0
+offset_top = 28.0
+offset_right = -12.0
+offset_bottom = 64.0
+grow_horizontal = 2
+mouse_filter = 2
+
+[node name="CombatSummaryPanel" type="PanelContainer" parent="ParchmentFrame/VfxLayer/SummaryAnchor"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+mouse_filter = 2
+
+[node name="CombatSummaryLabel" type="Label" parent="ParchmentFrame/VfxLayer/SummaryAnchor/CombatSummaryPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 9
+text = "3x SWORD
+24 DAMAGE"
+horizontal_alignment = 1
 
 [node name="StateCenter" type="CenterContainer" parent="ParchmentFrame"]
 layout_mode = 2

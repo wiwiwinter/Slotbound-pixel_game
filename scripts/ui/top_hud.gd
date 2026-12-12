@@ -6,11 +6,16 @@ signal inventory_requested
 
 enum ViewState { LOADING, READY, EMPTY, ERROR }
 
+const HP_FILL_OK := Color("#3C9E56")
+const HP_FILL_LOW := Color("#B83535")
+
 @onready var floor_label: Label = %FloorLabel
 @onready var gold_label: Label = %GoldLabel
 @onready var hp_label: Label = %HpLabel
+@onready var hp_caption: Label = %HpCaption
+@onready var hp_bar: ProgressBar = %HudHpBar
 @onready var block_label: Label = %BlockLabel
-@onready var luck_label: Label = %LuckLabel
+@onready var status_label: Label = %HudStatusLabel
 @onready var wave_label: Label = %WaveLabel
 @onready var boss_label: Label = %BossLabel
 @onready var state_label: Label = %HudStateLabel
@@ -21,13 +26,18 @@ enum ViewState { LOADING, READY, EMPTY, ERROR }
 @onready var guide_button: Button = %GuideButton
 
 var current_state: ViewState = ViewState.READY
+var luck_points: int = 3
+var _hp_low_style: bool = false
+var _last_gold: int = -1
+var _hp_bar_tween: Tween
+var _gold_pop_tween: Tween
 
 
 func _ready() -> void:
 	_apply_styles()
 	bag_button.pressed.connect(func() -> void: inventory_requested.emit())
 	guide_button.pressed.connect(_on_guide_pressed)
-	set_prototype_values(1, 0, 50, 50, 0, 3, 1, 10, 4)
+	set_prototype_values(1, 0, 50, 50, 0, 3, 1, 8, 7)
 	set_view_state(ViewState.READY)
 
 
@@ -35,16 +45,32 @@ func _apply_styles() -> void:
 	add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	scroll_badge.add_theme_stylebox_override(
 		"panel",
-		UIPalette.make_pixel_box(UIPalette.PARCHMENT_LIGHT, UIPalette.BORDER_IRON_DARK, 2, 0, 4, 3)
+		UIPalette.make_pixel_box(UIPalette.PARCHMENT_LIGHT, UIPalette.BORDER_IRON_DARK, 2, 0, 3, 3)
 	)
 	floor_label.add_theme_color_override("font_color", UIPalette.PARCHMENT_INK)
 	strip_panel.add_theme_stylebox_override(
 		"panel",
 		UIPalette.make_pixel_box(UIPalette.BG_HUD, UIPalette.BORDER_IRON_DARK, 2, 0, 6, 3)
 	)
+	hp_caption.add_theme_color_override("font_color", UIPalette.TEXT_HP)
+	hp_label.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
 	gold_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
-	hp_label.add_theme_color_override("font_color", UIPalette.TEXT_HP)
-	luck_label.add_theme_color_override("font_color", UIPalette.TEXT_MANA)
+	block_label.add_theme_color_override("font_color", UIPalette.TEXT_MANA)
+	_set_hp_fill(false)
+	for caption_path in [
+		"Row/StripPanel/StatsBox/TopStats/GoldGroup/GoldCaption",
+		"Row/StripPanel/StatsBox/TopStats/BlockGroup/BlockCaption",
+		"Row/StripPanel/StatsBox/BottomStats/WaveGroup/WaveCaption",
+	]:
+		(get_node(caption_path) as Label).add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
+
+
+func _set_hp_fill(is_low: bool) -> void:
+	_hp_low_style = is_low
+	hp_bar.add_theme_stylebox_override(
+		"fill",
+		UIPalette.make_pixel_box(HP_FILL_LOW if is_low else HP_FILL_OK, UIPalette.BORDER_IRON_DARK, 1, 0, 0, 0)
+	)
 
 
 func set_prototype_values(
@@ -58,30 +84,64 @@ func set_prototype_values(
 	wave_max: int,
 	boss_waves: int
 ) -> void:
-	floor_label.text = "FL\n%d" % floor_num
-	gold_label.text = str(gold)
-	hp_label.text = "%d/%d" % [hp, max_hp]
-	block_label.text = str(block_amt)
-	luck_label.text = str(luck_pts)
+	floor_label.text = "FLOOR\n%d" % floor_num
+	update_combat_stats(gold, hp, max_hp, block_amt, luck_pts)
 	wave_label.text = "%d/%d" % [wave_cur, wave_max]
 	boss_label.text = "Boss in %d" % boss_waves
 
 
 func update_combat_stats(gold: int, hp: int, max_hp: int, block_amt: int, luck_pts: int) -> void:
 	gold_label.text = str(gold)
+	if _last_gold >= 0 and gold > _last_gold and is_inside_tree():
+		if _gold_pop_tween != null and _gold_pop_tween.is_valid():
+			_gold_pop_tween.kill()
+		gold_label.pivot_offset = gold_label.size * 0.5
+		gold_label.scale = Vector2(1.24, 1.24)
+		_gold_pop_tween = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		_gold_pop_tween.tween_property(gold_label, "scale", Vector2.ONE, 0.16)
+	_last_gold = gold
+
 	hp_label.text = "%d/%d" % [hp, max_hp]
+	hp_bar.max_value = maxi(1, max_hp)
+	if is_inside_tree() and not is_equal_approx(hp_bar.value, float(hp)):
+		if _hp_bar_tween != null and _hp_bar_tween.is_valid():
+			_hp_bar_tween.kill()
+		_hp_bar_tween = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		_hp_bar_tween.tween_property(hp_bar, "value", float(hp), 0.16)
+	else:
+		hp_bar.value = hp
+	var is_low := max_hp > 0 and float(hp) <= float(max_hp) * 0.30
+	if is_low != _hp_low_style:
+		_set_hp_fill(is_low)
 	block_label.text = str(block_amt)
-	luck_label.text = str(luck_pts)
+	luck_points = luck_pts
+
+
+# Player status effects live in the HUD next to HP so the arena stays focused on the enemy.
+func update_player_statuses(player: CombatantState) -> void:
+	var badges := player.format_status_badges() if player != null else ""
+	status_label.text = badges
+	status_label.tooltip_text = badges
+	if badges.is_empty():
+		return
+	var has_debuff: bool = false
+	for sid in CombatantState.NEGATIVE_STATUS_IDS:
+		if player.get_status(sid) > 0:
+			has_debuff = true
+			break
+	status_label.add_theme_color_override("font_color", UIPalette.TEXT_HP if has_debuff else UIPalette.TEXT_GOLD)
 
 
 func update_progression_info(floor_num: int, stage_cur: int, stage_max: int) -> void:
-	floor_label.text = "FL\n%d" % maxi(1, floor_num)
+	floor_label.text = "FLOOR\n%d" % maxi(1, floor_num)
 	wave_label.text = "%d/%d" % [stage_cur, stage_max]
 	var rem := maxi(0, stage_max - stage_cur)
 	if rem == 0:
 		boss_label.text = "Boss Fight!"
+		boss_label.add_theme_color_override("font_color", UIPalette.TEXT_HP)
 	else:
 		boss_label.text = "Boss in %d" % rem
+		boss_label.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
 
 
 func set_view_state(state: ViewState, message: String = "") -> void:

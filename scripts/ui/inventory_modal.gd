@@ -106,6 +106,7 @@ func open_modal(focus_slot_idx: int = 0, allow_consumable_use: bool = true, open
 
 	visible = true
 	refresh_view()
+	UIMotion.pop_in(card_panel)
 
 	if _showing_relics_tab:
 		if not _bag_buttons.is_empty():

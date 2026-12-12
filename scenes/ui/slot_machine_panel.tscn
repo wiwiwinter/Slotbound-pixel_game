@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/ui/slot_machine_panel.gd" id="1_script"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/skull_crest.png" id="2_skull"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/lever_handle.png" id="3_lever"]
+[ext_resource type="PackedScene" path="res://scenes/slot_machine/lever_animation.tscn" id="3_lever_anim"]
 [ext_resource type="Resource" path="res://resources/slot/default_probabilities.tres" id="4_probs"]
 [ext_resource type="Script" path="res://scripts/slot/reel_column_controller.gd" id="5_reel"]
 [ext_resource type="Script" path="res://scripts/audio/sfx_hooks.gd" id="6_sfx"]
@@ -108,11 +108,15 @@ custom_minimum_size = Vector2(48, 122)
 layout_mode = 2
 focus_mode = 2
 tooltip_text = "Pull Lever to Spin Reels"
+theme_override_font_sizes/font_size = 10
 text = "Pull"
-icon = ExtResource("3_lever")
-icon_alignment = 1
-vertical_icon_alignment = 0
-expand_icon = true
+
+[node name="LeverAnimation" parent="CabinetVBox/MachineBodyRow/LeverButton" instance=ExtResource("3_lever_anim")]
+unique_name_in_owner = true
+offset_left = 2.0
+offset_top = 4.0
+offset_right = 46.0
+offset_bottom = 96.0
 
 [node name="HoldRow" type="HBoxContainer" parent="CabinetVBox"]
 unique_name_in_owner = true

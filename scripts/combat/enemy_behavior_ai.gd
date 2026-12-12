@@ -1,0 +1,204 @@
+class_name EnemyBehaviorAI
+extends RefCounted
+
+
+static func choose_intent(enemy: CombatantState, turn_idx: int) -> Dictionary:
+	var atk := enemy.attack if enemy != null else 7
+	var def := enemy.defense if enemy != null else 4
+	var beh: StringName = (
+		enemy.stats.behavior_id
+		if (enemy != null and enemy.stats != null and not enemy.stats.behavior_id.is_empty())
+		else &"skirmisher"
+	)
+	var step := maxi(0, turn_idx - 1) % 3
+	var phase := enemy.boss_phase if enemy != null else 1
+
+	match beh:
+		&"hex_cultist":
+			match step:
+				0:
+					var d := maxi(2, atk - 1)
+					return _intent(&"hex_bolt", "Hex Bolt", d, 1, 0, &"weakened", 2, "Next: Hex %d +2 WKN" % d)
+				1:
+					var d := maxi(2, atk - 2)
+					return _intent(&"skull_chant", "Chant", d, 1, def, &"cursed_reels", 1, "Next: Chant %d +HEX" % d)
+				_:
+					var d := atk + 1
+					var it := _intent(&"soul_siphon", "Siphon", d, 1, 0, &"", 0, "Next: Siphon %d +Heal" % d)
+					it["self_heal"] = 5
+					return it
+
+		&"stalker_predator":
+			match step:
+				0:
+					var d := maxi(2, atk - 1)
+					return _intent(&"razor_pounce", "Pounce", d, 1, 0, &"bleed", 3, "Next: Pounce %d +3 BLD" % d)
+				1:
+					var d := maxi(3, roundi(float(atk) * 0.60))
+					return _intent(&"twin_fangs", "Fangs", d, 2, 0, &"", 0, "Next: Fangs %dx2" % d)
+				_:
+					var it := _intent(&"feral_howl", "Howl", atk, 1, 0, &"", 0, "Next: Howl %d +RGN" % atk)
+					it["self_status"] = &"regen"
+					it["self_status_stacks"] = 3
+					return it
+
+		&"venom_scorpion":
+			match step:
+				0:
+					var d := maxi(2, atk - 2)
+					return _intent(&"venom_sting", "Sting", d, 1, 0, &"poison", 3, "Next: Sting %d +3 PSN" % d)
+				1:
+					var blk := def * 2 + 3
+					var it := _intent(&"chitin_shell", "Carapace", 0, 1, blk, &"", 0, "Next: Shell +%d Blk" % blk)
+					it["self_status"] = &"regen"
+					it["self_status_stacks"] = 2
+					return it
+				_:
+					var d := atk + 1
+					return _intent(&"acid_tail", "Acid Tail", d, 1, 0, &"vulnerable", 2, "Next: Acid %d +2 VLN" % d)
+
+		&"crypt_boneguard":
+			match step:
+				0:
+					var d := maxi(2, atk - 2)
+					var blk := def + 4
+					return _intent(&"phalanx", "Phalanx", d, 1, blk, &"", 0, "Next: Guard %d +%d Blk" % [d, blk])
+				1:
+					return _intent(&"rust_slash", "Rust Slash", atk, 1, 0, &"weakened", 2, "Next: Rust %d +2 WKN" % atk)
+				_:
+					var d := atk + maxi(2, def)
+					return _intent(&"shield_crush", "Crush", d, 1, 0, &"", 0, "Next: Crush %d" % d)
+
+		&"iron_executioner":
+			match step:
+				0:
+					return _intent(&"sunder", "Sunder", atk, 1, 0, &"vulnerable", 2, "Next: Sunder %d +2 VLN" % atk)
+				1:
+					var d := maxi(3, atk - 3)
+					var blk := def + 5
+					return _intent(&"bulwark", "Bulwark", d, 1, blk, &"", 0, "Next: Bulwark %d +%d Blk" % [d, blk])
+				_:
+					var d := roundi(float(atk) * 1.55)
+					return _intent(&"guillotine", "Guillotine", d, 1, 0, &"bleed", 3, "Next: Guillotine %d +BLD" % d)
+
+		&"gilded_reaver":
+			match step:
+				0:
+					var d := maxi(4, roundi(float(atk) * 0.62))
+					return _intent(&"twin_sabers", "Sabers", d, 2, 0, &"bleed", 2, "Next: Sabers %dx2 +BLD" % d)
+				1:
+					var it := _intent(&"blood_tithe", "Blood Tithe", atk, 1, 0, &"", 0, "Next: Tithe %d +Heal" % atk)
+					it["self_heal"] = 7
+					return it
+				_:
+					var d := roundi(float(atk) * 1.45)
+					return _intent(&"gilded_finale", "Finale", d, 1, 0, &"vulnerable", 2, "Next: Finale %d +VLN" % d)
+
+		&"hexweaver_archon":
+			match step:
+				0:
+					var d := maxi(3, atk - 2)
+					var it := _intent(&"reel_jinx", "Reel Jinx", d, 1, 0, &"cursed_reels", 2, "Next: Jinx %d -1 Hold" % d)
+					it["drain_hold"] = 1
+					return it
+				1:
+					var d := maxi(4, roundi(float(atk) * 0.58))
+					return _intent(&"arcane_barrage", "Barrage", d, 2, 0, &"weakened", 2, "Next: Barrage %dx2 +WKN" % d)
+				_:
+					var d := maxi(3, atk - 1)
+					var blk := def + 5
+					var it := _intent(&"void_aegis", "Void Aegis", d, 1, blk, &"", 0, "Next: Void %d +%d Blk" % [d, blk])
+					it["self_heal"] = 5
+					return it
+
+		&"boss_warden":
+			if phase >= 2:
+				match step:
+					0:
+						var it := _intent(&"skullstorm", "Skullstorm", atk, 1, 0, &"cursed_reels", 2, "P2: Skullstorm %d +HEX" % atk)
+						it["self_status"] = &"regen"
+						it["self_status_stacks"] = 3
+						return it
+					1:
+						var d := maxi(5, roundi(float(atk) * 0.68))
+						return _intent(&"doomcleave", "Doomcleave", d, 2, 0, &"bleed", 3, "P2: Doomcleave %dx2 +BLD" % d)
+					_:
+						var d := roundi(float(atk) * 1.40)
+						return _intent(&"cataclysm", "Cataclysm", d, 1, 0, &"vulnerable", 2, "P2: Cataclysm %d +VLN" % d)
+			match step:
+				0:
+					return _intent(&"vault_mace", "Vault Mace", atk, 1, 4, &"", 0, "Next: Mace %d +4 Blk" % atk)
+				1:
+					var d := maxi(4, atk - 2)
+					var it := _intent(&"soul_shackle", "Shackle", d, 1, 0, &"weakened", 2, "Next: Shackle %d +WKN" % d)
+					it["drain_hold"] = 1
+					return it
+				_:
+					var d := roundi(float(atk) * 1.35)
+					return _intent(&"verdict", "Verdict", d, 1, 0, &"", 0, "Next: Verdict %d" % d)
+
+		&"boss_automaton":
+			if phase >= 2:
+				match step:
+					0:
+						var d := maxi(4, roundi(float(atk) * 0.50))
+						return _intent(&"jackpot_laser", "Laser", d, 3, 0, &"", 0, "P2: Laser %dx3" % d)
+					1:
+						var it := _intent(&"mag_clamp", "Mag Clamp", atk, 1, 0, &"weakened", 2, "P2: Clamp %d -1 Hold" % atk)
+						it["drain_hold"] = 1
+						return it
+					_:
+						var d := roundi(float(atk) * 1.35)
+						return _intent(&"meltdown", "Meltdown", d, 1, 6, &"poison", 3, "P2: Meltdown %d +PSN" % d)
+			match step:
+				0:
+					var d := maxi(4, roundi(float(atk) * 0.58))
+					return _intent(&"gear_grinder", "Grinder", d, 2, 0, &"", 0, "Next: Grinder %dx2" % d)
+				1:
+					var d := maxi(3, atk - 3)
+					var blk := def + 6
+					var it := _intent(&"brass_plating", "Plating", d, 1, blk, &"", 0, "Next: Plating %d +%d Blk" % [d, blk])
+					it["self_status"] = &"regen"
+					it["self_status_stacks"] = 2
+					return it
+				_:
+					var d := atk + 2
+					return _intent(&"house_audit", "House Audit", d, 1, 0, &"vulnerable", 2, "Next: Audit %d +2 VLN" % d)
+
+	# Default skirmisher pattern (Dune Raider)
+	match step:
+		0:
+			return _intent(&"strike", "Strike", atk, 1, 0, &"", 0, "Next: Strike %d" % atk)
+		1:
+			var bash_dmg := maxi(1, atk - 2)
+			var bash_blk := maxi(2, def)
+			return _intent(&"guard_bash", "Bash", bash_dmg, 1, bash_blk, &"", 0, "Next: Bash %d +%d Blk" % [bash_dmg, bash_blk])
+		_:
+			var heavy_dmg := roundi(float(atk) * 1.5)
+			return _intent(&"heavy_cleave", "Cleave", heavy_dmg, 1, 0, &"", 0, "Next: Cleave %d" % heavy_dmg)
+
+
+static func _intent(
+	id: StringName,
+	label: String,
+	dmg: int,
+	hits: int,
+	blk: int,
+	status_id: StringName,
+	stacks: int,
+	display: String
+) -> Dictionary:
+	return {
+		"id": id,
+		"label": label,
+		"damage": dmg,
+		"hits": hits,
+		"block": blk,
+		"apply_status": status_id,
+		"status_stacks": stacks,
+		"self_heal": 0,
+		"self_status": &"",
+		"self_status_stacks": 0,
+		"drain_hold": 0,
+		"display": display,
+	}

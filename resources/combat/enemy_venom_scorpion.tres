@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="CombatStatsData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/combat_stats_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/enemy_scorpion.png" id="2_sprite"]
+
+[resource]
+script = ExtResource("1_script")
+unit_id = &"venom_scorpion"
+display_name = "Venom Scorpion"
+max_hp = 40
+base_attack = 7
+base_defense = 5
+base_heal_power = 3
+crit_chance = 0.14
+crit_multiplier = 1.5
+starting_luck = 0
+sprite = ExtResource("2_sprite")
+behavior_id = &"venom_scorpion"
+is_boss = false
+gold_bounty_min = 12
+gold_bounty_max = 16
+preferred_loot_ids = Array[StringName]([&"crimson_vial", &"iron_tonic", &"crimson_talisman"])
+preferred_reward_symbol = &"potion"
+relic_drop_chance = 0.20

@@ -5,15 +5,19 @@ const NORMAL_ENEMY_PATHS := [
 	"res://resources/combat/enemy_dune_raider.tres",
 	"res://resources/combat/enemy_ash_cultist.tres",
 	"res://resources/combat/enemy_canyon_stalker.tres",
+	"res://resources/combat/enemy_venom_scorpion.tres",
+	"res://resources/combat/enemy_crypt_boneguard.tres",
 ]
 
 const ELITE_ENEMY_PATHS := [
 	"res://resources/combat/enemy_iron_executioner.tres",
 	"res://resources/combat/enemy_gilded_reaver.tres",
+	"res://resources/combat/enemy_hexweaver_archon.tres",
 ]
 
 const BOSS_ENEMY_PATHS := [
 	"res://resources/combat/enemy_skullvault_warden.tres",
+	"res://resources/combat/enemy_gilded_automaton.tres",
 ]
 
 const EVENT_SPRITE_PATHS := {
@@ -189,21 +193,27 @@ func build_encounter_of_type(
 			node.enemy_stats = _scale_enemy_stats(base, node.difficulty_scale)
 			node.title = node.enemy_stats.display_name
 			node.subtitle = "Normal Skirmish"
-			node.gold_reward = roundi(12.0 * (1.0 + float(node.floor_number - 1) * 0.25))
+			var raw_g := rng.randi_range(base.gold_bounty_min, maxi(base.gold_bounty_min, base.gold_bounty_max))
+			node.gold_reward = roundi(float(raw_g) * (1.0 + float(node.floor_number - 1) * 0.25))
 		EncounterNodeData.EncounterType.ELITE:
 			var base := _pick_from_pool(_elite_pool, rng, fixed_pool_index)
 			node.enemy_stats = _scale_enemy_stats(base, node.difficulty_scale)
 			node.title = node.enemy_stats.display_name
 			node.subtitle = "Elite Champion"
-			node.gold_reward = roundi(24.0 * (1.0 + float(node.floor_number - 1) * 0.25))
+			var raw_g := rng.randi_range(base.gold_bounty_min, maxi(base.gold_bounty_min, base.gold_bounty_max))
+			node.gold_reward = roundi(float(raw_g) * (1.0 + float(node.floor_number - 1) * 0.25))
 		EncounterNodeData.EncounterType.BOSS:
 			var boss_scale := 1.0 + float(maxi(0, node.floor_number - 1)) * 0.40
 			node.difficulty_scale = boss_scale
-			var base := _pick_from_pool(_boss_pool, rng, fixed_pool_index)
+			var boss_idx := fixed_pool_index
+			if boss_idx < 0 and not _boss_pool.is_empty():
+				boss_idx = (node.floor_number - 1) % _boss_pool.size()
+			var base := _pick_from_pool(_boss_pool, rng, boss_idx)
 			node.enemy_stats = _scale_enemy_stats(base, boss_scale)
 			node.title = node.enemy_stats.display_name
 			node.subtitle = "Floor %d Boss" % node.floor_number
-			node.gold_reward = roundi(45.0 * (1.0 + float(node.floor_number - 1) * 0.30))
+			var raw_g := rng.randi_range(base.gold_bounty_min, maxi(base.gold_bounty_min, base.gold_bounty_max))
+			node.gold_reward = roundi(float(raw_g) * (1.0 + float(node.floor_number - 1) * 0.30))
 		EncounterNodeData.EncounterType.TREASURE:
 			node.title = "Gilded Reliquary"
 			node.subtitle = "Claim coins, vitality, or reel luck"

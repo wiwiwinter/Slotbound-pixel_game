@@ -98,7 +98,10 @@ func on_combat_finished(
 		else EncounterNodeData.EncounterType.NORMAL
 	)
 	var cat := _inventory.catalog if _inventory != null else null
-	_pending_options = RewardGenerator.generate_combat_rewards(enc_type, floor_number, rng, 3, cat, _relic_manager)
+	var defeated_stats := current_encounter.enemy_stats if current_encounter != null else null
+	_pending_options = RewardGenerator.generate_combat_rewards(
+		enc_type, floor_number, rng, 3, cat, _relic_manager, defeated_stats
+	)
 	step = RunStep.REWARD_SELECTION
 
 	var enemy_title := String(battle_summary.get("enemy_name", "Enemy"))

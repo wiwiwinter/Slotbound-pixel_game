@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="CombatStatsData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/combat_stats_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/enemy_automaton_boss.png" id="2_sprite"]
+
+[resource]
+script = ExtResource("1_script")
+unit_id = &"gilded_automaton"
+display_name = "Gilded Automaton"
+max_hp = 92
+base_attack = 11
+base_defense = 8
+base_heal_power = 4
+crit_chance = 0.18
+crit_multiplier = 1.6
+starting_luck = 0
+sprite = ExtResource("2_sprite")
+behavior_id = &"boss_automaton"
+is_boss = true
+boss_phase2_hp_ratio = 0.50
+boss_phase2_title = "Phase 2: Overclocked Core!"
+boss_phase2_attack_bonus = 3
+boss_phase2_block_gain = 10
+boss_phase2_regen_gain = 3
+gold_bounty_min = 48
+gold_bounty_max = 58
+preferred_loot_ids = Array[StringName]([&"diamond_loupe", &"aegis_plate", &"stormblade", &"phoenix_elixir"])
+preferred_reward_symbol = &"diamond"
+relic_drop_chance = 1.0

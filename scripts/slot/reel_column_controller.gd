@@ -3,6 +3,7 @@ extends PanelContainer
 
 signal reel_ticked(reel_index: int)
 signal reel_stopped(reel_index: int, final_window: Array[SlotSymbolData])
+signal symbol_tapped(reel_index: int, row_index: int, symbol: SlotSymbolData)
 
 enum ReelState { IDLE, SPINNING, STOPPING, SETTLING }
 
@@ -21,6 +22,10 @@ var current_window: Array[SlotSymbolData] = []
 var _clip_box: Control
 var _cells: Array[PanelContainer] = []
 var _icons: Array[TextureRect] = []
+var _boost_badges: Array[Label] = []
+var _spin_streak_overlay: Control
+var _drum_top_shade: ColorRect
+var _drum_bottom_shade: ColorRect
 var _buffer_symbols: Array[SlotSymbolData] = []
 
 var _scroll_offset: float = 0.0
@@ -28,7 +33,9 @@ var _stop_queue: Array[SlotSymbolData] = []
 var _target_window: Array[SlotSymbolData] = []
 var _prob_config: SlotProbabilityConfig
 var _rng: RandomNumberGenerator
+var _spin_elapsed: float = 0.0
 var _settle_elapsed: float = 0.0
+var _highlight_tween: Tween
 
 
 func _ready() -> void:
@@ -51,20 +58,73 @@ func _build_reel_strip_nodes() -> void:
 
 	_cells.clear()
 	_icons.clear()
+	_boost_badges.clear()
 	for i in range(4):
 		var cell := PanelContainer.new()
 		cell.name = "StripCell%d" % i
+		cell.mouse_filter = Control.MOUSE_FILTER_STOP
+		cell.gui_input.connect(func(ev: InputEvent) -> void: _on_cell_gui_input(i, ev))
 		_clip_box.add_child(cell)
+
+		var cell_layer := Control.new()
+		cell_layer.name = "CellLayer"
+		cell_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cell.add_child(cell_layer)
 
 		var icon := TextureRect.new()
 		icon.name = "Icon"
+		icon.set_anchors_preset(Control.PRESET_FULL_RECT)
 		icon.custom_minimum_size = Vector2(26, 26)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		cell.add_child(icon)
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cell_layer.add_child(icon)
+
+		var boost_badge := Label.new()
+		boost_badge.name = "BoostBadge"
+		boost_badge.text = "+"
+		boost_badge.visible = false
+		boost_badge.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		boost_badge.offset_left = -12.0
+		boost_badge.offset_top = -2.0
+		boost_badge.offset_right = 0.0
+		boost_badge.offset_bottom = 12.0
+		boost_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		boost_badge.add_theme_font_size_override("font_size", 10)
+		boost_badge.add_theme_color_override("font_color", UIPalette.FOCUS_GOLD)
+		boost_badge.add_theme_color_override("font_outline_color", UIPalette.BORDER_IRON_DARK)
+		boost_badge.add_theme_constant_override("outline_size", 2)
+		boost_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cell_layer.add_child(boost_badge)
 
 		_cells.append(cell)
 		_icons.append(icon)
+		_boost_badges.append(boost_badge)
+
+	# Cylindrical drum shadow bands at top/bottom give the reel window 3D arcade depth.
+	_drum_top_shade = ColorRect.new()
+	_drum_top_shade.name = "DrumTopShade"
+	_drum_top_shade.color = Color(0.08, 0.05, 0.12, 0.28)
+	_drum_top_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_clip_box.add_child(_drum_top_shade)
+
+	_drum_bottom_shade = ColorRect.new()
+	_drum_bottom_shade.name = "DrumBottomShade"
+	_drum_bottom_shade.color = Color(0.08, 0.05, 0.12, 0.28)
+	_drum_bottom_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_clip_box.add_child(_drum_bottom_shade)
+
+	# Vertical pixel speed-streaks shown while the reel whips downward.
+	_spin_streak_overlay = Control.new()
+	_spin_streak_overlay.name = "SpinStreakOverlay"
+	_spin_streak_overlay.visible = false
+	_spin_streak_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_clip_box.add_child(_spin_streak_overlay)
+	for s_idx in range(3):
+		var streak := ColorRect.new()
+		streak.color = Color(1.0, 0.96, 0.88, 0.34 if s_idx == 1 else 0.20)
+		streak.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_spin_streak_overlay.add_child(streak)
 
 	_apply_idle_cell_styles("none")
 	_layout_cells()
@@ -85,6 +145,8 @@ func setup_initial_window(
 	_buffer_symbols = [lead_sym, current_window[0], current_window[1], current_window[2]]
 	_scroll_offset = 0.0
 	state = ReelState.IDLE
+	if _spin_streak_overlay != null:
+		_spin_streak_overlay.visible = false
 	set_process(false)
 	_refresh_textures()
 	_apply_idle_cell_styles("none")
@@ -102,7 +164,15 @@ func start_spin(
 	var lead_sym := config.roll_symbol(rng, reel_index) if config != null else _target_window[0]
 	# Queue bottom -> center -> top -> lead so 4 continuous downward shifts land [top, center, bottom] seamlessly.
 	_stop_queue = [_target_window[2], _target_window[1], _target_window[0], lead_sym]
+	_spin_elapsed = 0.0
+	if _highlight_tween != null and _highlight_tween.is_valid():
+		_highlight_tween.kill()
+	if _icons.size() > 2:
+		_icons[2].scale = Vector2.ONE
+		_icons[2].modulate = Color.WHITE
 	state = ReelState.SPINNING
+	if _spin_streak_overlay != null:
+		_spin_streak_overlay.visible = true
 	_apply_spinning_cell_styles()
 	set_process(true)
 
@@ -120,6 +190,8 @@ func force_instant_stop() -> void:
 	_buffer_symbols = [lead_sym, current_window[0], current_window[1], current_window[2]]
 	_scroll_offset = 0.0
 	state = ReelState.IDLE
+	if _spin_streak_overlay != null:
+		_spin_streak_overlay.visible = false
 	set_process(false)
 	_refresh_textures()
 	_apply_idle_cell_styles("none")
@@ -135,24 +207,70 @@ func set_payline_highlight(mode: String) -> void:
 	_apply_idle_cell_styles(mode)
 
 
+func play_payline_highlight_animation(mode: String) -> void:
+	set_payline_highlight(mode)
+	if mode == "none" or _icons.size() <= 2 or not is_inside_tree():
+		return
+	if _highlight_tween != null and _highlight_tween.is_valid():
+		_highlight_tween.kill()
+	var center_icon := _icons[2]
+	center_icon.pivot_offset = center_icon.size * 0.5
+	var flash_col := Color(1.25, 1.18, 0.85, 1.0) if mode == "win" else Color(1.25, 0.72, 0.72, 1.0)
+	_highlight_tween = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_highlight_tween.tween_property(center_icon, "scale", Vector2(1.20, 1.20), 0.09)
+	_highlight_tween.parallel().tween_property(center_icon, "modulate", flash_col, 0.09)
+	_highlight_tween.tween_property(center_icon, "scale", Vector2.ONE, 0.14)
+	_highlight_tween.parallel().tween_property(center_icon, "modulate", Color.WHITE, 0.14)
+
+
+func refresh_boost_indicators() -> void:
+	_refresh_textures()
+
+
+func _on_cell_gui_input(cell_idx: int, event: InputEvent) -> void:
+	if state != ReelState.IDLE:
+		return
+	var tapped := false
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		tapped = true
+	elif event is InputEventScreenTouch and event.pressed:
+		tapped = true
+	if not tapped:
+		return
+	if cell_idx >= 1 and cell_idx < _buffer_symbols.size():
+		var sym := _buffer_symbols[cell_idx]
+		if sym != null:
+			symbol_tapped.emit(reel_index, cell_idx - 1, sym)
+
+
 func _process(delta: float) -> void:
 	if state == ReelState.SPINNING:
-		_advance_strip(spin_speed_px * delta)
+		_spin_elapsed += delta
+		var ramp := clampf(_spin_elapsed / 0.09, 0.35, 1.0)
+		_advance_strip(spin_speed_px * ramp * delta)
+		_animate_spin_streaks()
 	elif state == ReelState.STOPPING:
 		_advance_strip(stop_speed_px * delta)
+		_animate_spin_streaks()
 	elif state == ReelState.SETTLING:
+		if _spin_streak_overlay != null:
+			_spin_streak_overlay.visible = false
 		_settle_elapsed += delta
-		if _settle_elapsed >= 0.075:
+		if _settle_elapsed >= 0.105:
 			_scroll_offset = 0.0
 			_layout_cells()
 			state = ReelState.IDLE
 			set_process(false)
 			_apply_idle_cell_styles("none")
+			_play_stop_lock_pop()
 			reel_stopped.emit(reel_index, current_window.duplicate())
 		else:
-			# Subtle 2px mechanical clunk settle snapped to integer pixel grid.
-			var t := _settle_elapsed / 0.075
-			_scroll_offset = roundf(sin(t * PI) * 2.0)
+			# Weighted 3px downward clunk with a 1px mechanical rebound snapped to integer pixels.
+			var t := _settle_elapsed / 0.105
+			if t < 0.65:
+				_scroll_offset = roundf(sin((t / 0.65) * PI) * 3.0)
+			else:
+				_scroll_offset = -roundf(sin(((t - 0.65) / 0.35) * PI) * 1.0)
 			_layout_cells()
 
 
@@ -192,6 +310,11 @@ func _refresh_textures() -> void:
 	for i in range(mini(_icons.size(), _buffer_symbols.size())):
 		var sym := _buffer_symbols[i]
 		_icons[i].texture = sym.icon if sym != null else null
+		var boosted := sym != null and _prob_config != null and _prob_config.get_gear_relic_bonus(sym.symbol_id) > 0.05
+		if i < _boost_badges.size():
+			_boost_badges[i].visible = boosted
+		if i < _cells.size():
+			_cells[i].tooltip_text = SymbolGuide.describe(sym, _prob_config) if sym != null else ""
 
 
 func _layout_cells() -> void:
@@ -203,6 +326,38 @@ func _layout_cells() -> void:
 		var y_pos := float(i - 1) * CELL_STRIDE + snapped_offset
 		_cells[i].position = Vector2(0.0, y_pos)
 		_cells[i].size = Vector2(w, CELL_HEIGHT)
+	if _drum_top_shade != null:
+		_drum_top_shade.position = Vector2.ZERO
+		_drum_top_shade.size = Vector2(w, 16.0)
+	if _drum_bottom_shade != null:
+		_drum_bottom_shade.position = Vector2(0.0, VIEWPORT_HEIGHT - 16.0)
+		_drum_bottom_shade.size = Vector2(w, 16.0)
+	if _spin_streak_overlay != null:
+		_spin_streak_overlay.position = Vector2.ZERO
+		_spin_streak_overlay.size = Vector2(w, VIEWPORT_HEIGHT)
+
+
+func _animate_spin_streaks() -> void:
+	if _spin_streak_overlay == null or not _spin_streak_overlay.visible:
+		return
+	var w := maxf(32.0, _clip_box.size.x)
+	var phase := fmod(_scroll_offset * 2.5, VIEWPORT_HEIGHT)
+	var xs := [w * 0.22, w * 0.50, w * 0.78]
+	for idx in range(_spin_streak_overlay.get_child_count()):
+		var bar := _spin_streak_overlay.get_child(idx) as ColorRect
+		var y_off := fmod(phase + float(idx) * 37.0, VIEWPORT_HEIGHT - 24.0)
+		bar.position = Vector2(roundf(xs[idx] - 1.0), roundf(y_off))
+		bar.size = Vector2(2.0, 26.0)
+
+
+func _play_stop_lock_pop() -> void:
+	if _icons.size() <= 2 or not is_inside_tree():
+		return
+	var center_icon := _icons[2]
+	center_icon.pivot_offset = center_icon.size * 0.5
+	center_icon.scale = Vector2(1.12, 0.90)
+	var tw := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(center_icon, "scale", Vector2.ONE, 0.08)
 
 
 func _apply_spinning_cell_styles() -> void:

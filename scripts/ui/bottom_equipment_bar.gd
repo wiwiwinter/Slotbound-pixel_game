@@ -6,12 +6,13 @@ signal inventory_drawer_requested(preferred_slot: int)
 
 enum ViewState { LOADING, READY, EMPTY, ERROR }
 
-const EMPTY_GLYPHS := ["W", "A", "R1", "R2", "C", "Bag"]
+const EMPTY_GLYPHS := ["Wpn", "Arm", "Acc1", "Acc2", "Item", "Bag"]
 const BAG_ICON_PATH := "res://assets/sprites/ui/icon_bag.png"
 
 @onready var slots_row: HBoxContainer = %SlotsRow
 @onready var inspector_panel: PanelContainer = %InspectorPanel
 @onready var capacity_label: Label = %CapacityLabel
+@onready var relic_count_label: Label = %RelicCountLabel
 @onready var detail_label: Label = %DetailLabel
 
 var slot_buttons: Array[Button] = []
@@ -19,6 +20,7 @@ var selected_index: int = 0
 var current_state: ViewState = ViewState.READY
 
 var _inventory: InventoryManager = null
+var _relic_manager: RelicManager = null
 var _bag_icon: Texture2D = null
 var _last_tapped_index: int = -1
 
@@ -41,6 +43,15 @@ func bind_inventory(inventory: InventoryManager) -> void:
 	refresh_from_inventory()
 
 
+func bind_relic_manager(rm: RelicManager) -> void:
+	if _relic_manager != null and _relic_manager.relics_changed.is_connected(_on_inventory_changed):
+		_relic_manager.relics_changed.disconnect(_on_inventory_changed)
+	_relic_manager = rm
+	if _relic_manager != null:
+		_relic_manager.relics_changed.connect(_on_inventory_changed)
+	refresh_from_inventory()
+
+
 func _on_inventory_changed() -> void:
 	refresh_from_inventory()
 
@@ -55,6 +66,7 @@ func _apply_styles() -> void:
 		UIPalette.make_pixel_box(UIPalette.BG_CABINET_RECESSED, UIPalette.BORDER_IRON_DARK, 1, 0, 6, 2)
 	)
 	capacity_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+	relic_count_label.add_theme_color_override("font_color", UIPalette.TEXT_MANA)
 	detail_label.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
 
 
@@ -123,7 +135,10 @@ func clear_selection_preview() -> void:
 func _update_inspector_text() -> Dictionary:
 	var eq_count := _inventory.get_occupied_equip_count() if _inventory != null else 0
 	var bag_count := _inventory.backpack.size() if _inventory != null else 0
+	var rel_count := _relic_manager.collected_relics.size() if _relic_manager != null else 0
 	capacity_label.text = "%d/5" % eq_count
+	relic_count_label.text = "Relics: %d" % rel_count
+	relic_count_label.visible = true
 
 	if selected_index < 0:
 		detail_label.text = "Tap a stone slot to inspect gear, or tap Bag to equip items."
@@ -211,10 +226,13 @@ func set_view_state(state: ViewState, message: String = "") -> void:
 			refresh_from_inventory()
 		ViewState.LOADING:
 			capacity_label.text = "--/--"
+			relic_count_label.visible = false
 			detail_label.text = message if not message.is_empty() else "Loading equipment loadout..."
 		ViewState.EMPTY:
 			capacity_label.text = "0/6"
+			relic_count_label.visible = false
 			detail_label.text = message if not message.is_empty() else "No equipment unlocked yet."
 		ViewState.ERROR:
 			capacity_label.text = "ERR"
+			relic_count_label.visible = false
 			detail_label.text = message if not message.is_empty() else "Loadout error. Verify item assets."

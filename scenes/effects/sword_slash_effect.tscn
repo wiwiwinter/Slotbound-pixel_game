@@ -1,0 +1,33 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/animation/sword_slash_effect.gd" id="1_script"]
+
+[node name="SwordSlashEffect" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
+script = ExtResource("1_script")
+
+[node name="OuterArc" type="Polygon2D" parent="."]
+unique_name_in_owner = true
+color = Color(0.95, 0.96, 1, 0.95)
+polygon = PackedVector2Array(-18, -22, 6, -14, 22, 0, 10, 18, -12, 24, 4, 10, 10, 0, 2, -10)
+
+[node name="CoreArc" type="Polygon2D" parent="."]
+unique_name_in_owner = true
+color = Color(1, 0.99, 0.94, 1)
+polygon = PackedVector2Array(-10, -16, 4, -9, 15, 0, 6, 12, -8, 17, 2, 7, 7, 0, 1, -7)
+
+[node name="FlashCore" type="ColorRect" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 0
+offset_left = -8.0
+offset_top = -8.0
+offset_right = 8.0
+offset_bottom = 8.0
+mouse_filter = 2
+color = Color(1, 1, 1, 0.95)
+
+[node name="SparksRoot" type="Node2D" parent="."]
+unique_name_in_owner = true

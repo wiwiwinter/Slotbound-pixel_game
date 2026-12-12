@@ -12,7 +12,8 @@ The project follows an incremental 11-phase roadmap:
 - **Phase 4 (Completed):** Roguelike dungeon progression, randomized encounter generation (Normal, Elite, Treasure, Merchant, Rest, Boss), progressive difficulty scaling, and post-encounter reward selection.
 - **Phase 5 (Completed):** Inventory and equipment builds, weapons/armor/accessories/consumables across four rarity tiers, live stat and slot-machine probability modifiers, and touch-friendly item tooltips.
 - **Phase 6 (Completed):** Collectible passive relics, payline symbol manipulation, per-reel Hold and free-action Reroll mechanics, Luck probability modifiers, special 3x Jackpot effects, and four gear-relic build synergies.
-- **Phases 7 to 11 (Planned):** Expanded enemy behaviors, boss phases, status effects, and enemy animations; merchant shop economy; persistent save and hub meta-progression; final art/audio polish; and Android release packaging.
+- **Phase 7 (Completed):** Ten enemy and boss archetypes with distinct AI behaviors, two-phase boss fights (`Skullvault Warden` and `Gilded Automaton`), six combat status effects (`Bleed`, `Poison`, `Weakened`, `Vulnerable`, `Regen`, `Cursed Reels`), event-driven enemy animations, and enemy-specific loot tables.
+- **Phases 8 to 11 (Planned):** Merchant shop UI and buying/selling economy; persistent save and hub meta-progression; final art/audio polish; and Android release packaging.
 
 ## Core Mechanics
 
@@ -89,4 +90,9 @@ godot_console --path . --headless -s res://test/test_phase3_combat.gd
 godot_console --path . --headless -s res://test/test_phase4_progression.gd
 godot_console --path . --headless -s res://test/test_phase5_inventory.gd
 godot_console --path . --headless -s res://test/test_phase6_relics_manipulation.gd
+godot_console --path . --headless -s res://test/test_phase7_enemies_bosses.gd
+godot_console --path . --headless -s res://test/test_stage1_ui_clarity.gd
+godot_console --path . --headless -s res://test/test_stage2_slot_animation.gd
+godot_console --path . --headless -s res://test/test_stage3_physical_combat.gd
+godot_console --path . --headless -s res://test/test_stage4_stage5_effects_polish.gd
 ```

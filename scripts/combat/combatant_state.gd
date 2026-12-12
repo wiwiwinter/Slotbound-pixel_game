@@ -4,9 +4,28 @@ extends RefCounted
 signal hp_changed(current_hp: int, max_hp: int)
 signal block_changed(current_block: int)
 signal gold_changed(current_gold: int)
+signal statuses_changed
+signal boss_phase_changed(new_phase: int, phase_title: String)
 signal damaged(incoming: int, blocked: int, hp_lost: int, is_crit: bool)
 signal healed(amount_restored: int)
 signal defeated
+
+const STATUS_BADGE_LABELS := {
+	&"bleed": "BLD",
+	&"poison": "PSN",
+	&"weakened": "WKN",
+	&"vulnerable": "VLN",
+	&"regen": "RGN",
+	&"cursed_reels": "HEX",
+}
+
+const NEGATIVE_STATUS_IDS: Array[StringName] = [
+	&"cursed_reels",
+	&"poison",
+	&"bleed",
+	&"vulnerable",
+	&"weakened",
+]
 
 var stats: CombatStatsData
 var display_name: String = "Combatant"
@@ -28,6 +47,9 @@ var equip_max_hp: int = 0
 var equip_heal_power: int = 0
 var equip_crit_chance: float = 0.0
 var relic_bonus_luck: int = 0
+
+var statuses: Dictionary = {}
+var boss_phase: int = 1
 
 
 func _init(source_stats: CombatStatsData = null) -> void:
@@ -54,6 +76,8 @@ func load_from_stats(source_stats: CombatStatsData) -> void:
 	equip_heal_power = 0
 	equip_crit_chance = 0.0
 	relic_bonus_luck = 0
+	statuses.clear()
+	boss_phase = 1
 
 
 func reset_for_new_battle(keep_gold: bool = true) -> void:
@@ -65,15 +89,141 @@ func reset_for_new_battle(keep_gold: bool = true) -> void:
 		current_hp = max_hp
 		block = 0
 		bonus_crit_chance = 0.0
+		statuses.clear()
+		boss_phase = 1
 		if not keep_gold:
 			gold = 0
 	hp_changed.emit(current_hp, max_hp)
 	block_changed.emit(block)
 	gold_changed.emit(gold)
+	statuses_changed.emit()
 
 
 func is_alive() -> bool:
 	return current_hp > 0
+
+
+func add_status(status_id: StringName, stacks: int) -> void:
+	if stacks <= 0 or not is_alive():
+		return
+	statuses[status_id] = int(statuses.get(status_id, 0)) + stacks
+	statuses_changed.emit()
+
+
+func get_status(status_id: StringName) -> int:
+	return int(statuses.get(status_id, 0))
+
+
+func has_any_status() -> bool:
+	return not statuses.is_empty()
+
+
+func clear_all_statuses() -> void:
+	if not statuses.is_empty():
+		statuses.clear()
+		statuses_changed.emit()
+
+
+func cleanse_negative_status(max_to_remove: int = 1) -> int:
+	var removed := 0
+	for sid in NEGATIVE_STATUS_IDS:
+		if removed >= max_to_remove:
+			break
+		if statuses.has(sid):
+			statuses.erase(sid)
+			removed += 1
+	if removed > 0:
+		statuses_changed.emit()
+	return removed
+
+
+func get_outgoing_damage_multiplier() -> float:
+	return 0.75 if get_status(&"weakened") > 0 else 1.0
+
+
+func get_incoming_damage_multiplier() -> float:
+	return 1.30 if get_status(&"vulnerable") > 0 else 1.0
+
+
+func process_turn_end_statuses() -> Dictionary:
+	if statuses.is_empty() or not is_alive():
+		return {"healed": 0, "dot_damage": 0, "summary": ""}
+
+	var healed_amt := 0
+	var dot_amt := 0
+	var notes: PackedStringArray = []
+
+	var rgn := get_status(&"regen")
+	if rgn > 0 and is_alive():
+		healed_amt = heal(rgn)
+		if healed_amt > 0:
+			notes.append("Regen +%d HP" % healed_amt)
+
+	var bld := get_status(&"bleed")
+	if bld > 0 and is_alive():
+		var hit := apply_damage(bld, false, true)
+		var lost := int(hit["hp_lost"])
+		dot_amt += lost
+		if lost > 0:
+			notes.append("Bleed -%d" % lost)
+
+	var psn := get_status(&"poison")
+	if psn > 0 and is_alive():
+		var hit := apply_damage(psn, false, true)
+		var lost := int(hit["hp_lost"])
+		dot_amt += lost
+		if lost > 0:
+			notes.append("Poison -%d" % lost)
+
+	for key in statuses.keys():
+		var rem := int(statuses[key]) - 1
+		if rem <= 0:
+			statuses.erase(key)
+		else:
+			statuses[key] = rem
+
+	statuses_changed.emit()
+	return {
+		"healed": healed_amt,
+		"dot_damage": dot_amt,
+		"summary": ", ".join(notes),
+	}
+
+
+func format_status_badges() -> String:
+	if statuses.is_empty():
+		return ""
+	var parts: PackedStringArray = []
+	for sid in STATUS_BADGE_LABELS.keys():
+		var val := get_status(sid)
+		if val > 0:
+			parts.append("%s %d" % [STATUS_BADGE_LABELS[sid], val])
+	return " ".join(parts)
+
+
+func check_and_trigger_boss_phase2() -> Dictionary:
+	if not is_alive() or stats == null or not stats.is_boss or boss_phase >= 2:
+		return {"triggered": false}
+
+	var threshold := float(max_hp) * stats.boss_phase2_hp_ratio
+	if float(current_hp) > threshold:
+		return {"triggered": false}
+
+	boss_phase = 2
+	attack += stats.boss_phase2_attack_bonus
+	if stats.boss_phase2_block_gain > 0:
+		add_block(stats.boss_phase2_block_gain)
+	if stats.boss_phase2_regen_gain > 0:
+		add_status(&"regen", stats.boss_phase2_regen_gain)
+	cleanse_negative_status(1)
+
+	boss_phase_changed.emit(boss_phase, stats.boss_phase2_title)
+	return {
+		"triggered": true,
+		"title": stats.boss_phase2_title,
+		"atk_bonus": stats.boss_phase2_attack_bonus,
+		"block": stats.boss_phase2_block_gain,
+	}
 
 
 func apply_equipment_bonuses(

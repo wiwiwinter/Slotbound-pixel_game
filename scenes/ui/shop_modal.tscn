@@ -1,0 +1,160 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/shop_modal.gd" id="1_script"]
+
+[node name="ShopModal" type="ColorRect"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.05, 0.04, 0.07, 0.88)
+script = ExtResource("1_script")
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="ShopCard" type="PanelContainer" parent="Center"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(326, 0)
+layout_mode = 2
+
+[node name="CardVBox" type="VBoxContainer" parent="Center/ShopCard"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="HeaderRow" type="HBoxContainer" parent="Center/ShopCard/CardVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ShopTitleLabel" type="Label" parent="Center/ShopCard/CardVBox/HeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "Wandering Broker"
+
+[node name="ShopDiscountLabel" type="Label" parent="Center/ShopCard/CardVBox/HeaderRow"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "-15%"
+
+[node name="ShopGoldLabel" type="Label" parent="Center/ShopCard/CardVBox/HeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "0G"
+
+[node name="TabRow" type="HBoxContainer" parent="Center/ShopCard/CardVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="BuyTabButton" type="Button" parent="Center/ShopCard/CardVBox/TabRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 2
+text = "Buy Stock"
+
+[node name="SellTabButton" type="Button" parent="Center/ShopCard/CardVBox/TabRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 2
+text = "Sell Bag (0)"
+
+[node name="ListScroll" type="ScrollContainer" parent="Center/ShopCard/CardVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 196)
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="StockList" type="VBoxContainer" parent="Center/ShopCard/CardVBox/ListScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 5
+
+[node name="EmptyListLabel" type="Label" parent="Center/ShopCard/CardVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "Backpack is empty. Defeat enemies or open chests to collect items to sell."
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="ShopTooltipPanel" type="PanelContainer" parent="Center/ShopCard/CardVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="TipVBox" type="VBoxContainer" parent="Center/ShopCard/CardVBox/ShopTooltipPanel"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="TipTitleLabel" type="Label" parent="Center/ShopCard/CardVBox/ShopTooltipPanel/TipVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Select an item"
+
+[node name="TipStatsLabel" type="Label" parent="Center/ShopCard/CardVBox/ShopTooltipPanel/TipVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = ""
+autowrap_mode = 2
+
+[node name="TipDescLabel" type="Label" parent="Center/ShopCard/CardVBox/ShopTooltipPanel/TipVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+text = ""
+autowrap_mode = 2
+
+[node name="ShopFeedbackLabel" type="Label" parent="Center/ShopCard/CardVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+text = "Buy gear, relics, upgrades, or sell spare backpack items."
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="ActionRow" type="HBoxContainer" parent="Center/ShopCard/CardVBox"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="ActionButton" type="Button" parent="Center/ShopCard/CardVBox/ActionRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(96, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 2
+text = "Buy"
+
+[node name="RestockButton" type="Button" parent="Center/ShopCard/CardVBox/ActionRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(96, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 2
+text = "Restock (12G)"
+
+[node name="LeaveButton" type="Button" parent="Center/ShopCard/CardVBox/ActionRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(96, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 2
+text = "Leave Shop"

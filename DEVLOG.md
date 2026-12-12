@@ -1,5 +1,23 @@
 # SLOTBOUND Development Log
 
+## Phase 8: Shop and Economy (Completed: 2026-12-12)
+
+### Completed Features
+- **Configurable Economy Model (`scripts/economy/economy_config.gd`, `resources/economy/default_economy.tres`):** Created `EconomyConfig` with exportable pricing and reward curves (`item_buy_markup`, `relic_buy_markup`, `sell_price_ratio`, `floor_price_growth`, `combat_gold_multiplier`, restock escalation, service pricing, and merchant upgrade costs).
+- **Randomized Shop Inventory & Run Upgrades (`scripts/economy/shop_manager.gd`):** Built `ShopManager` generating distinct randomized Merchant stock per visit (2+ equipment/consumables with floor-scaled rarity, 1 unowned Relic, 1 healing or reel-calibration service, and 1 run-persistent shop upgrade: `Broker's Charter` `-15%` price discount up to `-30%`, or `Expanded Cart` `+1` item slot), plus Gold-based buying, backpack selling, and escalating-cost inventory restocking.
+- **Mobile-First Merchant Shop UI (`scenes/ui/shop_modal.tscn`, `scripts/ui/shop_modal.gd`):** Built `ShopModal` with `Buy Stock` and `Sell Bag (N)` tabs, `>= 44px`-tall touch targets, live Gold and discount badges, dedicated inline item/relic inspector panel, `Buy` / `Sell` / `Restock` / `Leave Shop` actions, `Esc` support, and `UIMotion.pop_in()` open transitions.
+- **Progression & Economy Integration (`run_progression_controller.gd`, `battle_screen.gd`):** Connected `MERCHANT` encounters directly to `ShopModal`, routed combat bounties through `EconomyConfig.compute_combat_bounty()`, and reset run-specific shop upgrades on new runs.
+- **Automated Phase 8 Verification:** Added `test/test_phase8_shop_economy.gd` verifying configurable pricing/bounty curves, randomized stock across seeds, `Broker's Charter` live repricing, buying/selling Gold balances, escalating restocks, and live `360x640` `ShopModal` interaction.
+
+### Known Issues
+- None blocking Phase 8.
+
+### Pending Tasks (Upcoming Phases)
+- **Phase 9 (Save System and Meta Progression):** Persistent save/load separating run state from permanent unlocks, permanent meta upgrades, main hub screen, unlockable content, and run history.
+- **Phase 10 to Phase 11:** Final sprite/audio polish and Android export/performance release packaging.
+
+---
+
 ## UI/UX & Combat Animation Overhaul (Stages 1 to 5, Completed: 2026-12-12)
 
 ### Completed Features

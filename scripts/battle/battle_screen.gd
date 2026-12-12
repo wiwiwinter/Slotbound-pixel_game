@@ -9,6 +9,7 @@ enum LayoutMode { PORTRAIT_COMPACT, PORTRAIT_TABLET, WIDE_SPLIT }
 @onready var progression_controller: RunProgressionController = %RunProgressionController
 @onready var inventory_manager: InventoryManager = %InventoryManager
 @onready var relic_manager: RelicManager = %RelicManager
+@onready var shop_manager: ShopManager = %ShopManager
 @onready var outer_margin: MarginContainer = %OuterMargin
 @onready var portrait_stack: VBoxContainer = %PortraitStack
 @onready var split_row: HBoxContainer = %SplitRow
@@ -34,6 +35,7 @@ enum LayoutMode { PORTRAIT_COMPACT, PORTRAIT_TABLET, WIDE_SPLIT }
 @onready var choice_buttons_box: VBoxContainer = %ChoiceButtonsBox
 @onready var restart_battle_button: Button = %RestartBattleButton
 @onready var inventory_modal: InventoryModal = %InventoryModal
+@onready var shop_modal: ShopModal = %ShopModal
 
 var current_layout_mode: LayoutMode = LayoutMode.PORTRAIT_COMPACT
 var choice_buttons: Array[Button] = []
@@ -95,6 +97,17 @@ func _ready() -> void:
 
 	progression_controller.bind_inventory(inventory_manager)
 	progression_controller.bind_relic_manager(relic_manager)
+	progression_controller.bind_shop_manager(shop_manager)
+
+	shop_modal.bind_systems(
+		shop_manager,
+		combat_controller.player_state,
+		inventory_manager,
+		relic_manager,
+		slot_machine_panel.probability_config
+	)
+	shop_modal.transaction_completed.connect(_on_shop_transaction)
+	shop_modal.shop_closed.connect(_on_shop_closed)
 
 	slot_machine_panel.spin_started.connect(_on_slot_spin_started)
 	slot_machine_panel.spin_completed.connect(_on_slot_spin_completed)
@@ -107,6 +120,7 @@ func _ready() -> void:
 
 	progression_controller.run_started.connect(_on_run_started)
 	progression_controller.encounter_activated.connect(_on_encounter_activated)
+	progression_controller.merchant_shop_opened.connect(_on_merchant_shop_opened)
 	progression_controller.modal_choices_ready.connect(_on_modal_choices_ready)
 	progression_controller.run_defeated.connect(_on_run_defeated)
 
@@ -144,7 +158,10 @@ func set_progression_enabled(enabled: bool) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
-		if inventory_modal.visible:
+		if shop_modal.visible:
+			shop_modal.close_shop()
+			get_viewport().set_input_as_handled()
+		elif inventory_modal.visible:
 			inventory_modal.close_modal()
 			get_viewport().set_input_as_handled()
 		elif guide_overlay.visible:
@@ -236,7 +253,29 @@ func _on_relics_changed() -> void:
 
 
 func _on_run_started(floor_num: int, stage_idx: int, total_stages: int) -> void:
+	shop_modal.visible = false
 	top_hud.update_progression_info(floor_num, stage_idx, total_stages)
+
+
+func _on_merchant_shop_opened(encounter: EncounterNodeData) -> void:
+	outcome_overlay.visible = false
+	_sync_hud_only()
+	shop_modal.open_shop(
+		encounter.floor_number if encounter != null else 1,
+		encounter.title if encounter != null else "Wandering Broker"
+	)
+
+
+func _on_shop_transaction(feedback_text: String) -> void:
+	slot_machine_panel.sfx_hooks.play_cue(&"win_pair")
+	if not feedback_text.is_empty():
+		battle_arena.set_combat_banner(feedback_text)
+	_sync_hud_and_arena()
+
+
+func _on_shop_closed(summary_note: String) -> void:
+	_sync_hud_and_arena()
+	progression_controller.finish_merchant_visit(summary_note, combat_controller.player_state)
 
 
 func _on_encounter_activated(encounter: EncounterNodeData) -> void:

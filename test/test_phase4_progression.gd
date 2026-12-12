@@ -218,16 +218,20 @@ func _test_full_floor_ui_run_and_reset() -> void:
 
 		elif pc.step == RunProgressionController.RunStep.EVENT_CHOICE:
 			non_combat_stages_visited += 1
-			_check_modal_buttons(bs, "Event modal stage %d" % pc.stage_index)
-			# Pick the last enabled event option (always affordable, including Merchant)
-			var chosen_btn: Button = null
-			for b in bs.choice_buttons:
-				if b.visible and not b.disabled:
-					chosen_btn = b
-			_assert_cond(chosen_btn != null, "Event modal must have at least 1 enabled option")
-			if chosen_btn != null:
-				chosen_btn.pressed.emit()
-			await process_frame
+			if bs.shop_modal.visible:
+				bs.shop_modal.leave_button.pressed.emit()
+				await process_frame
+			else:
+				_check_modal_buttons(bs, "Event modal stage %d" % pc.stage_index)
+				# Pick the last enabled event option (always affordable)
+				var chosen_btn: Button = null
+				for b in bs.choice_buttons:
+					if b.visible and not b.disabled:
+						chosen_btn = b
+				_assert_cond(chosen_btn != null, "Event modal must have at least 1 enabled option")
+				if chosen_btn != null:
+					chosen_btn.pressed.emit()
+				await process_frame
 			_assert_cond(pc.step == RunProgressionController.RunStep.PATH_SELECTION, "Completing event must enter PATH_SELECTION")
 			bs.choice_buttons[0].pressed.emit()
 			await process_frame

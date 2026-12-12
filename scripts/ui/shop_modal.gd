@@ -1,0 +1,332 @@
+extends ColorRect
+class_name ShopModal
+
+signal shop_closed(summary_note: String)
+signal transaction_completed(feedback_text: String)
+
+enum ShopMode { BUY, SELL }
+
+@onready var card_panel: PanelContainer = %ShopCard
+@onready var title_label: Label = %ShopTitleLabel
+@onready var discount_label: Label = %ShopDiscountLabel
+@onready var gold_label: Label = %ShopGoldLabel
+@onready var buy_tab_button: Button = %BuyTabButton
+@onready var sell_tab_button: Button = %SellTabButton
+@onready var list_scroll: ScrollContainer = %ListScroll
+@onready var stock_list: VBoxContainer = %StockList
+@onready var empty_list_label: Label = %EmptyListLabel
+@onready var tooltip_panel: PanelContainer = %ShopTooltipPanel
+@onready var tip_title_label: Label = %TipTitleLabel
+@onready var tip_stats_label: Label = %TipStatsLabel
+@onready var tip_desc_label: Label = %TipDescLabel
+@onready var feedback_label: Label = %ShopFeedbackLabel
+@onready var action_button: Button = %ActionButton
+@onready var restock_button: Button = %RestockButton
+@onready var leave_button: Button = %LeaveButton
+
+var _shop_manager: ShopManager = null
+var _player: CombatantState = null
+var _inventory: InventoryManager = null
+var _relic_manager: RelicManager = null
+var _prob_config: SlotProbabilityConfig = null
+
+var mode: ShopMode = ShopMode.BUY
+var selected_index: int = 0
+var _entry_buttons: Array[Button] = []
+var _last_action_note: String = "Visited the Wandering Broker."
+
+
+func _ready() -> void:
+	_apply_styles()
+	buy_tab_button.pressed.connect(func() -> void: set_mode(ShopMode.BUY))
+	sell_tab_button.pressed.connect(func() -> void: set_mode(ShopMode.SELL))
+	action_button.pressed.connect(_on_action_pressed)
+	restock_button.pressed.connect(_on_restock_pressed)
+	leave_button.pressed.connect(close_shop)
+
+
+func _apply_styles() -> void:
+	card_panel.add_theme_stylebox_override(
+		"panel",
+		UIPalette.make_pixel_box(UIPalette.BG_HUD, UIPalette.FOCUS_GOLD, 2, 0, 10, 8)
+	)
+	tooltip_panel.add_theme_stylebox_override(
+		"panel",
+		UIPalette.make_pixel_box(UIPalette.BG_CABINET_RECESSED, UIPalette.BORDER_IRON_DARK, 1, 0, 8, 5)
+	)
+	gold_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+	discount_label.add_theme_color_override("font_color", Color("#9BE3A8"))
+	tip_stats_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+	tip_desc_label.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
+	feedback_label.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
+
+
+func bind_systems(
+	shop_mgr: ShopManager,
+	player: CombatantState,
+	inventory: InventoryManager,
+	relic_mgr: RelicManager,
+	prob_cfg: SlotProbabilityConfig
+) -> void:
+	_shop_manager = shop_mgr
+	_player = player
+	_inventory = inventory
+	_relic_manager = relic_mgr
+	_prob_config = prob_cfg
+
+
+func open_shop(floor_num: int, shop_title: String = "Wandering Broker") -> void:
+	if _shop_manager != null:
+		_shop_manager.open_merchant_visit(floor_num, _inventory, _relic_manager)
+	title_label.text = shop_title
+	mode = ShopMode.BUY
+	selected_index = 0
+	_last_action_note = "Visited %s." % shop_title
+	feedback_label.text = "Buy gear, relics, upgrades, or sell spare backpack items."
+	visible = true
+	refresh_view()
+	UIMotion.pop_in(card_panel)
+	if not _entry_buttons.is_empty():
+		_entry_buttons[0].grab_focus()
+	else:
+		leave_button.grab_focus()
+
+
+func close_shop() -> void:
+	if not visible:
+		return
+	visible = false
+	shop_closed.emit(_last_action_note)
+
+
+func set_mode(new_mode: ShopMode) -> void:
+	mode = new_mode
+	selected_index = 0
+	refresh_view()
+
+
+func select_entry(idx: int) -> void:
+	selected_index = idx
+	_refresh_selection_visuals()
+	_refresh_tooltip_and_actions()
+
+
+func refresh_view() -> void:
+	var gold := _player.gold if _player != null else 0
+	gold_label.text = "%dG" % gold
+
+	var disc_pct := roundi(_shop_manager.get_discount_ratio() * 100.0) if _shop_manager != null else 0
+	discount_label.visible = disc_pct > 0
+	discount_label.text = "-%d%% Off" % disc_pct
+
+	var bag_count := _inventory.backpack.size() if _inventory != null else 0
+	sell_tab_button.text = "Sell Bag (%d)" % bag_count
+	_style_mode_tab(buy_tab_button, mode == ShopMode.BUY)
+	_style_mode_tab(sell_tab_button, mode == ShopMode.SELL)
+
+	_rebuild_entry_buttons()
+	_refresh_selection_visuals()
+	_refresh_tooltip_and_actions()
+
+
+func _style_mode_tab(btn: Button, is_active: bool) -> void:
+	if is_active:
+		var box := UIPalette.make_pixel_box(UIPalette.TAB_AMBER_ACTIVE, UIPalette.BORDER_IRON_DARK, 2, 2, 6, 4)
+		btn.add_theme_stylebox_override("normal", box)
+		btn.add_theme_stylebox_override("hover", box)
+		btn.add_theme_color_override("font_color", UIPalette.TAB_AMBER_INK)
+		btn.add_theme_color_override("font_focus_color", UIPalette.TAB_AMBER_INK)
+	else:
+		btn.add_theme_stylebox_override(
+			"normal",
+			UIPalette.make_pixel_box(UIPalette.TAB_STONE_IDLE, UIPalette.BORDER_IRON_DARK, 2, 2, 6, 4)
+		)
+		btn.add_theme_stylebox_override(
+			"hover",
+			UIPalette.make_pixel_box(UIPalette.TAB_STONE_HOVER, UIPalette.TAB_STONE_BORDER, 2, 2, 6, 4)
+		)
+		btn.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
+		btn.add_theme_color_override("font_focus_color", UIPalette.TEXT_PRIMARY)
+
+
+func _rebuild_entry_buttons() -> void:
+	for child in stock_list.get_children():
+		stock_list.remove_child(child)
+		child.queue_free()
+	_entry_buttons.clear()
+
+	if mode == ShopMode.BUY:
+		var entries := _shop_manager.stock_entries if _shop_manager != null else []
+		list_scroll.visible = not entries.is_empty()
+		empty_list_label.visible = entries.is_empty()
+		for idx in range(entries.size()):
+			var entry: Dictionary = entries[idx]
+			var is_sold := bool(entry.get("sold", false))
+			var price := int(entry.get("price", 0))
+			var btn := Button.new()
+			btn.custom_minimum_size = Vector2(280, 44)
+			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			btn.focus_mode = Control.FOCUS_ALL
+			btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			btn.add_theme_font_size_override("font_size", 10)
+			btn.text = "%s  -  %s" % [
+				String(entry.get("title", "Item")),
+				"SOLD" if is_sold else ("%dG" % price),
+			]
+			var capture_idx := idx
+			btn.pressed.connect(func() -> void: select_entry(capture_idx))
+			stock_list.add_child(btn)
+			_entry_buttons.append(btn)
+	else:
+		var bag := _inventory.backpack if _inventory != null else []
+		list_scroll.visible = not bag.is_empty()
+		empty_list_label.visible = bag.is_empty()
+		for idx in range(bag.size()):
+			var item := bag[idx]
+			var sell_val := (
+				_shop_manager.economy_config.compute_item_sell_price(item)
+				if (_shop_manager != null and _shop_manager.economy_config != null)
+				else maxi(4, item.gold_value / 2)
+			)
+			var btn := Button.new()
+			btn.custom_minimum_size = Vector2(280, 44)
+			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			btn.focus_mode = Control.FOCUS_ALL
+			btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			btn.add_theme_font_size_override("font_size", 10)
+			btn.text = "[%s] %s  (+%dG)" % [item.get_rarity_name(), item.display_name, sell_val]
+			var capture_idx := idx
+			btn.pressed.connect(func() -> void: select_entry(capture_idx))
+			stock_list.add_child(btn)
+			_entry_buttons.append(btn)
+
+	if _entry_buttons.is_empty():
+		selected_index = -1
+	else:
+		selected_index = clampi(selected_index, 0, _entry_buttons.size() - 1)
+
+
+func _refresh_selection_visuals() -> void:
+	for idx in range(_entry_buttons.size()):
+		var btn := _entry_buttons[idx]
+		var is_sel := idx == selected_index
+		var is_sold := (
+			mode == ShopMode.BUY
+			and _shop_manager != null
+			and idx < _shop_manager.stock_entries.size()
+			and bool(_shop_manager.stock_entries[idx].get("sold", false))
+		)
+		if is_sel:
+			var sel_box := UIPalette.make_pixel_box(UIPalette.TAB_AMBER_ACTIVE, UIPalette.BORDER_IRON_DARK, 2, 2, 6, 4)
+			btn.add_theme_stylebox_override("normal", sel_box)
+			btn.add_theme_stylebox_override("hover", sel_box)
+			btn.add_theme_color_override("font_color", UIPalette.TAB_AMBER_INK)
+			btn.add_theme_color_override("font_focus_color", UIPalette.TAB_AMBER_INK)
+		elif is_sold:
+			btn.add_theme_stylebox_override(
+				"normal",
+				UIPalette.make_pixel_box(UIPalette.BG_CABINET_RECESSED, UIPalette.BORDER_IRON_DARK, 1, 2, 6, 4)
+			)
+			btn.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
+			btn.add_theme_color_override("font_focus_color", UIPalette.TEXT_MUTED)
+		else:
+			btn.add_theme_stylebox_override(
+				"normal",
+				UIPalette.make_pixel_box(UIPalette.TAB_STONE_IDLE, UIPalette.BORDER_IRON_DARK, 2, 2, 6, 4)
+			)
+			btn.add_theme_stylebox_override(
+				"hover",
+				UIPalette.make_pixel_box(UIPalette.TAB_STONE_HOVER, UIPalette.FOCUS_GOLD, 2, 2, 6, 4)
+			)
+			btn.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
+			btn.add_theme_color_override("font_focus_color", UIPalette.TEXT_PRIMARY)
+
+
+func _refresh_tooltip_and_actions() -> void:
+	var gold := _player.gold if _player != null else 0
+	var restock_cost := _shop_manager.get_restock_cost() if _shop_manager != null else 12
+	restock_button.text = "Restock (%dG)" % restock_cost
+	restock_button.disabled = gold < restock_cost
+
+	if mode == ShopMode.BUY:
+		if _shop_manager == null or selected_index < 0 or selected_index >= _shop_manager.stock_entries.size():
+			tip_title_label.text = "No stock selected"
+			tip_stats_label.text = ""
+			tip_desc_label.text = ""
+			action_button.text = "Buy"
+			action_button.disabled = true
+			return
+
+		var entry: Dictionary = _shop_manager.stock_entries[selected_index]
+		var price := int(entry.get("price", 0))
+		var is_sold := bool(entry.get("sold", false))
+		tip_title_label.text = String(entry.get("title", "Item"))
+		tip_stats_label.text = String(entry.get("subtitle", ""))
+		tip_desc_label.text = String(entry.get("description", ""))
+
+		if is_sold:
+			action_button.text = "Sold"
+			action_button.disabled = true
+		elif gold < price:
+			action_button.text = "Need %dG" % price
+			action_button.disabled = true
+		else:
+			action_button.text = "Buy (%dG)" % price
+			action_button.disabled = false
+	else:
+		if _inventory == null or selected_index < 0 or selected_index >= _inventory.backpack.size():
+			tip_title_label.text = "Backpack Empty"
+			tip_stats_label.text = ""
+			tip_desc_label.text = "Switch to Buy Stock or Leave Shop to continue your run."
+			action_button.text = "Sell"
+			action_button.disabled = true
+			return
+
+		var item := _inventory.backpack[selected_index]
+		var sell_val := _shop_manager.economy_config.compute_item_sell_price(item)
+		tip_title_label.text = "[%s] %s" % [item.get_rarity_name(), item.display_name]
+		tip_stats_label.text = item.format_stat_summary()
+		tip_desc_label.text = item.description
+		action_button.text = "Sell (+%dG)" % sell_val
+		action_button.disabled = false
+
+
+func _on_action_pressed() -> void:
+	if _shop_manager == null:
+		return
+	var res: Dictionary = {}
+	if mode == ShopMode.BUY:
+		res = _shop_manager.buy_stock_entry(
+			selected_index, _player, _inventory, _relic_manager, _prob_config
+		)
+	else:
+		res = _shop_manager.sell_backpack_item(selected_index, _player, _inventory)
+
+	var msg := String(res.get("message", ""))
+	feedback_label.text = msg
+	if bool(res.get("ok", false)):
+		_last_action_note = msg
+		feedback_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+		transaction_completed.emit(msg)
+	else:
+		feedback_label.add_theme_color_override("font_color", UIPalette.TEXT_HP)
+	refresh_view()
+
+
+func _on_restock_pressed() -> void:
+	if _shop_manager == null:
+		return
+	var res := _shop_manager.restock_shop(_player, _inventory, _relic_manager)
+	var msg := String(res.get("message", ""))
+	feedback_label.text = msg
+	if bool(res.get("ok", false)):
+		_last_action_note = msg
+		feedback_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+		mode = ShopMode.BUY
+		selected_index = 0
+		transaction_completed.emit(msg)
+	else:
+		feedback_label.add_theme_color_override("font_color", UIPalette.TEXT_HP)
+	refresh_view()

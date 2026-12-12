@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="EconomyConfig" format=3]
+
+[ext_resource type="Script" path="res://scripts/economy/economy_config.gd" id="1_script"]
+
+[resource]
+script = ExtResource("1_script")
+item_buy_markup = 1.35
+relic_buy_markup = 1.45
+sell_price_ratio = 0.55
+floor_price_growth = 0.12
+combat_gold_multiplier = 1.0
+base_restock_cost = 12
+restock_cost_step = 8
+discount_upgrade_cost = 34
+discount_upgrade_step = 0.15
+max_discount_tiers = 2
+stock_upgrade_cost = 30
+max_extra_stock_slots = 1
+heal_service_base_cost = 14
+heal_service_amount = 24
+weight_service_base_cost = 20
+weight_service_amount = 5.0

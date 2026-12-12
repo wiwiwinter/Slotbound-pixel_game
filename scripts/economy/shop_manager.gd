@@ -1,0 +1,317 @@
+class_name ShopManager
+extends Node
+
+signal shop_updated
+
+const DEFAULT_ECONOMY_PATH := "res://resources/economy/default_economy.tres"
+
+@export var economy_config: EconomyConfig
+
+var rng := RandomNumberGenerator.new()
+var current_floor: int = 1
+var discount_level: int = 0
+var extra_stock_slots: int = 0
+var restocks_this_visit: int = 0
+var stock_entries: Array[Dictionary] = []
+
+var total_gold_spent: int = 0
+var total_gold_earned_from_sales: int = 0
+var items_bought_count: int = 0
+var items_sold_count: int = 0
+
+
+func _ready() -> void:
+	if economy_config == null:
+		economy_config = load(DEFAULT_ECONOMY_PATH) as EconomyConfig
+	if economy_config == null:
+		economy_config = EconomyConfig.new()
+	rng.randomize()
+
+
+func set_rng_seed(seed_value: int) -> void:
+	rng.seed = seed_value
+
+
+func reset_for_new_run() -> void:
+	current_floor = 1
+	discount_level = 0
+	extra_stock_slots = 0
+	restocks_this_visit = 0
+	stock_entries.clear()
+	total_gold_spent = 0
+	total_gold_earned_from_sales = 0
+	items_bought_count = 0
+	items_sold_count = 0
+	shop_updated.emit()
+
+
+func get_discount_ratio() -> float:
+	if economy_config == null:
+		return 0.0
+	return float(discount_level) * economy_config.discount_upgrade_step
+
+
+func get_restock_cost() -> int:
+	if economy_config == null:
+		return 12
+	return economy_config.compute_restock_price(restocks_this_visit, get_discount_ratio())
+
+
+func open_merchant_visit(
+	floor_num: int,
+	inventory: InventoryManager,
+	relic_manager: RelicManager
+) -> Array[Dictionary]:
+	current_floor = maxi(1, floor_num)
+	restocks_this_visit = 0
+	return _roll_stock(inventory, relic_manager)
+
+
+func _roll_stock(
+	inventory: InventoryManager,
+	relic_manager: RelicManager
+) -> Array[Dictionary]:
+	if economy_config == null:
+		economy_config = load(DEFAULT_ECONOMY_PATH) as EconomyConfig
+	stock_entries.clear()
+	var disc := get_discount_ratio()
+
+	# 1. Randomized equipment & consumables (2 base + extra_stock_slots)
+	var item_slots := 2 + extra_stock_slots
+	var picked_item_ids: Array[StringName] = []
+	if inventory != null and inventory.catalog != null:
+		for s_idx in range(item_slots):
+			var min_rar := ItemData.Rarity.COMMON
+			if current_floor >= 2 and s_idx == 0:
+				min_rar = ItemData.Rarity.UNCOMMON
+			var chosen := _roll_distinct_item(inventory.catalog, min_rar, picked_item_ids)
+			if chosen != null:
+				picked_item_ids.append(chosen.item_id)
+				var price := economy_config.compute_item_buy_price(chosen, current_floor, disc)
+				stock_entries.append({
+					"kind": &"item",
+					"item": chosen,
+					"title": "[%s] %s" % [chosen.get_rarity_name(), chosen.display_name],
+					"subtitle": chosen.format_stat_summary(),
+					"description": chosen.description,
+					"price": price,
+					"sold": false,
+				})
+
+	# 2. One randomized unowned Relic
+	if relic_manager != null and relic_manager.catalog != null:
+		var rel := relic_manager.catalog.roll_unowned_relic(
+			rng, relic_manager.get_owned_relic_ids(), ItemData.Rarity.COMMON
+		)
+		if rel != null:
+			var rel_price := economy_config.compute_relic_buy_price(rel, current_floor, disc)
+			stock_entries.append({
+				"kind": &"relic",
+				"relic": rel,
+				"title": "[Relic] %s" % rel.display_name,
+				"subtitle": "%s Passive Relic" % rel.get_rarity_name(),
+				"description": rel.description,
+				"price": rel_price,
+				"sold": false,
+			})
+
+	# 3. One randomized Merchant Service (Field Surgery or Reel Calibration)
+	if rng.randf() < 0.55:
+		var heal_cost := economy_config.compute_service_price(
+			economy_config.heal_service_base_cost, current_floor, disc
+		)
+		stock_entries.append({
+			"kind": &"service_heal",
+			"amount": economy_config.heal_service_amount,
+			"title": "[Service] Field Surgery",
+			"subtitle": "Heal +%d HP immediately" % economy_config.heal_service_amount,
+			"description": "Restore health before facing the deeper chambers of this floor.",
+			"price": heal_cost,
+			"sold": false,
+		})
+	else:
+		var fav_syms := [
+			{"id": &"sword", "name": "Sword"},
+			{"id": &"shield", "name": "Shield"},
+			{"id": &"lightning", "name": "Lightning"},
+			{"id": &"diamond", "name": "Diamond"},
+			{"id": &"heart", "name": "Heart"},
+		]
+		var sym_pick: Dictionary = fav_syms[rng.randi_range(0, fav_syms.size() - 1)]
+		var wt_cost := economy_config.compute_service_price(
+			economy_config.weight_service_base_cost, current_floor, disc
+		)
+		stock_entries.append({
+			"kind": &"service_weight",
+			"symbol_id": sym_pick["id"],
+			"symbol_name": sym_pick["name"],
+			"amount": economy_config.weight_service_amount,
+			"title": "[Service] Tune %s Reel" % sym_pick["name"],
+			"subtitle": "+%.0f %s reel weight" % [economy_config.weight_service_amount, sym_pick["name"]],
+			"description": "Calibrate the slot drums to land %s more often for this run." % sym_pick["name"],
+			"price": wt_cost,
+			"sold": false,
+		})
+
+	# 4. One Merchant Upgrade (Discount Charter or Expanded Cart) if not maxed
+	if discount_level < economy_config.max_discount_tiers:
+		var upg_cost := economy_config.compute_service_price(
+			economy_config.discount_upgrade_cost, current_floor, 0.0
+		)
+		stock_entries.append({
+			"kind": &"upgrade_discount",
+			"title": "[Upgrade] Broker's Charter",
+			"subtitle": "-%d%% shop prices for this run" % roundi(economy_config.discount_upgrade_step * 100.0),
+			"description": "Permanently lowers all merchant buy, service, and restock prices for this run.",
+			"price": upg_cost,
+			"sold": false,
+		})
+	elif extra_stock_slots < economy_config.max_extra_stock_slots:
+		var cart_cost := economy_config.compute_service_price(
+			economy_config.stock_upgrade_cost, current_floor, disc
+		)
+		stock_entries.append({
+			"kind": &"upgrade_stock",
+			"title": "[Upgrade] Expanded Cart",
+			"subtitle": "+1 extra item in every shop",
+			"description": "Merchants carry an extra piece of gear or consumable on every restock and floor.",
+			"price": cart_cost,
+			"sold": false,
+		})
+
+	shop_updated.emit()
+	return stock_entries
+
+
+func _roll_distinct_item(
+	catalog: ItemCatalog,
+	min_rarity: ItemData.Rarity,
+	excluded_ids: Array[StringName]
+) -> ItemData:
+	for _attempt in range(12):
+		var item := catalog.roll_loot_item(rng, min_rarity, true)
+		if item != null and not excluded_ids.has(item.item_id):
+			return item
+	return catalog.roll_loot_item(rng, ItemData.Rarity.COMMON, true)
+
+
+func buy_stock_entry(
+	index: int,
+	player: CombatantState,
+	inventory: InventoryManager,
+	relic_manager: RelicManager,
+	prob_config: SlotProbabilityConfig
+) -> Dictionary:
+	if index < 0 or index >= stock_entries.size() or player == null:
+		return {"ok": false, "message": "Invalid shop selection.", "cost": 0}
+	var entry: Dictionary = stock_entries[index]
+	if bool(entry.get("sold", false)):
+		return {"ok": false, "message": "Already sold out.", "cost": 0}
+
+	var price := int(entry.get("price", 0))
+	if player.gold < price:
+		return {"ok": false, "message": "Not enough Gold (%dG needed)." % price, "cost": 0}
+
+	var kind: StringName = entry.get("kind", &"")
+	if kind == &"item" and inventory != null and inventory.backpack.size() >= inventory.max_backpack_size:
+		return {"ok": false, "message": "Backpack full. Sell an item first.", "cost": 0}
+
+	player.gold -= price
+	player.gold_changed.emit(player.gold)
+	total_gold_spent += price
+	items_bought_count += 1
+	entry["sold"] = true
+
+	var msg := ""
+	match kind:
+		&"item":
+			var item := entry.get("item") as ItemData
+			if item != null and inventory != null:
+				inventory.add_item(item)
+				msg = "Bought %s for %dG." % [item.display_name, price]
+		&"relic":
+			var rel := entry.get("relic") as RelicData
+			if rel != null and relic_manager != null:
+				relic_manager.add_relic(rel)
+				msg = "Bound Relic %s for %dG." % [rel.display_name, price]
+		&"service_heal":
+			var healed := player.heal(int(entry.get("amount", 24)))
+			msg = "Field Surgery restored +%d HP for %dG." % [healed, price]
+		&"service_weight":
+			var sid: StringName = entry.get("symbol_id", &"sword")
+			var sname: String = String(entry.get("symbol_name", "Sword"))
+			var amt := float(entry.get("amount", 5.0))
+			if prob_config != null:
+				prob_config.add_weight_modifier(sid, amt)
+			msg = "Tuned %s reel (+%.0f wt) for %dG." % [sname, amt, price]
+		&"upgrade_discount":
+			discount_level = mini(economy_config.max_discount_tiers, discount_level + 1)
+			_reprice_remaining_stock()
+			msg = "Broker's Charter active! Prices reduced by %d%%." % roundi(get_discount_ratio() * 100.0)
+		&"upgrade_stock":
+			extra_stock_slots = mini(economy_config.max_extra_stock_slots, extra_stock_slots + 1)
+			msg = "Expanded Cart active! Future shops carry +%d item." % extra_stock_slots
+
+	shop_updated.emit()
+	return {"ok": true, "message": msg, "cost": price}
+
+
+func _reprice_remaining_stock() -> void:
+	var disc := get_discount_ratio()
+	for entry in stock_entries:
+		if bool(entry.get("sold", false)):
+			continue
+		var kind: StringName = entry.get("kind", &"")
+		if kind == &"item":
+			entry["price"] = economy_config.compute_item_buy_price(entry.get("item") as ItemData, current_floor, disc)
+		elif kind == &"relic":
+			entry["price"] = economy_config.compute_relic_buy_price(entry.get("relic") as RelicData, current_floor, disc)
+		elif kind == &"service_heal":
+			entry["price"] = economy_config.compute_service_price(economy_config.heal_service_base_cost, current_floor, disc)
+		elif kind == &"service_weight":
+			entry["price"] = economy_config.compute_service_price(economy_config.weight_service_base_cost, current_floor, disc)
+
+
+func sell_backpack_item(
+	backpack_index: int,
+	player: CombatantState,
+	inventory: InventoryManager
+) -> Dictionary:
+	if player == null or inventory == null:
+		return {"ok": false, "message": "Cannot sell right now.", "earned": 0}
+	if backpack_index < 0 or backpack_index >= inventory.backpack.size():
+		return {"ok": false, "message": "Select a backpack item to sell.", "earned": 0}
+
+	var item := inventory.backpack[backpack_index]
+	var sell_price := economy_config.compute_item_sell_price(item)
+	inventory.backpack.remove_at(backpack_index)
+	inventory.inventory_changed.emit()
+
+	player.add_gold(sell_price)
+	total_gold_earned_from_sales += sell_price
+	items_sold_count += 1
+	shop_updated.emit()
+	return {
+		"ok": true,
+		"message": "Sold %s for +%dG." % [item.display_name, sell_price],
+		"earned": sell_price,
+	}
+
+
+func restock_shop(
+	player: CombatantState,
+	inventory: InventoryManager,
+	relic_manager: RelicManager
+) -> Dictionary:
+	if player == null:
+		return {"ok": false, "message": "No active hero.", "cost": 0}
+	var cost := get_restock_cost()
+	if player.gold < cost:
+		return {"ok": false, "message": "Need %dG to restock." % cost, "cost": 0}
+
+	player.gold -= cost
+	player.gold_changed.emit(player.gold)
+	total_gold_spent += cost
+	restocks_this_visit += 1
+	_roll_stock(inventory, relic_manager)
+	return {"ok": true, "message": "Merchant restocked inventory (-%dG)." % cost, "cost": cost}

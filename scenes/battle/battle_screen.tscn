@@ -10,6 +10,8 @@
 [ext_resource type="Script" path="res://scripts/inventory/inventory_manager.gd" id="8_inv_mgr"]
 [ext_resource type="PackedScene" path="res://scenes/ui/inventory_modal.tscn" id="9_inv_modal"]
 [ext_resource type="Script" path="res://scripts/relics/relic_manager.gd" id="10_relic_mgr"]
+[ext_resource type="Script" path="res://scripts/economy/shop_manager.gd" id="11_shop_mgr"]
+[ext_resource type="PackedScene" path="res://scenes/ui/shop_modal.tscn" id="12_shop_modal"]
 
 [node name="BattleScreen" type="Control"]
 layout_mode = 3
@@ -35,6 +37,10 @@ script = ExtResource("8_inv_mgr")
 [node name="RelicManager" type="Node" parent="."]
 unique_name_in_owner = true
 script = ExtResource("10_relic_mgr")
+
+[node name="ShopManager" type="Node" parent="."]
+unique_name_in_owner = true
+script = ExtResource("11_shop_mgr")
 
 [node name="VoidBackground" type="ColorRect" parent="."]
 layout_mode = 1
@@ -256,6 +262,11 @@ focus_mode = 2
 text = "New Battle"
 
 [node name="InventoryModal" parent="." instance=ExtResource("9_inv_modal")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+
+[node name="ShopModal" parent="." instance=ExtResource("12_shop_modal")]
 unique_name_in_owner = true
 visible = false
 layout_mode = 1

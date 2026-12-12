@@ -68,6 +68,14 @@ func _capture() -> void:
 		var wait_j := Time.get_ticks_msec() + 160
 		while Time.get_ticks_msec() < wait_j:
 			await process_frame
+	if args.size() > 3 and args[3] == "shop":
+		var bs7: BattleScreen = main_node.battle_screen
+		bs7.combat_controller.player_state.add_gold(85)
+		bs7.shop_manager.set_rng_seed(808)
+		bs7.shop_modal.open_shop(1, "Wandering Broker")
+		var wait_sh := Time.get_ticks_msec() + 180
+		while Time.get_ticks_msec() < wait_sh:
+			await process_frame
 	await RenderingServer.frame_post_draw
 	var img := root.get_texture().get_image()
 	img.save_png(out)

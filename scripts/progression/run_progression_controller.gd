@@ -3,6 +3,7 @@ extends Node
 
 signal run_started(floor_num: int, stage_idx: int, total_stages: int)
 signal encounter_activated(encounter: EncounterNodeData)
+signal merchant_shop_opened(encounter: EncounterNodeData)
 signal modal_choices_ready(step: int, title: String, body: String, button_entries: Array)
 signal run_defeated(summary: Dictionary)
 
@@ -23,6 +24,7 @@ var _pending_options: Array = []
 var _pending_path_nodes: Array[EncounterNodeData] = []
 var _inventory: InventoryManager = null
 var _relic_manager: RelicManager = null
+var _shop_manager: ShopManager = null
 
 
 func bind_inventory(inventory: InventoryManager) -> void:
@@ -31,6 +33,10 @@ func bind_inventory(inventory: InventoryManager) -> void:
 
 func bind_relic_manager(rm: RelicManager) -> void:
 	_relic_manager = rm
+
+
+func bind_shop_manager(sm: ShopManager) -> void:
+	_shop_manager = sm
 
 
 func _ready() -> void:
@@ -64,6 +70,8 @@ func start_new_run(
 		_inventory.reset_to_starter_loadout()
 	if _relic_manager != null:
 		_relic_manager.reset_for_new_run()
+	if _shop_manager != null:
+		_shop_manager.reset_for_new_run()
 
 	run_started.emit(floor_number, stage_index, stages_per_floor)
 	var opening := generator.create_opening_encounter(
@@ -88,7 +96,12 @@ func on_combat_finished(
 		return
 
 	encounters_cleared += 1
-	var bounty := current_encounter.gold_reward if current_encounter != null else 12
+	var raw_bounty := current_encounter.gold_reward if current_encounter != null else 12
+	var bounty := (
+		_shop_manager.economy_config.compute_combat_bounty(raw_bounty)
+		if (_shop_manager != null and _shop_manager.economy_config != null)
+		else raw_bounty
+	)
 	if player != null and bounty > 0:
 		player.add_gold(bounty)
 
@@ -147,6 +160,13 @@ func choose_modal_option(
 	return ""
 
 
+func finish_merchant_visit(summary_note: String, player: CombatantState) -> void:
+	if step != RunStep.EVENT_CHOICE:
+		return
+	encounters_cleared += 1
+	_advance_to_path_selection(summary_note, player)
+
+
 func _advance_to_path_selection(last_effect_note: String, player: CombatantState) -> void:
 	var cleared_boss := (
 		current_encounter != null
@@ -194,6 +214,9 @@ func _enter_encounter(node: EncounterNodeData, player: CombatantState) -> void:
 
 	step = RunStep.EVENT_CHOICE
 	encounter_activated.emit(node)
+	if node.encounter_type == EncounterNodeData.EncounterType.MERCHANT and _shop_manager != null:
+		merchant_shop_opened.emit(node)
+		return
 	var cat := _inventory.catalog if _inventory != null else null
 	_pending_options = RewardGenerator.build_event_options(node, player, cat, rng, _relic_manager)
 	var title := "%s (%s)" % [node.title, node.get_type_tag()]

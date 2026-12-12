@@ -73,6 +73,15 @@ size_flags_horizontal = 3
 theme_override_constants/separation = 2
 alignment = 2
 
+[node name="PlayerBuffsRow" type="HFlowContainer" parent="ParchmentFrame/StageLayer/CombatantsRow/PlayerUnit"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/h_separation = 3
+theme_override_constants/v_separation = 2
+alignment = 1
+
 [node name="PlayerHudCard" type="PanelContainer" parent="ParchmentFrame/StageLayer/CombatantsRow/PlayerUnit"]
 unique_name_in_owner = true
 layout_mode = 2

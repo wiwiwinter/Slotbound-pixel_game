@@ -239,6 +239,7 @@ func _test_live_inventory_ui_and_loot_drops() -> void:
 	inv.use_backpack_consumable(inv.backpack.size() - 1)
 	await process_frame
 	_assert_cond(bs.combat_controller.player_state.attack == atk_base + 4 and bs.top_hud.status_label.text.contains("ATK+4(3t)"), "Berserker's Draught must boost Attack by +4 and show ATK+4(3t) on TopHud")
+	_assert_cond(bs.battle_arena.player_buffs_row.visible and bs.battle_arena.player_buffs_row.get_child_count() >= 2, "BattleArena PlayerBuffsRow must display active potion buff pills above hero")
 	bs.combat_controller.player_state.tick_temp_stat_buffs()
 	bs._sync_hud_and_arena()
 	_assert_cond(bs.top_hud.status_label.text.contains("ATK+4(2t)"), "Attack buff must count down to ATK+4(2t) after 1 turn")

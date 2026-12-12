@@ -683,7 +683,7 @@ func _on_shop_closed(summary_note: String) -> void:
 
 
 func _on_encounter_activated(encounter: EncounterNodeData) -> void:
-	battle_arena.apply_floor_theme(encounter.floor_number)
+	battle_arena.apply_encounter_environment(encounter.floor_number, encounter.encounter_type)
 	top_hud.update_progression_info(
 		encounter.floor_number,
 		encounter.stage_index,

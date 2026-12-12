@@ -17,6 +17,7 @@ const SPRITE_SCALE := 2
 @onready var backdrop_rect: TextureRect = $ParchmentFrame/Backdrop
 @onready var crest_panel: PanelContainer = %CrestPanel
 @onready var encounter_label: Label = %EncounterLabel
+@onready var player_buffs_row: HFlowContainer = %PlayerBuffsRow
 @onready var player_hud_card: PanelContainer = %PlayerHudCard
 @onready var player_name_label: Label = %PlayerNameLabel
 @onready var player_sprite_slot: Control = %PlayerSpriteSlot
@@ -38,8 +39,20 @@ const SPRITE_SCALE := 2
 @onready var state_overlay: PanelContainer = %ArenaStateOverlay
 @onready var state_overlay_label: Label = %ArenaStateLabel
 
+const BG_PATHS := {
+	&"badlands": "res://assets/sprites/environment/canyon_arena_bg.png",
+	&"crypt": "res://assets/sprites/environment/crypt_arena_bg.png",
+	&"vault": "res://assets/sprites/environment/vault_arena_bg.png",
+	&"boss": "res://assets/sprites/environment/boss_throne_bg.png",
+	&"rest": "res://assets/sprites/environment/sanctuary_rest_bg.png",
+	&"alcove": "res://assets/sprites/environment/treasure_shop_bg.png",
+}
+
 var current_state: ViewState = ViewState.READY
 var reduced_screen_shake: bool = false
+var _bg_cache: Dictionary = {}
+var _ambient_motes: CPUParticles2D = null
+var active_environment_id: StringName = &"badlands"
 var show_damage_numbers: bool = true
 var animation_speed_scale: float = 1.0
 var player_animator: CombatantAnimator
@@ -67,6 +80,7 @@ func _ready() -> void:
 	enemy_animator.bind_sprite(enemy_sprite)
 
 	_apply_styles()
+	_setup_ambient_motes()
 	configure_placeholder_combatants()
 	var default_p := HeroClassData.get_idle_sheet_texture("ironclad")
 	if default_p != null:
@@ -218,7 +232,8 @@ func bind_non_combat_event(encounter: EncounterNodeData, player: CombatantState)
 		]
 
 
-func refresh_vitals(_player: CombatantState, enemy: CombatantState) -> void:
+func refresh_vitals(player: CombatantState, enemy: CombatantState) -> void:
+	_refresh_player_buff_pills(player)
 	if enemy != null:
 		enemy_hp_bar.max_value = enemy.max_hp
 		enemy_hp_bar.value = enemy.current_hp
@@ -235,6 +250,64 @@ func refresh_vitals(_player: CombatantState, enemy: CombatantState) -> void:
 		var e_badges := enemy.format_status_badges()
 		enemy_status_label.text = e_badges
 		enemy_status_label.visible = not e_badges.is_empty()
+
+
+func _refresh_player_buff_pills(player: CombatantState) -> void:
+	if player_buffs_row == null:
+		return
+	for child in player_buffs_row.get_children():
+		player_buffs_row.remove_child(child)
+		child.free()
+	if player == null:
+		player_buffs_row.visible = false
+		return
+
+	var pills: Array[Dictionary] = []
+	if player.temp_attack_bonus > 0 and player.temp_stat_turns > 0:
+		pills.append({
+			"text": "ATK+%d (%dt)" % [player.temp_attack_bonus, player.temp_stat_turns],
+			"bg": Color("#5A2318"),
+			"fg": Color("#FF9B6B"),
+		})
+	if player.temp_defense_bonus > 0 and player.temp_stat_turns > 0:
+		pills.append({
+			"text": "DEF+%d (%dt)" % [player.temp_defense_bonus, player.temp_stat_turns],
+			"bg": Color("#1A344D"),
+			"fg": UIPalette.TEXT_MANA,
+		})
+	if player.bonus_crit_chance > 0.0 and player.bonus_crit_turns > 0:
+		pills.append({
+			"text": "CRIT+%d%% (%dt)" % [roundi(player.bonus_crit_chance * 100.0), player.bonus_crit_turns],
+			"bg": Color("#4D3A14"),
+			"fg": UIPalette.TEXT_GOLD,
+		})
+	for sid in CombatantState.STATUS_BADGE_LABELS.keys():
+		var stacks := player.get_status(sid)
+		if stacks <= 0:
+			continue
+		var code: String = CombatantState.STATUS_BADGE_LABELS[sid]
+		var is_regen: bool = (sid == &"regen")
+		pills.append({
+			"text": "%s %dt" % [code, stacks],
+			"bg": Color("#1A4228") if is_regen else Color("#4D1820"),
+			"fg": Color("#85E09A") if is_regen else UIPalette.TEXT_HP,
+		})
+
+	player_buffs_row.visible = not pills.is_empty()
+	for entry in pills:
+		var pill := PanelContainer.new()
+		pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pill.add_theme_stylebox_override(
+			"panel",
+			UIPalette.make_pixel_box(entry["bg"], entry["fg"], 1, 0, 4, 1)
+		)
+		var lbl := Label.new()
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lbl.add_theme_font_size_override("font_size", 8)
+		lbl.add_theme_color_override("font_color", entry["fg"])
+		lbl.text = String(entry["text"])
+		pill.add_child(lbl)
+		player_buffs_row.add_child(pill)
 
 
 func set_enemy_intent_text(intent_text: String) -> void:
@@ -264,20 +337,87 @@ func set_combat_banner(banner_text: String) -> void:
 	encounter_label.text = banner_text
 
 
+func _setup_ambient_motes() -> void:
+	if stage_layer == null:
+		return
+	_ambient_motes = CPUParticles2D.new()
+	_ambient_motes.name = "AmbientMotes"
+	_ambient_motes.position = Vector2(174.0, 92.0)
+	_ambient_motes.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	_ambient_motes.emission_rect_extents = Vector2(160.0, 62.0)
+	_ambient_motes.amount = 14
+	_ambient_motes.lifetime = 3.2
+	_ambient_motes.direction = Vector2(0.0, -1.0)
+	_ambient_motes.spread = 35.0
+	_ambient_motes.gravity = Vector2(0.0, -4.0)
+	_ambient_motes.initial_velocity_min = 4.0
+	_ambient_motes.initial_velocity_max = 12.0
+	_ambient_motes.scale_amount_min = 2.0
+	_ambient_motes.scale_amount_max = 3.0
+	_ambient_motes.color = Color(0.95, 0.86, 0.68, 0.45)
+	stage_layer.add_child(_ambient_motes)
+	stage_layer.move_child(_ambient_motes, 0)
+
+
+func _load_bg_texture(env_id: StringName) -> Texture2D:
+	if _bg_cache.has(env_id):
+		return _bg_cache[env_id] as Texture2D
+	var path: String = String(BG_PATHS.get(env_id, BG_PATHS[&"badlands"]))
+	var tex := load(path) as Texture2D
+	if tex != null:
+		_bg_cache[env_id] = tex
+	return tex
+
+
 func apply_floor_theme(floor_num: int) -> void:
+	apply_encounter_environment(floor_num, EncounterNodeData.EncounterType.NORMAL)
+
+
+func apply_encounter_environment(
+	floor_num: int,
+	enc_type: EncounterNodeData.EncounterType = EncounterNodeData.EncounterType.NORMAL
+) -> void:
 	if backdrop_rect == null:
 		return
-	var theme_idx := maxi(0, floor_num - 1) % 3
-	match theme_idx:
-		0:
-			# Floor 1: Ochre Badlands
-			backdrop_rect.modulate = Color.WHITE
-		1:
-			# Floor 2: Ashen Crypt
-			backdrop_rect.modulate = Color(0.76, 0.72, 0.90, 1.0)
+	var env_id: StringName = &"badlands"
+	var tint := Color.WHITE
+	var mote_color := Color(0.95, 0.86, 0.68, 0.45)
+
+	match enc_type:
+		EncounterNodeData.EncounterType.BOSS:
+			env_id = &"boss"
+			var f_mod := maxi(0, floor_num - 1) % 3
+			tint = Color.WHITE if f_mod == 0 else (Color(0.92, 0.96, 1.06, 1.0) if f_mod == 1 else Color(1.06, 0.92, 0.82, 1.0))
+			mote_color = Color(1.0, 0.42, 0.32, 0.65)
+		EncounterNodeData.EncounterType.REST:
+			env_id = &"rest"
+			mote_color = Color(1.0, 0.72, 0.30, 0.65)
+		EncounterNodeData.EncounterType.TREASURE, EncounterNodeData.EncounterType.MERCHANT, EncounterNodeData.EncounterType.MYSTERY:
+			env_id = &"alcove"
+			mote_color = Color(0.98, 0.84, 0.38, 0.55)
 		_:
-			# Floor 3+: Gilded Vault
-			backdrop_rect.modulate = Color(1.08, 0.94, 0.70, 1.0)
+			var theme_idx := maxi(0, floor_num - 1) % 3
+			match theme_idx:
+				0:
+					env_id = &"badlands"
+					mote_color = Color(0.95, 0.84, 0.62, 0.42)
+				1:
+					env_id = &"crypt"
+					mote_color = Color(0.76, 0.60, 1.0, 0.52)
+				_:
+					env_id = &"vault"
+					mote_color = Color(1.0, 0.85, 0.42, 0.55)
+			if enc_type == EncounterNodeData.EncounterType.ELITE:
+				tint = Color(1.06, 0.88, 0.90, 1.0)
+
+	active_environment_id = env_id
+	var tex := _load_bg_texture(env_id)
+	if tex != null:
+		backdrop_rect.texture = tex
+	backdrop_rect.modulate = tint
+	if _ambient_motes != null:
+		_ambient_motes.color = mote_color
+		_ambient_motes.emitting = not reduced_screen_shake
 
 
 func play_enemy_intro_animation() -> void:

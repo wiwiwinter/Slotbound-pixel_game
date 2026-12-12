@@ -127,6 +127,20 @@ func _run_all_tests() -> void:
 	bs.close_guide()
 	evidence.append("Bestiary Codex -> verified 5th Codex tab renders all 11 enemies/bosses with persistent kill tracking")
 
+	# 7. Dynamic Dungeon Environments (per Floor & Encounter Type)
+	var env_cases := [
+		[1, EncounterNodeData.EncounterType.NORMAL, &"badlands"],
+		[2, EncounterNodeData.EncounterType.NORMAL, &"crypt"],
+		[3, EncounterNodeData.EncounterType.NORMAL, &"vault"],
+		[1, EncounterNodeData.EncounterType.BOSS, &"boss"],
+		[1, EncounterNodeData.EncounterType.REST, &"rest"],
+		[1, EncounterNodeData.EncounterType.MERCHANT, &"alcove"],
+	]
+	for ec in env_cases:
+		bs.battle_arena.apply_encounter_environment(int(ec[0]), ec[1])
+		_assert_cond(bs.battle_arena.active_environment_id == ec[2] and bs.battle_arena.backdrop_rect.texture != null, "Expected environment %s with valid texture" % String(ec[2]))
+	evidence.append("Dynamic Dungeon Backgrounds -> verified 6 distinct pixel-art environments (Badlands, Crypt, Vault, Boss Throne, Rest Camp, Alcove)")
+
 	cfg.reset_runtime_modifiers()
 	main_node.free()
 	await process_frame

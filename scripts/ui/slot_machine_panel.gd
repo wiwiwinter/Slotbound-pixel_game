@@ -48,6 +48,8 @@ var last_result: SlotSpinResult = null
 var held_reels: Array[bool] = [false, false, false]
 var hold_charges: int = 2
 var reroll_charges: int = 1
+var last_spin_had_near_miss_tension: bool = false
+var free_wager_available: bool = false
 
 var _pending_windows: Array = []
 var _spinning_queue: Array[int] = []
@@ -107,6 +109,13 @@ func _apply_styles() -> void:
 	_apply_lever_button_styles()
 	charges_tag.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	status_tag.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
+	UIDesignSystem.style_button(spin_button, &"primary")
+	UIDesignSystem.style_button(reroll_button, &"stone")
+	UIDesignSystem.attach_press_feedback(spin_button)
+	UIDesignSystem.attach_press_feedback(reroll_button)
+	UIDesignSystem.attach_press_feedback(wager_button)
+	for hb in hold_buttons:
+		UIDesignSystem.attach_press_feedback(hb)
 
 
 func _apply_lever_button_styles() -> void:
@@ -234,7 +243,7 @@ func play_jackpot_glow() -> void:
 
 func update_player_gold_for_wager(gold: int) -> void:
 	_player_gold_cache = gold
-	if wager_armed and _player_gold_cache < WAGER_GOLD_COST:
+	if wager_armed and not free_wager_available and _player_gold_cache < WAGER_GOLD_COST:
 		wager_armed = false
 	_refresh_manipulation_controls()
 
@@ -242,13 +251,26 @@ func update_player_gold_for_wager(gold: int) -> void:
 func toggle_wager() -> bool:
 	if is_spinning or combat_locked or current_state != ViewState.READY:
 		return wager_armed
-	if not wager_armed and _player_gold_cache < WAGER_GOLD_COST:
+	if not wager_armed and not free_wager_available and _player_gold_cache < WAGER_GOLD_COST:
 		return false
 	wager_armed = not wager_armed
 	HapticsHelper.tap()
 	sfx_hooks.play_cue(&"reel_tick", 1.18 if wager_armed else 0.90)
 	_refresh_manipulation_controls()
 	return wager_armed
+
+
+func update_fever_indicator(fever_turns: int, streak: int, needed: int) -> void:
+	if is_spinning or status_tag == null:
+		return
+	if status_tag.text.contains("CRITICAL") or status_tag.text.contains("JACKPOT"):
+		return
+	if fever_turns > 0:
+		status_tag.text = "FEVER x1.25! (%dT)" % fever_turns
+		status_tag.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+	elif streak > 0 and status_tag.text == "Ready":
+		status_tag.text = "Streak %d/%d" % [streak, needed]
+		status_tag.add_theme_color_override("font_color", UIPalette.TEXT_MANA)
 
 
 func set_rng_seed(seed_value: int) -> void:
@@ -336,6 +358,7 @@ func _start_spin_sequence(source_control: Control, as_reroll: bool) -> bool:
 	_focus_restore_target = source_control if (source_control != null and source_control.has_focus()) else null
 	is_spinning = true
 	is_last_spin_reroll = as_reroll
+	last_spin_had_near_miss_tension = false
 	spin_count += 1
 	_pending_windows.clear()
 	_spinning_queue.clear()
@@ -422,7 +445,7 @@ func _on_reel_ticked(reel_idx: int) -> void:
 
 func _on_single_reel_stopped(reel_idx: int, final_window: Array[SlotSymbolData]) -> void:
 	HapticsHelper.tap()
-	sfx_hooks.play_cue(&"reel_stop", 0.95 + float(reel_idx) * 0.08)
+	sfx_hooks.play_cue(&"reel_stop", 0.96 + float(reel_idx) * 0.16)
 	reel_landed.emit(reel_idx, final_window)
 
 	var pos_in_queue := _spinning_queue.find(reel_idx)
@@ -433,8 +456,16 @@ func _on_single_reel_stopped(reel_idx: int, final_window: Array[SlotSymbolData])
 			if reel_stop_stagger <= 0.0:
 				reel_controllers[next_idx].begin_stopping()
 			else:
+				var extra_tension := 0.0
+				if next_idx == 2 and _is_first_two_reels_matching():
+					last_spin_had_near_miss_tension = true
+					extra_tension = minf(0.28, reel_stop_stagger * 1.5)
+					_set_combo_frame_highlight("win")
+					readout_label.text = "JACKPOT TENSION! Reel 3..."
+					sfx_hooks.play_cue(&"win_pair", 1.25)
+					HapticsHelper.hit()
 				_next_stop_reel_idx = next_idx
-				_stop_delay_remaining = reel_stop_stagger
+				_stop_delay_remaining = reel_stop_stagger + extra_tension
 				set_process(true)
 			return
 
@@ -443,6 +474,22 @@ func _on_single_reel_stopped(reel_idx: int, final_window: Array[SlotSymbolData])
 		if reel_controllers[idx].is_busy():
 			return
 	_finalize_spin()
+
+
+func _is_first_two_reels_matching() -> bool:
+	if reel_controllers.size() < 2:
+		return false
+	var w0 := reel_controllers[0].current_window
+	var w1 := reel_controllers[1].current_window
+	if w0.size() < 2 or w1.size() < 2:
+		return false
+	var s0: SlotSymbolData = w0[1]
+	var s1: SlotSymbolData = w1[1]
+	if s0 == null or s1 == null:
+		return false
+	if s0.symbol_id == &"skull" or s1.symbol_id == &"skull":
+		return false
+	return s0.symbol_id == s1.symbol_id or s0.symbol_id == &"wild" or s1.symbol_id == &"wild"
 
 
 func _finalize_spin() -> void:
@@ -558,25 +605,9 @@ func _refresh_manipulation_controls() -> void:
 
 	lever_button.disabled = locked
 	spin_button.disabled = locked
-	wager_button.disabled = locked or (not wager_armed and _player_gold_cache < WAGER_GOLD_COST)
-	wager_button.text = "BET ON" if wager_armed else "Bet 10G"
-	if wager_armed:
-		var bet_box := UIPalette.make_pixel_box(UIPalette.TAB_AMBER_ACTIVE, UIPalette.BORDER_IRON_DARK, 2, 2, 4, 4)
-		wager_button.add_theme_stylebox_override("normal", bet_box)
-		wager_button.add_theme_stylebox_override("hover", bet_box)
-		wager_button.add_theme_color_override("font_color", UIPalette.TAB_AMBER_INK)
-		wager_button.add_theme_color_override("font_focus_color", UIPalette.TAB_AMBER_INK)
-	else:
-		wager_button.add_theme_stylebox_override(
-			"normal",
-			UIPalette.make_pixel_box(UIPalette.TAB_STONE_IDLE, UIPalette.BORDER_IRON_DARK, 2, 2, 4, 4)
-		)
-		wager_button.add_theme_stylebox_override(
-			"hover",
-			UIPalette.make_pixel_box(UIPalette.TAB_STONE_HOVER, UIPalette.FOCUS_GOLD, 2, 2, 4, 4)
-		)
-		wager_button.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
-		wager_button.add_theme_color_override("font_focus_color", UIPalette.TEXT_GOLD)
+	wager_button.disabled = locked or (not wager_armed and not free_wager_available and _player_gold_cache < WAGER_GOLD_COST)
+	wager_button.text = "BET ON" if wager_armed else ("FREE BET" if free_wager_available else "Bet 10G")
+	UIDesignSystem.style_button(wager_button, &"amber" if wager_armed else (&"selected" if free_wager_available else &"stone"))
 	reroll_button.disabled = locked or reroll_charges <= 0
 	reroll_button.text = "Reroll (%d)" % reroll_charges
 
@@ -586,22 +617,7 @@ func _refresh_manipulation_controls() -> void:
 		btn.text = ("Held %d" % (idx + 1)) if is_held else ("Hold %d" % (idx + 1))
 		var can_stage_more := staged < MAX_SIMULTANEOUS_HOLDS and staged < hold_charges
 		btn.disabled = locked or (not is_held and not can_stage_more)
-
-		if is_held:
-			var active_box := UIPalette.make_pixel_box(UIPalette.TAB_AMBER_ACTIVE, UIPalette.BORDER_IRON_DARK, 2, 2, 4, 4)
-			btn.add_theme_stylebox_override("normal", active_box)
-			btn.add_theme_stylebox_override("hover", active_box)
-			btn.add_theme_color_override("font_color", UIPalette.TAB_AMBER_INK)
-		else:
-			btn.add_theme_stylebox_override(
-				"normal",
-				UIPalette.make_pixel_box(UIPalette.TAB_STONE_IDLE, UIPalette.BORDER_IRON_DARK, 2, 2, 4, 4)
-			)
-			btn.add_theme_stylebox_override(
-				"hover",
-				UIPalette.make_pixel_box(UIPalette.TAB_STONE_HOVER, UIPalette.TAB_STONE_BORDER, 2, 2, 4, 4)
-			)
-			btn.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
+		UIDesignSystem.style_button(btn, &"amber" if is_held else &"stone")
 
 
 func _set_all_controls_disabled(disabled_flag: bool) -> void:

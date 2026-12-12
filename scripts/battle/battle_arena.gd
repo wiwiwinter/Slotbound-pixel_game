@@ -237,6 +237,13 @@ func refresh_vitals(_player: CombatantState, enemy: CombatantState) -> void:
 
 func set_enemy_intent_text(intent_text: String) -> void:
 	enemy_intent_label.text = intent_text
+	if enemy_intent_panel != null:
+		var is_danger := intent_text.begins_with("P2:") or intent_text.contains("Cleave") or intent_text.contains("Cataclysm") or intent_text.contains("Ruin") or intent_text.contains("Meltdown")
+		var border := UIPalette.ACCENT_CRIMSON_HOVER if is_danger else UIPalette.BORDER_IRON_LIGHT
+		enemy_intent_panel.add_theme_stylebox_override(
+			"panel",
+			UIPalette.make_pixel_box(UIPalette.BG_HUD, border, 2 if is_danger else 1, 0, 4, 2)
+		)
 
 
 func set_combat_banner(banner_text: String) -> void:
@@ -457,6 +464,8 @@ func play_exchange_feedback(
 ) -> void:
 	if _intro_tween != null and _intro_tween.is_valid():
 		_intro_tween.kill()
+	if _phase_tween != null and _phase_tween.is_valid():
+		_phase_tween.kill()
 	if _feedback_tween != null and _feedback_tween.is_valid():
 		_feedback_tween.kill()
 	_reset_sprite_transforms(false)
@@ -692,10 +701,10 @@ func _queue_enemy_attack_animation(has_player_hit: bool) -> void:
 			_feedback_tween.tween_property(enemy_sprite, "position", Vector2(4.0, -5.0), _dur(0.06))
 			_feedback_tween.tween_property(enemy_sprite, "position", Vector2(-16.0, 0.0), _dur(0.07)) \
 				.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		&"skullvault_warden", &"gilded_automaton":
-			# Boss intimidation swell + crimson/gold heavy slam
+		&"skullvault_warden", &"gilded_automaton", &"boss_warden", &"boss_automaton", &"boss_croupier":
+			# Boss intimidation swell + crimson/gold/emerald heavy slam
 			last_enemy_attack_style = &"boss_heavy_slam"
-			var b_tint := Color(1.45, 0.65, 0.65, 1.0) if active_enemy_behavior_id == &"skullvault_warden" else Color(1.45, 1.25, 0.60, 1.0)
+			var b_tint := Color(0.68, 1.45, 0.95, 1.0) if active_enemy_behavior_id == &"boss_croupier" else (Color(1.45, 0.65, 0.65, 1.0) if (active_enemy_behavior_id == &"skullvault_warden" or active_enemy_behavior_id == &"boss_warden") else Color(1.45, 1.25, 0.60, 1.0))
 			_feedback_tween.tween_property(enemy_sprite, "scale", Vector2(1.14, 1.14), _dur(0.07))
 			_feedback_tween.parallel().tween_property(enemy_sprite, "modulate", b_tint, _dur(0.07))
 			_feedback_tween.tween_property(enemy_sprite, "position", Vector2(-22.0, 0.0), _dur(0.08)) \

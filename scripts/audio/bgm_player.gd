@@ -9,8 +9,24 @@ const DEFAULT_BGM_PATH := "res://assets/audio/bgm/dungeon_slots_theme.wav"
 
 var muted: bool = false
 var is_playing_bgm: bool = false
+var intensity_mode: StringName = &"normal"
 var _player: AudioStreamPlayer
 var _stream: AudioStream
+
+
+func set_intensity(mode: StringName) -> void:
+	intensity_mode = mode
+	if _player == null or not is_instance_valid(_player):
+		return
+	match mode:
+		&"menu":
+			_player.pitch_scale = 0.96
+		&"boss":
+			_player.pitch_scale = 1.07
+		&"overdrive":
+			_player.pitch_scale = 1.13
+		_:
+			_player.pitch_scale = 1.00
 
 
 func _ready() -> void:

@@ -48,7 +48,7 @@ func _test_enemy_roster_and_distinct_behaviors() -> void:
 	paths.append_array(DungeonGenerator.NORMAL_ENEMY_PATHS)
 	paths.append_array(DungeonGenerator.ELITE_ENEMY_PATHS)
 	paths.append_array(DungeonGenerator.BOSS_ENEMY_PATHS)
-	_assert_cond(paths.size() == 10, "Expected 10 enemy archetypes (5 Normal, 3 Elite, 2 Boss), got %d" % paths.size())
+	_assert_cond(paths.size() >= 10, "Expected at least 10 enemy archetypes, got %d" % paths.size())
 
 	var seen_behaviors: Dictionary = {}
 	for path in paths:

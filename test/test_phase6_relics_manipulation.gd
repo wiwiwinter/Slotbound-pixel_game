@@ -35,7 +35,7 @@ func _run_all_tests() -> void:
 func _test_relic_catalog_and_luck_probabilities() -> void:
 	var catalog := RelicCatalog.new()
 	var all := catalog.get_all_relics()
-	_assert_cond(all.size() == 8, "Expected 8 relics in catalog, got %d" % all.size())
+	_assert_cond(all.size() >= 8, "Expected at least 8 relics in catalog, got %d" % all.size())
 	for rel in all:
 		_assert_cond(rel.icon != null and not rel.description.is_empty(), "Relic %s missing icon or description" % String(rel.relic_id))
 

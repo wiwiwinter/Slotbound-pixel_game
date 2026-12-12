@@ -1,5 +1,17 @@
 # SLOTBOUND Development Log
 
+## Gameplay Juice, Floor 3 Boss & Milestones Expansion (v1.2.0, Completed: 2026-12-12)
+
+### Completed Features
+- **Fever Mode & Near-Miss Reel Tension (`slot_machine_panel.gd`, `combatant_state.gd`, `slot_combat_resolver.gd`):** Added 3-win streak **Fever Mode** (`2` turns of `+25%` damage and `+5G` per spin), ascending musical reel stop chimes (`0.96 -> 1.12 -> 1.28`), and automatic **Near-Miss Jackpot Tension** stretching Reel 3 when Reels 1 and 2 match.
+- **Floor 3 Final Boss (*The Croupier Lich*) (`enemy_croupier_lich.tres`, `enemy_behavior_ai.gd`, `dungeon_generator.gd`):** Added crowned skeletal casino-lich pixel art + 4-frame animated idle sheet, unique Phase 1 (*House Edge*, *Rigged Spin x2*, *Soul Ante*) and Phase 2 (*All-In Finale* *Jackpot Ruin x3*, *Fate Lock*) AI, and Floor 3 boss rotation.
+- **4 New Build-Defining Relics (12 Total) (`resources/relics/`, `relic_catalog.gd`):** Added `Double-Down Token` (free first Wager per battle), `Fever Chalice` (2-win Fever trigger), `Croupier's Magnet` (`+4.0` Wild Wt & `+2` Luck), and `Vampire Fang` (`+2` HP on 3-of-a-Kind).
+- **Mystery (`?`) Gambling Events (`encounter_node_data.gd`, `dungeon_generator.gd`, `reward_generator.gd`):** Added *Bone Dealer's Table* encounters offering high-stakes Rare+ Relic gambles, *Cursed Anvil* (`+3` Attack for `+2` Skull Wt), and *Safe Cashout*.
+- **Adaptive BGM, Class Attack SFX & Milestones (`bgm_player.gd`, `battle_screen.gd`, `save_manager.gd`, `hub_modal.gd`):** Added adaptive BGM intensity (`menu`, `normal`, `boss`, `overdrive`), distinct per-class combat SFX pitches, and 6 persistent Soul Shard Milestones displayed in Sanctuary Chronicle.
+- **Automated Verification:** Added `test/test_v120_gameplay_juice.gd`; all 20/20 automated test suites pass with 0 failures.
+
+---
+
 ## Character Identity, Attack Choreographies & UI/UX Redesign (Stages 4 to 6, Completed: 2026-12-12)
 
 ### Completed Features

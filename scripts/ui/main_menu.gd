@@ -69,17 +69,24 @@ func _apply_styles() -> void:
 
 	title_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	title_label.add_theme_color_override("font_outline_color", UIPalette.BORDER_IRON_DARK)
-	title_label.add_theme_constant_override("outline_size", 4)
+	title_label.add_theme_constant_override("outline_size", 5)
+	title_label.add_theme_color_override("font_shadow_color", Color(0.05, 0.02, 0.08, 0.9))
+	title_label.add_theme_constant_override("shadow_offset_y", 3)
 	subtitle_label.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
 	meta_summary_label.add_theme_color_override("font_color", UIPalette.TEXT_MANA)
 	class_summary_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	version_label.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
 	version_label.text = "v%s  |  Portrait Mobile" % String(ProjectSettings.get_setting("application/config/version", "1.1.0"))
 
+	play_button.icon = UIDesignSystem.get_ui_icon(&"normal")
+	select_hero_button.icon = UIDesignSystem.get_ui_icon(&"elite")
+	hub_button.icon = UIDesignSystem.get_ui_icon(&"upgrade")
+	daily_run_button.icon = UIDesignSystem.get_ui_icon(&"prism")
+
 	UIDesignSystem.style_button(play_button, &"primary")
 	UIDesignSystem.style_button(select_hero_button, &"selected")
 	UIDesignSystem.style_button(continue_button, &"amber")
-	UIDesignSystem.style_button(hub_button, &"stone")
+	UIDesignSystem.style_button(hub_button, &"selected")
 	UIDesignSystem.style_button(class_cycle_button, &"stone")
 	UIDesignSystem.style_button(heat_cycle_button, &"stone")
 	UIDesignSystem.style_button(daily_run_button, &"stone")
@@ -122,6 +129,14 @@ func refresh_from_save(save_manager: SaveManager) -> void:
 		return
 
 	heat_cycle_button.text = "Heat: %d" % save_manager.selected_heat_level
+	heat_cycle_button.tooltip_text = "Difficulty (0 = Normal, 1-5 = Stronger foes & +25% Soul Shards per Heat)"
+	daily_run_button.tooltip_text = "Today's fixed-seed dungeon challenge (same dungeon for everyone today)"
+	if save_manager.selected_heat_level > 0:
+		class_summary_label.text = "%s  |  Heat %d (+%d%% Shards)" % [
+			String(cdef["summary"]),
+			save_manager.selected_heat_level,
+			save_manager.selected_heat_level * 25,
+		]
 
 	var has_save := save_manager.has_saved_run()
 	continue_button.visible = has_save

@@ -44,6 +44,8 @@ var _filtered_bag_indices: Array[int] = []
 
 func _ready() -> void:
 	_apply_styles()
+	UIDesignSystem.configure_touch_scroll(bag_scroll)
+	bag_grid.mouse_filter = Control.MOUSE_FILTER_PASS
 	_setup_equip_buttons()
 	_setup_filter_buttons()
 	toggle_relics_button.pressed.connect(_on_toggle_relics_pressed)
@@ -213,13 +215,14 @@ func refresh_view() -> void:
 	_bag_buttons.clear()
 
 	if _showing_relics_tab:
-		title_label.text = "Relics Collection (%d/8)" % relic_count
+		var total_relics := _relic_manager.catalog.get_all_relics().size() if _relic_manager != null else 12
+		title_label.text = "Relics Collection (%d/%d)" % [relic_count, total_relics]
 		toggle_relics_button.text = "Gear & Bag"
 		equip_section_label.visible = false
 		equipped_row.visible = false
 		if filter_row != null:
 			filter_row.visible = false
-		bag_section_label.text = "Bound Artifacts (%d / 8 Discovered):" % relic_count
+		bag_section_label.text = "Bound Artifacts (%d / %d Discovered):" % [relic_count, total_relics]
 
 		var has_relics := relic_count > 0
 		empty_bag_label.visible = not has_relics
@@ -233,6 +236,7 @@ func refresh_view() -> void:
 				btn.name = "RelicBtn%d" % r_idx
 				btn.custom_minimum_size = Vector2(68, 46)
 				btn.focus_mode = Control.FOCUS_ALL
+				btn.mouse_filter = Control.MOUSE_FILTER_PASS
 				btn.icon = rel.icon
 				btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 				btn.expand_icon = true
@@ -281,6 +285,7 @@ func refresh_view() -> void:
 		btn.name = "BagItemBtn%d" % b_idx
 		btn.custom_minimum_size = Vector2(68, 46)
 		btn.focus_mode = Control.FOCUS_ALL
+		btn.mouse_filter = Control.MOUSE_FILTER_PASS
 		btn.icon = item.icon
 		btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		btn.expand_icon = true

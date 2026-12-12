@@ -92,7 +92,15 @@ static func resolve_player_spin(
 		acc["ignore_enemy_block"] = true
 		acc["heal"] = float(acc["heal"]) + 2.0
 
+	var was_fever := player.is_in_fever()
+	if was_fever:
+		acc["atk"] = float(acc["atk"]) * 1.25
+		acc["gold"] = float(acc["gold"]) + 5.0
+		player.fever_turns = maxi(0, player.fever_turns - 1)
+
 	var log_parts: PackedStringArray = []
+	if was_fever:
+		log_parts.append("FEVER x1.25!")
 	if spin.wager_active:
 		log_parts.append("WAGER x1.5!")
 	if not report.jackpot_name.is_empty():
@@ -188,6 +196,28 @@ static func resolve_player_spin(
 		if next_buff > 0.0:
 			player.add_bonus_crit(next_buff)
 			log_parts.append("+Crit Buff")
+
+		# Vampire Fang relic: +2 HP heal on any 3-of-a-Kind combo.
+		if (
+			spin.combo_type == SlotSpinResult.ComboType.THREE_OF_A_KIND
+			and relic_mgr != null
+			and relic_mgr.has_relic(&"vampire_fang")
+		):
+			var fang_heal := player.heal(2)
+			report.player_healed += fang_heal
+			if fang_heal > 0:
+				log_parts.append("Fang +%d HP" % fang_heal)
+
+	# Update Fever Mode streak (3 consecutive winning spins, or 2 with Fever Chalice relic).
+	if spin.is_winning_spin and spin.combo_type != SlotSpinResult.ComboType.HAZARD_PAIR and spin.combo_type != SlotSpinResult.ComboType.HAZARD_TRIPLE:
+		player.win_streak += 1
+		var fever_req := 2 if (relic_mgr != null and relic_mgr.has_relic(&"fever_chalice")) else 3
+		if player.win_streak >= fever_req and not player.is_in_fever():
+			player.fever_turns = 2
+			player.win_streak = 0
+			log_parts.append("FEVER MODE! (2T)")
+	else:
+		player.win_streak = 0
 
 	report.combat_log_line = " | ".join(log_parts) if not log_parts.is_empty() else "No combat effect"
 	report.sfx_cue = _pick_player_sfx(report)

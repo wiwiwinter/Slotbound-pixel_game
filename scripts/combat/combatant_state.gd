@@ -51,6 +51,12 @@ var relic_bonus_luck: int = 0
 
 var statuses: Dictionary = {}
 var boss_phase: int = 1
+var win_streak: int = 0
+var fever_turns: int = 0
+
+
+func is_in_fever() -> bool:
+	return fever_turns > 0
 
 
 func _init(source_stats: CombatStatsData = null) -> void:

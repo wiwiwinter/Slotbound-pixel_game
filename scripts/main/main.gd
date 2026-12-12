@@ -52,6 +52,8 @@ func _connect_menu_and_settings() -> void:
 func open_main_menu() -> void:
 	settings_modal.visible = false
 	character_select_modal.visible = false
+	if battle_screen != null and battle_screen.bgm_player != null:
+		battle_screen.bgm_player.set_intensity(&"menu")
 	main_menu.open_menu(battle_screen.save_manager)
 
 
@@ -160,6 +162,8 @@ func _on_menu_hub_requested() -> void:
 func _on_menu_how_to_play() -> void:
 	main_menu.close_menu()
 	battle_screen.open_guide()
+	if not battle_screen.guide_closed.is_connected(_reopen_menu_after_submodal):
+		battle_screen.guide_closed.connect(_reopen_menu_after_submodal, CONNECT_ONE_SHOT)
 
 
 func _reopen_menu_after_submodal() -> void:

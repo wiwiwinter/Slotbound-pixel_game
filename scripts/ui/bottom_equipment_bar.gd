@@ -75,6 +75,7 @@ func _setup_buttons() -> void:
 	for idx in range(slots_row.get_child_count()):
 		var btn := slots_row.get_child(idx) as Button
 		slot_buttons.append(btn)
+		UIDesignSystem.attach_press_feedback(btn)
 		btn.pressed.connect(func() -> void: _on_slot_button_pressed(idx))
 
 

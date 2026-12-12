@@ -45,13 +45,17 @@ func _apply_styles() -> void:
 	add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	scroll_badge.add_theme_stylebox_override(
 		"panel",
-		UIPalette.make_pixel_box(UIPalette.PARCHMENT_LIGHT, UIPalette.BORDER_IRON_DARK, 2, 0, 3, 3)
+		UIDesignSystem.make_3d_pixel_box(UIPalette.PARCHMENT_LIGHT, UIPalette.BORDER_IRON_DARK, 3, 3, false)
 	)
 	floor_label.add_theme_color_override("font_color", UIPalette.PARCHMENT_INK)
 	strip_panel.add_theme_stylebox_override(
 		"panel",
-		UIPalette.make_pixel_box(UIPalette.BG_HUD, UIPalette.BORDER_IRON_DARK, 2, 0, 6, 3)
+		UIDesignSystem.make_3d_pixel_box(UIPalette.BG_HUD, UIPalette.BORDER_IRON_DARK, 6, 3, false)
 	)
+	UIDesignSystem.style_button(bag_button, &"stone")
+	UIDesignSystem.style_button(guide_button, &"stone")
+	UIDesignSystem.attach_press_feedback(bag_button)
+	UIDesignSystem.attach_press_feedback(guide_button)
 	hp_caption.add_theme_color_override("font_color", UIPalette.TEXT_HP)
 	hp_label.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
 	gold_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)

@@ -1,7 +1,7 @@
 class_name EncounterNodeData
 extends RefCounted
 
-enum EncounterType { NORMAL, ELITE, TREASURE, MERCHANT, REST, BOSS }
+enum EncounterType { NORMAL, ELITE, TREASURE, MERCHANT, REST, BOSS, MYSTERY }
 
 var floor_number: int = 1
 var stage_index: int = 1
@@ -37,6 +37,8 @@ func get_type_tag() -> String:
 			return "Rest"
 		EncounterType.BOSS:
 			return "Boss"
+		EncounterType.MYSTERY:
+			return "Mystery"
 	return "Encounter"
 
 

@@ -70,6 +70,15 @@ const UNLOCKABLE_EQUIPMENT := [
 	},
 ]
 
+const ACHIEVEMENT_DEFS := [
+	{"id": "first_boss", "title": "Vault Breaker", "desc": "Defeat any Floor Boss", "shards": 25},
+	{"id": "floor3_victor", "title": "House Breaker", "desc": "Defeat Floor 3 Boss The Croupier Lich", "shards": 60},
+	{"id": "fever_master", "title": "Hot Streak", "desc": "Trigger Fever Mode in combat", "shards": 20},
+	{"id": "high_roller_100", "title": "Century Strike", "desc": "Deal 45+ damage in a single spin", "shards": 30},
+	{"id": "wild_jackpot", "title": "Grand Jackpot", "desc": "Land a 3x Wild Jackpot", "shards": 40},
+	{"id": "heat3_clear", "title": "Trial by Fire", "desc": "Defeat a Boss on Heat 3 or higher", "shards": 50},
+]
+
 var save_dir: String = "user://slotbound_saves"
 var auto_save_enabled: bool = true
 
@@ -94,6 +103,26 @@ var saved_sfx_muted: bool = false
 var saved_haptics_enabled: bool = true
 var selected_class_id: String = "ironclad"
 var selected_heat_level: int = 0
+var unlocked_achievements: Array[String] = []
+
+
+func is_achievement_unlocked(ach_id: String) -> bool:
+	return unlocked_achievements.has(ach_id)
+
+
+func unlock_achievement(ach_id: String) -> int:
+	if unlocked_achievements.has(ach_id):
+		return 0
+	for def in ACHIEVEMENT_DEFS:
+		if String(def["id"]) == ach_id:
+			unlocked_achievements.append(ach_id)
+			var bonus := int(def["shards"])
+			soul_shards += bonus
+			if auto_save_enabled:
+				save_meta_profile()
+			meta_changed.emit()
+			return bonus
+	return 0
 
 
 func _ready() -> void:
@@ -138,6 +167,7 @@ func reset_meta_profile_in_memory() -> void:
 	saved_haptics_enabled = true
 	selected_class_id = "ironclad"
 	selected_heat_level = 0
+	unlocked_achievements.clear()
 	meta_changed.emit()
 
 
@@ -149,6 +179,7 @@ func save_meta_profile() -> bool:
 		"soul_shards": soul_shards,
 		"permanent_upgrades": permanent_upgrades.duplicate(),
 		"unlocked_equipment": unlocked_equipment.duplicate(),
+		"unlocked_achievements": unlocked_achievements.duplicate(),
 		"run_history": run_history.duplicate(true),
 		"settings": {
 			"speed_index": saved_speed_index,
@@ -184,6 +215,13 @@ func load_meta_profile() -> bool:
 	var data: Dictionary = parsed
 
 	soul_shards = maxi(0, int(data.get("soul_shards", 0)))
+	unlocked_achievements.clear()
+	var raw_ach: Variant = data.get("unlocked_achievements", [])
+	if raw_ach is Array:
+		for a in raw_ach:
+			var sid := String(a)
+			if not sid.is_empty() and not unlocked_achievements.has(sid):
+				unlocked_achievements.append(sid)
 
 	var raw_upg: Variant = data.get("permanent_upgrades", {})
 	if raw_upg is Dictionary:

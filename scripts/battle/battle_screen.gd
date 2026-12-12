@@ -2,6 +2,7 @@ extends Control
 class_name BattleScreen
 
 signal settings_menu_requested
+signal guide_closed
 
 enum LayoutMode { PORTRAIT_COMPACT, PORTRAIT_TABLET, WIDE_SPLIT }
 
@@ -240,6 +241,7 @@ func open_guide() -> void:
 func close_guide() -> void:
 	guide_overlay.visible = false
 	top_hud.guide_button.grab_focus()
+	guide_closed.emit()
 
 
 func open_hub() -> void:
@@ -402,7 +404,9 @@ func _on_toggle_music() -> void:
 
 func _on_slot_spin_started() -> void:
 	if slot_machine_panel.wager_armed and combat_controller.player_state != null:
-		if combat_controller.player_state.gold >= SlotMachinePanel.WAGER_GOLD_COST:
+		if slot_machine_panel.free_wager_available:
+			slot_machine_panel.free_wager_available = false
+		elif combat_controller.player_state.gold >= SlotMachinePanel.WAGER_GOLD_COST:
 			combat_controller.player_state.gold -= SlotMachinePanel.WAGER_GOLD_COST
 			combat_controller.player_state.gold_changed.emit(combat_controller.player_state.gold)
 		else:
@@ -492,10 +496,7 @@ func _on_modal_choices_ready(
 	button_entries: Array
 ) -> void:
 	_sync_hud_only()
-	outcome_card.add_theme_stylebox_override(
-		"panel",
-		UIPalette.make_pixel_box(UIPalette.BG_HUD, UIPalette.FOCUS_GOLD, 2, 0, 10, 10)
-	)
+	UIDesignSystem.style_card(outcome_card, UIPalette.FOCUS_GOLD, UIPalette.BG_HUD, 10, 10)
 	outcome_title_label.text = title
 	outcome_title_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	outcome_body_label.text = body
@@ -508,9 +509,15 @@ func _on_modal_choices_ready(
 		var btn := choice_buttons[idx]
 		if idx < button_entries.size():
 			var entry: Dictionary = button_entries[idx]
+			var lbl_text := String(entry.get("label", "Select"))
 			btn.visible = true
-			btn.text = String(entry.get("label", "Select"))
+			btn.text = lbl_text
+			btn.icon = _resolve_progression_choice_icon(lbl_text)
+			btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			btn.disabled = not bool(entry.get("enabled", true))
+			var variant := &"primary" if (lbl_text.contains("[Boss]") or lbl_text.contains("Blood Altar")) else (&"amber" if lbl_text.contains("[Treasure]") or lbl_text.contains("[Merchant]") else &"stone")
+			UIDesignSystem.style_button(btn, variant)
+			UIDesignSystem.attach_press_feedback(btn)
 			if first_focus_btn == null and not btn.disabled:
 				first_focus_btn = btn
 		else:
@@ -523,6 +530,31 @@ func _on_modal_choices_ready(
 
 	if step == RunProgressionController.RunStep.REWARD_SELECTION:
 		slot_machine_panel.sfx_hooks.play_cue(&"battle_victory")
+
+
+func _resolve_progression_choice_icon(label_text: String) -> Texture2D:
+	var low := label_text.to_lower()
+	if low.contains("blood altar"):
+		return UIDesignSystem.get_ui_icon(&"blood_altar")
+	if low.contains("[boss]") or low.contains("warden") or low.contains("automaton"):
+		return UIDesignSystem.get_ui_icon(&"boss")
+	if low.contains("[elite]"):
+		return UIDesignSystem.get_ui_icon(&"elite")
+	if low.contains("[treasure]") or low.contains("chest"):
+		return UIDesignSystem.get_ui_icon(&"treasure")
+	if low.contains("[merchant]") or low.contains("shop") or low.contains("gold"):
+		return UIDesignSystem.get_ui_icon(&"merchant")
+	if low.contains("[rest]") or low.contains("brazier") or low.contains("campfire"):
+		return UIDesignSystem.get_ui_icon(&"rest")
+	if low.contains("heal") or low.contains("mend") or low.contains("hp"):
+		return UIDesignSystem.get_ui_icon(&"heal")
+	if low.contains("purge") or low.contains("forge") or low.contains("gear") or low.contains("weapon") or low.contains("armor"):
+		return UIDesignSystem.get_ui_icon(&"forge")
+	if low.contains("prism") or low.contains("relic"):
+		return UIDesignSystem.get_ui_icon(&"prism")
+	if low.contains("[fight]") or low.contains("battle") or low.contains("attack"):
+		return UIDesignSystem.get_ui_icon(&"normal")
+	return UIDesignSystem.get_ui_icon(&"upgrade")
 
 
 func _on_progression_choice_pressed(option_index: int) -> void:
@@ -579,6 +611,13 @@ func _on_battle_started(player: CombatantState, enemy: CombatantState) -> void:
 		maxi(1, relic_manager.get_max_rerolls_per_battle() + int(cdef.get("bonus_rerolls", 0)))
 	)
 	battle_arena.bind_combatants(player, enemy)
+	if player != null:
+		player.win_streak = 0
+		player.fever_turns = 0
+	slot_machine_panel.free_wager_available = relic_manager != null and relic_manager.has_relic(&"double_down_token")
+	if bgm_player != null:
+		var is_boss_fight := enemy != null and enemy.stats != null and enemy.stats.is_boss
+		bgm_player.set_intensity(&"boss" if is_boss_fight else &"normal")
 	_sync_hud_and_arena()
 	if not progression_enabled:
 		battle_arena.set_combat_banner("Turn 1: Spin to engage")
@@ -593,6 +632,8 @@ func _on_turn_updated(turn_num: int, enemy_intent: Dictionary) -> void:
 
 func _on_boss_phase_shifted(phase_info: Dictionary) -> void:
 	slot_machine_panel.sfx_hooks.play_cue(&"skull_omen", 0.88)
+	if bgm_player != null:
+		bgm_player.set_intensity(&"overdrive")
 	battle_arena.set_enemy_intent_text(
 		String(combat_controller.current_enemy_intent.get("display", "Next: Strike"))
 	)
@@ -623,13 +664,42 @@ func _on_round_resolved(
 	battle_arena.play_exchange_feedback(player_report, enemy_report, enemy_defeated, spin)
 
 	if spin != null and spin.matched_symbol != null and spin.matched_symbol.symbol_id == &"lightning" and player_report != null and player_report.damage_to_enemy > 0:
-		slot_machine_panel.sfx_hooks.play_cue(&"lightning_strike")
+		slot_machine_panel.sfx_hooks.play_cue(&"lightning_strike", 1.05)
 	elif player_report != null and player_report.damage_to_enemy > 0 and not player_report.was_critical_hit:
-		slot_machine_panel.sfx_hooks.play_cue(&"sword_slash")
+		var cid := combat_controller.player_state.hero_class_id if combat_controller.player_state != null else "ironclad"
+		match cid:
+			"gilded_rogue":
+				slot_machine_panel.sfx_hooks.play_cue(&"sword_slash", 1.32)
+			"stormcaller":
+				slot_machine_panel.sfx_hooks.play_cue(&"lightning_strike", 1.15)
+			"paladin":
+				slot_machine_panel.sfx_hooks.play_cue(&"sword_slash", 1.18)
+			"warlock":
+				slot_machine_panel.sfx_hooks.play_cue(&"skull_omen", 0.92)
+			_:
+				slot_machine_panel.sfx_hooks.play_cue(&"sword_slash", 0.92)
 	elif player_report != null and not player_report.sfx_cue.is_empty():
 		slot_machine_panel.sfx_hooks.play_cue(player_report.sfx_cue)
 	elif enemy_report != null and not enemy_report.sfx_cue.is_empty():
 		slot_machine_panel.sfx_hooks.play_cue(enemy_report.sfx_cue)
+
+	# Adaptive BGM on Fever Mode + Milestone unlocks
+	if combat_controller.player_state != null and combat_controller.player_state.is_in_fever():
+		if bgm_player != null:
+			bgm_player.set_intensity(&"overdrive")
+		if save_manager != null:
+			save_manager.unlock_achievement("fever_master")
+	if save_manager != null and player_report != null:
+		if player_report.damage_to_enemy >= 45:
+			save_manager.unlock_achievement("high_roller_100")
+		if spin != null and spin.combo_type == SlotSpinResult.ComboType.JACKPOT_WILD:
+			save_manager.unlock_achievement("wild_jackpot")
+		if enemy_defeated and combat_controller.enemy_state != null and combat_controller.enemy_state.stats != null and combat_controller.enemy_state.stats.is_boss:
+			save_manager.unlock_achievement("first_boss")
+			if combat_controller.enemy_state.stats.unit_id == &"croupier_lich":
+				save_manager.unlock_achievement("floor3_victor")
+			if progression_controller != null and progression_controller.heat_level >= 3:
+				save_manager.unlock_achievement("heat3_clear")
 
 	if player_report != null and player_report.player_gold_gained > 0:
 		slot_machine_panel.sfx_hooks.play_cue(&"coin_burst")
@@ -721,6 +791,8 @@ func _sync_hud_only() -> void:
 		top_hud.update_combat_stats(p.gold, p.current_hp, p.max_hp, p.block, p.luck)
 		top_hud.update_player_statuses(p)
 		slot_machine_panel.update_player_gold_for_wager(p.gold)
+		var fever_req := 2 if (relic_manager != null and relic_manager.has_relic(&"fever_chalice")) else 3
+		slot_machine_panel.update_fever_indicator(p.fever_turns, p.win_streak, fever_req)
 	slot_machine_panel.multi_line_enabled = shop_manager != null and shop_manager.tri_line_unlocked
 
 

@@ -39,7 +39,8 @@ static func get_chapter_text(chapter_idx: int, live_odds_summary: String = "") -
 				+ "- Statuses: BLD/PSN (DoT), WKN (-25% Atk), VLN (+30% Dmg Taken), RGN (Heal), HEX (+Skull Wt).\n"
 				+ "- Boss Phase 2: Bosses power up at <=50% HP with multi-hit & Hold drain.\n"
 				+ "- Wager (Bet 10G): 1.5x spin power. Tri-Line Prism adds Top & Bottom paylines.\n"
-				+ "- Heat 0..5: Scales enemy HP/Atk for +25% Soul Shards per Heat."
+				+ "- Heat 0..5: Difficulty setting (+18% enemy HP, +15% Atk, +25% Soul Shards per Heat).\n"
+				+ "- Daily Run: Everyone gets the exact same seeded dungeon for today's date."
 			)
 		_:
 			var odds_block := live_odds_summary if not live_odds_summary.is_empty() else "Sword 18%, Shield 15%, Gold 14%, Heart 12%, Lightning 11%, Potion 10%, Skull 9%, Diamond 6%, Wild 5%"

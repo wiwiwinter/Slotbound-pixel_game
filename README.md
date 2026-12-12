@@ -2,7 +2,7 @@
 
 **SLOTBOUND** is a portrait mobile dark-fantasy pixel-art roguelike RPG built in **Godot Engine 4.x** (GDScript), where turn-based dungeon combat is driven by a three-reel mechanical slot machine.
 
-Version: `1.1.0` (Android Portrait Ready)
+Version: `1.2.0` (Android Portrait Ready)
 
 ---
 
@@ -69,11 +69,11 @@ When launched interactively, SLOTBOUND opens directly on the **Main Menu** (`Con
 
 ### Roguelike Systems
 - **Playable Hero Classes & Character Selection:** Choose from **5 distinct classes** on the dedicated animated **Choose Hero** screen: **Ironclad** (Knight), **Stormcaller** (Mage), **Gilded Rogue** (Rogue), **Paladin** (Holy Ward `+3` Block), and **Warlock** (Blood Pact Skull retaliation & HP drain), each with unique 4-frame pixel-art idle sheets and signature attack animations.
-- **Casino Depth & Reel Deckbuilding:** Toggle **Bet 10G** before spinning to wager Gold for `1.5x` spin power; buy **Tri-Line Prism** at the Merchant to unlock Top and Bottom bonus paylines; purge **Skull** weight at the **[Forge]** or trade Max HP for Attack at the **Blood Altar** during Rest encounters.
+- **Casino Depth, Fever Mode & Mystery Events:** Build a 3-win streak for **Fever Mode** (`x1.25` damage + `+5G` for 2 turns), feel **Near-Miss Jackpot Tension** on Reel 3, toggle **Bet 10G** for `1.5x` power, unlock **Tri-Line Prism** multi-paylines, purge **Skull** weight at the **[Forge]**, or gamble at **Mystery (`?`) Bone Dealer** and **Blood Altar** encounters.
 - **Ascension Heat, Daily Runs & Floor Themes:** Push **Heat 0..5** for tougher enemies and `+25%` Soul Shards per Heat, compete on deterministic date-seeded **Daily** runs, and battle across themed Floor 1 (Ochre Badlands), Floor 2 (Ashen Crypt), and Floor 3+ (Gilded Vault) arenas.
 - **Inventory & Equipment (`Bag`):** 5 active loadout slots (Weapon, Armor, Accessory 1, Accessory 2, Consumable) plus a 12-slot backpack across 4 rarity tiers (`Common`, `Uncommon`, `Rare`, `Epic`). Equipped gear modifies both combat stats and live reel probabilities.
-- **Relics & Build Synergies:** 8 passive relics that modify Luck, Hold/Reroll charges, symbol transmutation (`Skull -> Shield`, `Potion -> Wild`), and 4 build synergies (`Storm Executioner`, `Iron Bastion`, `Golden Highroller`, `Crimson Alchemist`).
-- **Enemies, Statuses & Two-Phase Bosses:** 10 distinct enemy archetypes with unique 3-turn AI patterns, 6 status effects (`BLD`, `PSN`, `WKN`, `VLN`, `RGN`, `HEX`), and two multi-phase Bosses (`Skullvault Warden` and `Gilded Automaton`) that shift into Phase 2 at `<= 50%` HP.
+- **Relics & Build Synergies:** 12 passive relics (`Double-Down Token`, `Fever Chalice`, `Croupier's Magnet`, `Vampire Fang`, plus the 8 core relics) and 4 build synergies (`Storm Executioner`, `Iron Bastion`, `Golden Highroller`, `Crimson Alchemist`).
+- **Enemies, Statuses & Three Multi-Phase Bosses:** 11 distinct enemy/boss archetypes with 4-frame idle sheets, 6 status effects (`BLD`, `PSN`, `WKN`, `VLN`, `RGN`, `HEX`), and three Floor Bosses (`Skullvault Warden`, `Gilded Automaton`, and Floor 3 Final Boss `The Croupier Lich`).
 - **Merchant Shop & Economy:** Configurable `EconomyConfig` resource (`resources/economy/default_economy.tres`), randomized shop inventories, buying and selling backpack items, escalating stock restocks, and run-persistent shop upgrades (`Broker's Charter`, `Expanded Cart`).
 - **Separated Save System:** `SaveManager` stores permanent meta progression (`meta_profile.json`) separately from active run state (`active_run.json`), auto-saving on mobile pause/background/exit.
 
@@ -132,7 +132,7 @@ When launched interactively, SLOTBOUND opens directly on the **Main Menu** (`Con
 │   ├── save/                  # Separated JSON SaveManager (meta_profile.json + active_run.json)
 │   ├── slot/                  # Symbols, probability config, ReelColumnController, combo evaluator
 │   └── ui/                    # HUD, cabinet, modals, SymbolGuide, and UIMotion
-└── test/                      # 19 headless Godot automated test suites (Phases 1-11 + UI/VFX + Gameplay & Character Redesign)
+└── test/                      # 20 headless Godot automated test suites (Phases 1-11 + UI/VFX + Redesign + v1.2.0 Juice)
 ```
 
 ---
@@ -164,6 +164,7 @@ godot_console --path . --headless -s res://test/test_mobile_app_menu_settings.gd
 godot_console --path . --headless -s res://test/test_expansion_gameplay_depth.gd
 godot_console --path . --headless -s res://test/test_redesign_stages1_3.gd
 godot_console --path . --headless -s res://test/test_redesign_stages4_6.gd
+godot_console --path . --headless -s res://test/test_v120_gameplay_juice.gd
 ```
 
 ---

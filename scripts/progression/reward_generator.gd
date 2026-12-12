@@ -248,6 +248,36 @@ static func build_event_options(
 				},
 			]
 
+		EncounterNodeData.EncounterType.MYSTERY:
+			var ante := maxi(10, roundi(float(player.gold) * 0.5)) if player != null else 10
+			var opts: Array[Dictionary] = [
+				{
+					"id": &"mystery_cursed_anvil",
+					"label": "Cursed Anvil (+3 Attack permanently, +2 Skull Wt)",
+					"kind": &"cursed_anvil",
+					"amount": 3,
+					"cost": 0,
+				},
+				{
+					"id": &"mystery_cashout",
+					"label": "Safe Cashout (+16 Gold & Heal +8 HP)",
+					"kind": &"mystery_cashout",
+					"amount": 16,
+					"cost": 0,
+				},
+			]
+			if relic_mgr != null and rng != null:
+				var gamble_rel := relic_mgr.catalog.roll_unowned_relic(rng, relic_mgr.get_owned_relic_ids(), ItemData.Rarity.RARE)
+				if gamble_rel != null:
+					opts.insert(0, {
+						"id": &"mystery_bone_dealer",
+						"label": "Bone Dealer Ante (%dG): [%s] %s" % [ante, gamble_rel.get_rarity_name(), gamble_rel.display_name],
+						"kind": &"relic_drop",
+						"relic": gamble_rel,
+						"cost": ante,
+					})
+			return opts
+
 		EncounterNodeData.EncounterType.MERCHANT:
 			var heal_cost := 14 + (f - 1) * 3
 			var atk_cost := 22 + (f - 1) * 4
@@ -363,6 +393,17 @@ static func apply_choice_effect(
 			if prob_config != null:
 				prob_config.add_weight_modifier(&"skull", -2.0)
 			return "Blood Altar pact: -8 Max HP, +%d Attack, and -2 Skull weight." % atk_gain
+		&"cursed_anvil":
+			var anvil_atk := int(option.get("amount", 3))
+			player.attack += anvil_atk
+			if prob_config != null:
+				prob_config.add_weight_modifier(&"skull", 2.0)
+			return "Cursed Anvil: +%d Attack permanently (+2 Skull weight)." % anvil_atk
+		&"mystery_cashout":
+			var g_amt := int(option.get("amount", 16))
+			player.add_gold(g_amt)
+			var h_amt := player.heal(8)
+			return "Safe Cashout: +%dG and healed +%d HP." % [g_amt, h_amt]
 		&"item_drop":
 			var item := option.get("item") as ItemData
 			if item != null and inventory != null:

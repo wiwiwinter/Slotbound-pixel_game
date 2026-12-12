@@ -38,6 +38,8 @@ func _ready() -> void:
 	_hall_animator.bind_sprite(hall_hero_sprite)
 
 	_apply_styles()
+	UIDesignSystem.configure_touch_scroll(content_scroll)
+	content_list.mouse_filter = Control.MOUSE_FILTER_PASS
 	upgrades_tab_button.pressed.connect(func() -> void: set_tab(HubTab.UPGRADES))
 	unlocks_tab_button.pressed.connect(func() -> void: set_tab(HubTab.UNLOCKS))
 	shrine_tab_button.pressed.connect(func() -> void: set_tab(HubTab.SHRINE))
@@ -115,9 +117,10 @@ func refresh_view() -> void:
 		HubTab.UNLOCKS:
 			facility_hint_label.text = "Blacksmith Vault: Unlock rare equipment for future runs."
 		HubTab.SHRINE:
-			facility_hint_label.text = "Relic Shrine: Study all 8 passive dungeon artifacts."
+			facility_hint_label.text = "Relic Shrine: Study all %d passive dungeon artifacts." % _relic_catalog.get_all_relics().size()
 		HubTab.HISTORY:
-			facility_hint_label.text = "Chronicle Hall: Record of your past dungeon expeditions."
+			var ach_cnt := _save_manager.unlocked_achievements.size() if _save_manager != null else 0
+			facility_hint_label.text = "Chronicle Hall: %d/%d Milestones Unlocked." % [ach_cnt, SaveManager.ACHIEVEMENT_DEFS.size()]
 
 	_style_tab(upgrades_tab_button, active_tab == HubTab.UPGRADES)
 	_style_tab(unlocks_tab_button, active_tab == HubTab.UNLOCKS)
@@ -128,48 +131,7 @@ func refresh_view() -> void:
 
 
 func _style_tab(btn: Button, is_active: bool) -> void:
-	if is_active:
-		var box := UIPalette.make_pixel_box(UIPalette.TAB_AMBER_ACTIVE, UIPalette.BORDER_IRON_DARK, 2, 2, 4, 4)
-		btn.add_theme_stylebox_override("normal", box)
-		btn.add_theme_stylebox_override("hover", box)
-		btn.add_theme_color_override("font_color", UIPalette.TAB_AMBER_INK)
-		btn.add_theme_color_override("font_focus_color", UIPalette.TAB_AMBER_INK)
-	elif active_tab == HubTab.SHRINE:
-		content_scroll.visible = true
-		empty_history_label.visible = false
-		for rel in _relic_catalog.get_all_relics():
-			var row := PanelContainer.new()
-			UIDesignSystem.style_rarity_card(row, int(rel.rarity), false)
-			var hbox := HBoxContainer.new()
-			hbox.add_theme_constant_override("separation", 6)
-			row.add_child(hbox)
-			var ic := TextureRect.new()
-			ic.custom_minimum_size = Vector2(28, 28)
-			ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			ic.texture = rel.icon
-			ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			hbox.add_child(ic)
-			var lbl := Label.new()
-			lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			lbl.add_theme_font_size_override("font_size", 10)
-			lbl.add_theme_color_override("font_color", rel.get_rarity_color())
-			lbl.text = "[%s] %s\n%s" % [rel.get_rarity_name(), rel.display_name, rel.description]
-			hbox.add_child(lbl)
-			content_list.add_child(row)
-
-	else:
-		btn.add_theme_stylebox_override(
-			"normal",
-			UIPalette.make_pixel_box(UIPalette.TAB_STONE_IDLE, UIPalette.BORDER_IRON_DARK, 2, 2, 4, 4)
-		)
-		btn.add_theme_stylebox_override(
-			"hover",
-			UIPalette.make_pixel_box(UIPalette.TAB_STONE_HOVER, UIPalette.TAB_STONE_BORDER, 2, 2, 4, 4)
-		)
-		btn.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
-		btn.add_theme_color_override("font_focus_color", UIPalette.TEXT_PRIMARY)
+	UIDesignSystem.style_button(btn, &"amber" if is_active else &"stone")
 
 
 func _rebuild_list() -> void:
@@ -191,11 +153,13 @@ func _rebuild_list() -> void:
 			var maxed := lv >= max_lv
 			var cost := _save_manager.get_upgrade_cost(uid)
 			var btn := Button.new()
-			btn.custom_minimum_size = Vector2(280, 44)
+			btn.custom_minimum_size = Vector2(268, 46)
 			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			btn.focus_mode = Control.FOCUS_ALL
+			btn.mouse_filter = Control.MOUSE_FILTER_PASS
 			btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			btn.icon = UIDesignSystem.get_ui_icon(&"upgrade")
 			btn.add_theme_font_size_override("font_size", 10)
 			btn.text = "%s (Lv %d/%d) - %s\n%s" % [
 				String(def["title"]),
@@ -205,6 +169,7 @@ func _rebuild_list() -> void:
 				String(def["desc"]),
 			]
 			btn.disabled = maxed or _save_manager.soul_shards < cost
+			UIDesignSystem.style_button(btn, &"stone")
 			btn.pressed.connect(func() -> void: _on_buy_upgrade(uid))
 			content_list.add_child(btn)
 			_item_buttons.append(btn)
@@ -212,16 +177,20 @@ func _rebuild_list() -> void:
 	elif active_tab == HubTab.UNLOCKS:
 		content_scroll.visible = true
 		empty_history_label.visible = false
+		var item_cat := ItemCatalog.new()
 		for def in SaveManager.UNLOCKABLE_EQUIPMENT:
 			var iid := String(def["item_id"])
 			var unlocked := _save_manager.is_equipment_unlocked(iid)
 			var cost := int(def["cost"])
+			var item_res := item_cat.get_item(StringName(iid))
 			var btn := Button.new()
-			btn.custom_minimum_size = Vector2(280, 44)
+			btn.custom_minimum_size = Vector2(268, 46)
 			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			btn.focus_mode = Control.FOCUS_ALL
+			btn.mouse_filter = Control.MOUSE_FILTER_PASS
 			btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			btn.icon = item_res.icon if (item_res != null and item_res.icon != null) else UIDesignSystem.get_ui_icon(&"forge")
 			btn.add_theme_font_size_override("font_size", 10)
 			btn.text = "%s - %s\n%s" % [
 				String(def["title"]),
@@ -229,6 +198,7 @@ func _rebuild_list() -> void:
 				String(def["desc"]),
 			]
 			btn.disabled = unlocked or _save_manager.soul_shards < cost
+			UIDesignSystem.style_button(btn, &"selected" if unlocked else &"stone")
 			btn.pressed.connect(func() -> void: _on_unlock_item(iid))
 			content_list.add_child(btn)
 			_item_buttons.append(btn)
@@ -238,11 +208,14 @@ func _rebuild_list() -> void:
 		empty_history_label.visible = false
 		for rel in _relic_catalog.get_all_relics():
 			var row := PanelContainer.new()
+			row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			UIDesignSystem.style_rarity_card(row, int(rel.rarity), false)
 			var hbox := HBoxContainer.new()
+			hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			hbox.add_theme_constant_override("separation", 6)
 			row.add_child(hbox)
 			var ic := TextureRect.new()
+			ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			ic.custom_minimum_size = Vector2(28, 28)
 			ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			ic.texture = rel.icon
@@ -250,6 +223,8 @@ func _rebuild_list() -> void:
 			ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			hbox.add_child(ic)
 			var lbl := Label.new()
+			lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			lbl.custom_minimum_size = Vector2(210, 0)
 			lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			lbl.add_theme_font_size_override("font_size", 10)
@@ -260,16 +235,38 @@ func _rebuild_list() -> void:
 
 	else:
 		var hist := _save_manager.run_history
-		content_scroll.visible = not hist.is_empty()
-		empty_history_label.visible = hist.is_empty()
+		content_scroll.visible = true
+		empty_history_label.visible = false
+		# Milestones banner card at top of Chronicle
+		var ms_panel := PanelContainer.new()
+		ms_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		UIDesignSystem.style_recessed_box(ms_panel, UIPalette.FOCUS_GOLD, 6, 4)
+		var ms_lbl := Label.new()
+		ms_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ms_lbl.custom_minimum_size = Vector2(250, 0)
+		ms_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		ms_lbl.add_theme_font_size_override("font_size", 9)
+		ms_lbl.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+		var ms_lines: PackedStringArray = ["Milestones (%d/%d):" % [_save_manager.unlocked_achievements.size(), SaveManager.ACHIEVEMENT_DEFS.size()]]
+		for def in SaveManager.ACHIEVEMENT_DEFS:
+			var done := _save_manager.is_achievement_unlocked(String(def["id"]))
+			ms_lines.append("%s %s (+%dS): %s" % ["[DONE]" if done else "[  ]", String(def["title"]), int(def["shards"]), String(def["desc"])])
+		ms_lbl.text = "\n".join(ms_lines)
+		ms_panel.add_child(ms_lbl)
+		content_list.add_child(ms_panel)
+
+		if hist.is_empty():
+			empty_history_label.visible = true
 		for idx in range(hist.size()):
 			var h: Dictionary = hist[idx]
 			var panel := PanelContainer.new()
+			panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			panel.add_theme_stylebox_override(
 				"panel",
 				UIPalette.make_pixel_box(UIPalette.BG_CABINET_RECESSED, UIPalette.BORDER_IRON_DARK, 1, 0, 6, 4)
 			)
 			var lbl := Label.new()
+			lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			lbl.add_theme_font_size_override("font_size", 9)
 			lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			lbl.text = "Run #%d: Floor %d (Stage %d/%d) | %d Clears | %dG | +%d Shards" % [

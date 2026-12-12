@@ -165,6 +165,35 @@ static func choose_intent(enemy: CombatantState, turn_idx: int) -> Dictionary:
 					var d := atk + 2
 					return _intent(&"house_audit", "House Audit", d, 1, 0, &"vulnerable", 2, "Next: Audit %d +2 VLN" % d)
 
+		&"boss_croupier":
+			if phase >= 2:
+				match step:
+					0:
+						var d := maxi(4, roundi(float(atk) * 0.52))
+						return _intent(&"jackpot_ruin", "Ruin", d, 3, 0, &"", 0, "P2: Ruin %dx3" % d)
+					1:
+						var it := _intent(&"fate_lock", "Fate Lock", atk, 1, 0, &"cursed_reels", 2, "P2: Lock %d -1H +HEX" % atk)
+						it["drain_hold"] = 1
+						return it
+					_:
+						var d := roundi(float(atk) * 1.45)
+						return _intent(&"house_wins", "House Wins", d, 1, 8, &"vulnerable", 2, "P2: House %d +8 Blk" % d)
+			match step:
+				0:
+					return _intent(&"house_edge", "House Edge", atk, 1, 0, &"cursed_reels", 2, "Next: Edge %d +HEX" % atk)
+				1:
+					var d := maxi(4, roundi(float(atk) * 0.60))
+					var it := _intent(&"rigged_spin", "Rigged", d, 2, 0, &"", 0, "Next: Rigged %dx2 -1H" % d)
+					it["drain_hold"] = 1
+					return it
+				_:
+					var d := maxi(5, atk - 2)
+					var blk := def + 7
+					var it := _intent(&"soul_ante", "Soul Ante", d, 1, blk, &"", 0, "Next: Ante %d +%d Blk" % [d, blk])
+					it["self_status"] = &"regen"
+					it["self_status_stacks"] = 3
+					return it
+
 	# Default skirmisher pattern (Dune Raider)
 	match step:
 		0:

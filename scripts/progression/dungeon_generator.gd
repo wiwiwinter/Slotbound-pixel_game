@@ -18,12 +18,14 @@ const ELITE_ENEMY_PATHS := [
 const BOSS_ENEMY_PATHS := [
 	"res://resources/combat/enemy_skullvault_warden.tres",
 	"res://resources/combat/enemy_gilded_automaton.tres",
+	"res://resources/combat/enemy_croupier_lich.tres",
 ]
 
 const EVENT_SPRITE_PATHS := {
 	EncounterNodeData.EncounterType.TREASURE: "res://assets/sprites/events/event_treasure.png",
 	EncounterNodeData.EncounterType.MERCHANT: "res://assets/sprites/events/event_merchant.png",
 	EncounterNodeData.EncounterType.REST: "res://assets/sprites/events/event_rest.png",
+	EncounterNodeData.EncounterType.MYSTERY: "res://assets/sprites/events/event_treasure.png",
 }
 
 var _normal_pool: Array[CombatStatsData] = []
@@ -148,7 +150,8 @@ func _roll_weighted_type(
 		{"type": EncounterNodeData.EncounterType.ELITE, "w": 18.0 if stage_idx >= 3 else 0.0},
 		{"type": EncounterNodeData.EncounterType.TREASURE, "w": 15.0},
 		{"type": EncounterNodeData.EncounterType.MERCHANT, "w": 14.0},
-		{"type": EncounterNodeData.EncounterType.REST, "w": 15.0},
+		{"type": EncounterNodeData.EncounterType.REST, "w": 14.0},
+		{"type": EncounterNodeData.EncounterType.MYSTERY, "w": 12.0 if stage_idx >= 2 else 0.0},
 	]
 
 	var total := 0.0
@@ -227,6 +230,11 @@ func build_encounter_of_type(
 		EncounterNodeData.EncounterType.REST:
 			node.title = "Sanctuary Brazier"
 			node.subtitle = "Recover HP or temper your gear"
+			node.gold_reward = 0
+			node.event_sprite = _event_sprites.get(enc_type)
+		EncounterNodeData.EncounterType.MYSTERY:
+			node.title = "Bone Dealer's Table"
+			node.subtitle = "High-stakes gamble, Cursed Anvil, or safe cashout"
 			node.gold_reward = 0
 			node.event_sprite = _event_sprites.get(enc_type)
 

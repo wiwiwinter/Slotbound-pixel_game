@@ -38,6 +38,8 @@ var _last_action_note: String = "Visited the Wandering Broker."
 
 func _ready() -> void:
 	_apply_styles()
+	UIDesignSystem.configure_touch_scroll(list_scroll)
+	stock_list.mouse_filter = Control.MOUSE_FILTER_PASS
 	buy_tab_button.pressed.connect(func() -> void: set_mode(ShopMode.BUY))
 	sell_tab_button.pressed.connect(func() -> void: set_mode(ShopMode.SELL))
 	action_button.pressed.connect(_on_action_pressed)
@@ -129,23 +131,7 @@ func refresh_view() -> void:
 
 
 func _style_mode_tab(btn: Button, is_active: bool) -> void:
-	if is_active:
-		var box := UIPalette.make_pixel_box(UIPalette.TAB_AMBER_ACTIVE, UIPalette.BORDER_IRON_DARK, 2, 2, 6, 4)
-		btn.add_theme_stylebox_override("normal", box)
-		btn.add_theme_stylebox_override("hover", box)
-		btn.add_theme_color_override("font_color", UIPalette.TAB_AMBER_INK)
-		btn.add_theme_color_override("font_focus_color", UIPalette.TAB_AMBER_INK)
-	else:
-		btn.add_theme_stylebox_override(
-			"normal",
-			UIPalette.make_pixel_box(UIPalette.TAB_STONE_IDLE, UIPalette.BORDER_IRON_DARK, 2, 2, 6, 4)
-		)
-		btn.add_theme_stylebox_override(
-			"hover",
-			UIPalette.make_pixel_box(UIPalette.TAB_STONE_HOVER, UIPalette.TAB_STONE_BORDER, 2, 2, 6, 4)
-		)
-		btn.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
-		btn.add_theme_color_override("font_focus_color", UIPalette.TEXT_PRIMARY)
+	UIDesignSystem.style_button(btn, &"amber" if is_active else &"stone")
 
 
 func _rebuild_entry_buttons() -> void:
@@ -163,11 +149,13 @@ func _rebuild_entry_buttons() -> void:
 			var is_sold := bool(entry.get("sold", false))
 			var price := int(entry.get("price", 0))
 			var btn := Button.new()
-			btn.custom_minimum_size = Vector2(280, 44)
+			btn.custom_minimum_size = Vector2(268, 44)
 			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			btn.focus_mode = Control.FOCUS_ALL
+			btn.mouse_filter = Control.MOUSE_FILTER_PASS
 			btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			btn.icon = _resolve_shop_entry_icon(entry)
 			btn.add_theme_font_size_override("font_size", 10)
 			btn.text = "%s  -  %s" % [
 				String(entry.get("title", "Item")),
@@ -189,11 +177,13 @@ func _rebuild_entry_buttons() -> void:
 				else maxi(4, item.gold_value / 2)
 			)
 			var btn := Button.new()
-			btn.custom_minimum_size = Vector2(280, 44)
+			btn.custom_minimum_size = Vector2(268, 44)
 			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			btn.focus_mode = Control.FOCUS_ALL
+			btn.mouse_filter = Control.MOUSE_FILTER_PASS
 			btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			btn.icon = item.icon
 			btn.add_theme_font_size_override("font_size", 10)
 			btn.text = "[%s] %s  (+%dG)" % [item.get_rarity_name(), item.display_name, sell_val]
 			var capture_idx := idx
@@ -205,6 +195,33 @@ func _rebuild_entry_buttons() -> void:
 		selected_index = -1
 	else:
 		selected_index = clampi(selected_index, 0, _entry_buttons.size() - 1)
+
+
+func _resolve_shop_entry_icon(entry: Dictionary) -> Texture2D:
+	var kind := String(entry.get("kind", ""))
+	if kind == "item":
+		var it := entry.get("item") as ItemData
+		if it != null and it.icon != null:
+			return it.icon
+		return UIDesignSystem.get_ui_icon(&"merchant")
+	if kind == "relic":
+		var rel := entry.get("relic") as RelicData
+		if rel != null and rel.icon != null:
+			return rel.icon
+		return UIDesignSystem.get_ui_icon(&"upgrade")
+	if kind == "service":
+		var sid := String(entry.get("service_id", ""))
+		if sid == "purge_skulls":
+			return UIDesignSystem.get_ui_icon(&"forge")
+		if sid == "heal":
+			return UIDesignSystem.get_ui_icon(&"heal")
+		return UIDesignSystem.get_ui_icon(&"upgrade")
+	if kind == "upgrade":
+		var uid := String(entry.get("upgrade_id", ""))
+		if uid == "tri_line_prism":
+			return UIDesignSystem.get_ui_icon(&"prism")
+		return UIDesignSystem.get_ui_icon(&"merchant")
+	return UIDesignSystem.get_ui_icon(&"merchant")
 
 
 func _refresh_selection_visuals() -> void:

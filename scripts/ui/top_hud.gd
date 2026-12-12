@@ -4,6 +4,7 @@ class_name TopHud
 signal guide_requested
 signal sanctuary_requested
 signal settings_requested
+signal stats_requested
 
 enum ViewState { LOADING, READY, EMPTY, ERROR }
 
@@ -41,6 +42,10 @@ func _ready() -> void:
 	sanctuary_button.pressed.connect(func() -> void: sanctuary_requested.emit())
 	guide_button.pressed.connect(_on_guide_pressed)
 	settings_button.pressed.connect(func() -> void: settings_requested.emit())
+	strip_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	strip_panel.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	strip_panel.tooltip_text = "Tap to view full Hero Stats & Live Reel Odds"
+	strip_panel.gui_input.connect(_on_strip_panel_gui_input)
 	_start_sanctuary_idle_glow()
 	set_prototype_values(1, 0, 50, 50, 0, 3, 1, 8, 7)
 	set_view_state(ViewState.READY)
@@ -221,3 +226,8 @@ func set_view_state(state: ViewState, message: String = "") -> void:
 
 func _on_guide_pressed() -> void:
 	guide_requested.emit()
+
+
+func _on_strip_panel_gui_input(event: InputEvent) -> void:
+	if (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) or (event is InputEventScreenTouch and event.pressed):
+		stats_requested.emit()

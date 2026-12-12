@@ -67,6 +67,14 @@ func _run_all_tests() -> void:
 	bs.bottom_equipment_bar.slot_buttons[5].pressed.emit()
 	await process_frame
 	_assert_cond(bs.inventory_modal.visible, "Bottom Bag button must open InventoryModal")
+	bs.inventory_modal.toggle_stats_button.pressed.emit()
+	await process_frame
+	_assert_cond(bs.inventory_modal.stats_scroll.visible and bs.inventory_modal.stats_vbox.get_child_count() >= 4, "Stats tab must display Hero Stats & Live Slot Odds")
+	bs.inventory_modal.close_modal()
+
+	hud.stats_requested.emit()
+	await process_frame
+	_assert_cond(bs.inventory_modal.visible and bs.inventory_modal.stats_scroll.visible, "Tapping TopHud stats strip must open Hero Stats view")
 	bs.inventory_modal.close_modal()
 
 	hud.sanctuary_button.pressed.emit()

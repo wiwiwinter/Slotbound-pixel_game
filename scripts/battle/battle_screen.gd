@@ -80,6 +80,7 @@ func _ready() -> void:
 	top_hud.guide_requested.connect(open_guide)
 	top_hud.sanctuary_requested.connect(_on_top_hud_sanctuary_requested)
 	top_hud.settings_requested.connect(func() -> void: settings_menu_requested.emit())
+	top_hud.stats_requested.connect(open_player_stats)
 	anim_speed_button.pressed.connect(_on_cycle_anim_speed)
 	shake_toggle_button.pressed.connect(_on_toggle_screen_shake)
 	music_toggle_button.pressed.connect(_on_toggle_music)
@@ -94,6 +95,12 @@ func _ready() -> void:
 
 	inventory_modal.bind_inventory(inventory_manager)
 	inventory_modal.bind_relic_manager(relic_manager)
+	inventory_modal.bind_stats_sources(
+		combat_controller.player_state,
+		slot_machine_panel.probability_config,
+		progression_controller,
+		save_manager
+	)
 	inventory_modal.closed.connect(_on_inventory_modal_closed)
 	inventory_modal.action_performed.connect(_on_inventory_action_performed)
 
@@ -215,11 +222,29 @@ func _unhandled_input(event: InputEvent) -> void:
 func open_inventory(preferred_slot: int = 0) -> void:
 	if slot_machine_panel.is_spinning:
 		return
+	inventory_modal.bind_stats_sources(
+		combat_controller.player_state,
+		slot_machine_panel.probability_config,
+		progression_controller,
+		save_manager
+	)
 	var can_use := (
 		combat_controller.player_state != null
 		and combat_controller.player_state.is_alive()
 	)
 	inventory_modal.open_modal(preferred_slot, can_use)
+
+
+func open_player_stats() -> void:
+	if slot_machine_panel.is_spinning:
+		return
+	inventory_modal.bind_stats_sources(
+		combat_controller.player_state,
+		slot_machine_panel.probability_config,
+		progression_controller,
+		save_manager
+	)
+	inventory_modal.open_stats_modal()
 
 
 func _on_inventory_modal_closed() -> void:

@@ -46,11 +46,21 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 10
 text = "Bag 1/12"
 
-[node name="ToggleRelicsButton" type="Button" parent="Center/InventoryCard/CardVBox/HeaderRow"]
+[node name="ToggleStatsButton" type="Button" parent="Center/InventoryCard/CardVBox/HeaderRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(96, 44)
+custom_minimum_size = Vector2(56, 44)
 layout_mode = 2
 focus_mode = 2
+tooltip_text = "View Hero Stats, Statuses & Live Slot Odds"
+theme_override_font_sizes/font_size = 10
+text = "Stats"
+
+[node name="ToggleRelicsButton" type="Button" parent="Center/InventoryCard/CardVBox/HeaderRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(78, 44)
+layout_mode = 2
+focus_mode = 2
+theme_override_font_sizes/font_size = 10
 text = "Relics (0)"
 
 [node name="EquipSectionLabel" type="Label" parent="Center/InventoryCard/CardVBox"]
@@ -140,6 +150,19 @@ size_flags_horizontal = 3
 theme_override_constants/h_separation = 6
 theme_override_constants/v_separation = 6
 columns = 4
+
+[node name="StatsScroll" type="ScrollContainer" parent="Center/InventoryCard/CardVBox"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 290)
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="StatsVBox" type="VBoxContainer" parent="Center/InventoryCard/CardVBox/StatsScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
 
 [node name="TooltipPanel" type="PanelContainer" parent="Center/InventoryCard/CardVBox"]
 unique_name_in_owner = true

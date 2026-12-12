@@ -9,6 +9,7 @@ enum SelectionSource { NONE, EQUIPPED, BACKPACK, RELIC }
 @onready var card_panel: PanelContainer = %InventoryCard
 @onready var title_label: Label = %TitleLabel
 @onready var bag_count_label: Label = %BagCountLabel
+@onready var toggle_stats_button: Button = %ToggleStatsButton
 @onready var toggle_relics_button: Button = %ToggleRelicsButton
 @onready var equip_section_label: Label = %EquipSectionLabel
 @onready var equipped_row: HBoxContainer = %EquippedRow
@@ -17,6 +18,8 @@ enum SelectionSource { NONE, EQUIPPED, BACKPACK, RELIC }
 @onready var empty_bag_label: Label = %EmptyBagLabel
 @onready var bag_scroll: ScrollContainer = %BagScroll
 @onready var bag_grid: GridContainer = %BagGrid
+@onready var stats_scroll: ScrollContainer = %StatsScroll
+@onready var stats_vbox: VBoxContainer = %StatsVBox
 
 @onready var tooltip_panel: PanelContainer = %TooltipPanel
 @onready var tooltip_title_label: Label = %TooltipTitleLabel
@@ -29,6 +32,10 @@ enum SelectionSource { NONE, EQUIPPED, BACKPACK, RELIC }
 
 var _inventory: InventoryManager = null
 var _relic_manager: RelicManager = null
+var _player_state: CombatantState = null
+var _prob_config: SlotProbabilityConfig = null
+var _progression: RunProgressionController = null
+var _save_manager: SaveManager = null
 var _equip_buttons: Array[Button] = []
 var _bag_buttons: Array[Button] = []
 
@@ -37,6 +44,7 @@ var _sel_index: int = 0
 var _preferred_accessory_slot: int = -1
 var _can_use_consumables: bool = true
 var _showing_relics_tab: bool = false
+var _showing_stats_tab: bool = false
 var _active_category_filter: int = -1
 var _filter_buttons: Dictionary = {}
 var _filtered_bag_indices: Array[int] = []
@@ -45,9 +53,13 @@ var _filtered_bag_indices: Array[int] = []
 func _ready() -> void:
 	_apply_styles()
 	UIDesignSystem.configure_touch_scroll(bag_scroll)
+	if stats_scroll != null:
+		UIDesignSystem.configure_touch_scroll(stats_scroll)
 	bag_grid.mouse_filter = Control.MOUSE_FILTER_PASS
 	_setup_equip_buttons()
 	_setup_filter_buttons()
+	if toggle_stats_button != null:
+		toggle_stats_button.pressed.connect(_on_toggle_stats_pressed)
 	toggle_relics_button.pressed.connect(_on_toggle_relics_pressed)
 	primary_button.pressed.connect(_on_primary_pressed)
 	secondary_button.pressed.connect(_on_secondary_pressed)
@@ -93,12 +105,15 @@ func _apply_styles() -> void:
 	bag_count_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	tooltip_stats_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	tooltip_desc_label.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
+	if toggle_stats_button != null:
+		UIDesignSystem.style_button(toggle_stats_button, &"stone")
 	UIDesignSystem.style_button(toggle_relics_button, &"selected")
 	UIDesignSystem.style_button(primary_button, &"primary")
 	UIDesignSystem.style_button(secondary_button, &"amber")
 	UIDesignSystem.style_button(close_button, &"stone")
-	for btn in [toggle_relics_button, primary_button, secondary_button, close_button]:
-		UIDesignSystem.attach_press_feedback(btn)
+	for btn in [toggle_stats_button, toggle_relics_button, primary_button, secondary_button, close_button]:
+		if btn != null:
+			UIDesignSystem.attach_press_feedback(btn)
 
 
 func _setup_equip_buttons() -> void:
@@ -125,8 +140,30 @@ func bind_relic_manager(rm: RelicManager) -> void:
 		_relic_manager.relics_changed.connect(refresh_view)
 
 
-func open_modal(focus_slot_idx: int = 0, allow_consumable_use: bool = true, open_relics: bool = false) -> void:
-	_showing_relics_tab = open_relics
+func bind_stats_sources(
+	player: CombatantState,
+	prob_config: SlotProbabilityConfig,
+	progression: RunProgressionController = null,
+	save_manager: SaveManager = null
+) -> void:
+	_player_state = player
+	_prob_config = prob_config
+	_progression = progression
+	_save_manager = save_manager
+
+
+func open_stats_modal() -> void:
+	open_modal(0, false, false, true)
+
+
+func open_modal(
+	focus_slot_idx: int = 0,
+	allow_consumable_use: bool = true,
+	open_relics: bool = false,
+	open_stats: bool = false
+) -> void:
+	_showing_stats_tab = open_stats
+	_showing_relics_tab = open_relics and not open_stats
 	_can_use_consumables = allow_consumable_use
 	_preferred_accessory_slot = (
 		focus_slot_idx
@@ -161,7 +198,20 @@ func open_modal(focus_slot_idx: int = 0, allow_consumable_use: bool = true, open
 		close_button.grab_focus()
 
 
+func _on_toggle_stats_pressed() -> void:
+	_showing_stats_tab = not _showing_stats_tab
+	if _showing_stats_tab:
+		_showing_relics_tab = false
+	else:
+		_sel_source = SelectionSource.EQUIPPED
+		_sel_index = 0
+	refresh_view()
+	if toggle_stats_button != null:
+		toggle_stats_button.grab_focus()
+
+
 func _on_toggle_relics_pressed() -> void:
+	_showing_stats_tab = false
 	_showing_relics_tab = not _showing_relics_tab
 	if _showing_relics_tab:
 		_sel_source = SelectionSource.RELIC
@@ -222,6 +272,37 @@ func refresh_view() -> void:
 		bag_grid.remove_child(child)
 		child.free()
 	_bag_buttons.clear()
+
+	if _showing_stats_tab:
+		title_label.text = "Hero Stats"
+		if toggle_stats_button != null:
+			toggle_stats_button.text = "Bag"
+			UIDesignSystem.style_button(toggle_stats_button, &"amber")
+		toggle_relics_button.text = "Relics (%d)" % relic_count
+		UIDesignSystem.style_button(toggle_relics_button, &"stone")
+		equip_section_label.visible = false
+		equipped_row.visible = false
+		bag_section_label.visible = false
+		if filter_row != null:
+			filter_row.visible = false
+		empty_bag_label.visible = false
+		bag_scroll.visible = false
+		tooltip_panel.visible = false
+		primary_button.visible = false
+		secondary_button.visible = false
+		if stats_scroll != null:
+			stats_scroll.visible = true
+			_rebuild_stats_panel()
+		return
+
+	if stats_scroll != null:
+		stats_scroll.visible = false
+	bag_section_label.visible = true
+	tooltip_panel.visible = true
+	if toggle_stats_button != null:
+		toggle_stats_button.text = "Stats"
+		UIDesignSystem.style_button(toggle_stats_button, &"stone")
+	UIDesignSystem.style_button(toggle_relics_button, &"amber" if _showing_relics_tab else &"selected")
 
 	if _showing_relics_tab:
 		var total_relics := _relic_manager.catalog.get_all_relics().size() if _relic_manager != null else 12
@@ -529,3 +610,207 @@ func _restore_valid_focus() -> void:
 		primary_button.grab_focus()
 	else:
 		close_button.grab_focus()
+
+
+func _rebuild_stats_panel() -> void:
+	if stats_vbox == null:
+		return
+	for child in stats_vbox.get_children():
+		stats_vbox.remove_child(child)
+		child.free()
+
+	if _player_state == null:
+		var fallback := Label.new()
+		fallback.text = "Start a run to inspect Hero Stats."
+		fallback.add_theme_font_size_override("font_size", 10)
+		stats_vbox.add_child(fallback)
+		return
+
+	# 1. Hero Class Banner
+	var cid := _save_manager.selected_class_id if _save_manager != null else "ironclad"
+	var cdef := HeroClassData.get_class_def(cid)
+	var accent := UIDesignSystem.get_class_accent(cid)
+	var banner := PanelContainer.new()
+	banner.mouse_filter = Control.MOUSE_FILTER_PASS
+	UIDesignSystem.style_recessed_box(banner, accent, 8, 6)
+	var bhbox := HBoxContainer.new()
+	bhbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bhbox.add_theme_constant_override("separation", 8)
+	banner.add_child(bhbox)
+
+	var portrait := TextureRect.new()
+	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	portrait.custom_minimum_size = Vector2(36, 36)
+	portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	var sheet := HeroClassData.get_idle_sheet_texture(cid)
+	if sheet != null:
+		var atlas := AtlasTexture.new()
+		atlas.atlas = sheet
+		atlas.region = Rect2(0, 0, sheet.get_width() / 4.0, sheet.get_height())
+		portrait.texture = atlas
+	bhbox.add_child(portrait)
+
+	var binfo := VBoxContainer.new()
+	binfo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	binfo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	binfo.add_theme_constant_override("separation", 2)
+	bhbox.add_child(binfo)
+
+	var floor_txt := ""
+	if _progression != null:
+		floor_txt = "  |  Floor %d (%d/%d)" % [
+			_progression.floor_number,
+			_progression.stage_index,
+			_progression.stages_per_floor,
+		]
+	var heat_lv := _save_manager.selected_heat_level if _save_manager != null else 0
+	var heat_txt := ("  |  Heat %d" % heat_lv) if heat_lv > 0 else ""
+
+	var cname := Label.new()
+	cname.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cname.text = "%s%s%s" % [String(cdef.get("name", "Hero")), floor_txt, heat_txt]
+	cname.add_theme_font_size_override("font_size", 11)
+	cname.add_theme_color_override("font_color", accent)
+	cname.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	binfo.add_child(cname)
+
+	var cpassive := Label.new()
+	cpassive.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cpassive.text = String(cdef.get("passive_desc", cdef.get("tagline", "")))
+	cpassive.add_theme_font_size_override("font_size", 9)
+	cpassive.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
+	cpassive.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	binfo.add_child(cpassive)
+	stats_vbox.add_child(banner)
+
+	# 2. Core Combat Stats Grid (2 columns)
+	var grid := GridContainer.new()
+	grid.mouse_filter = Control.MOUSE_FILTER_PASS
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 5)
+	stats_vbox.add_child(grid)
+
+	var crit_pct := roundi(_player_state.crit_chance * 100.0)
+	var bonus_crit_pct := roundi(_player_state.bonus_crit_chance * 100.0)
+	var crit_val := ("%d%% (+%d%% Next)" % [crit_pct, bonus_crit_pct]) if bonus_crit_pct > 0 else ("%d%%" % crit_pct)
+
+	grid.add_child(_make_stat_tile("HP", "%d / %d" % [_player_state.current_hp, _player_state.max_hp], UIPalette.TEXT_HP))
+	grid.add_child(_make_stat_tile("Attack", str(_player_state.attack), Color("#FF9B6B")))
+	grid.add_child(_make_stat_tile("Defense", str(_player_state.defense), UIPalette.TEXT_MANA))
+	grid.add_child(_make_stat_tile("Crit Chance", crit_val, UIPalette.TEXT_GOLD))
+	grid.add_child(_make_stat_tile("Heal Power", str(_player_state.heal_power), Color("#85E09A")))
+	grid.add_child(_make_stat_tile("Luck", "%d pts" % _player_state.luck, Color("#C278FF")))
+	grid.add_child(_make_stat_tile("Block", str(_player_state.block), UIPalette.TEXT_MANA))
+	grid.add_child(_make_stat_tile("Gold", "%d G" % _player_state.gold, UIPalette.TEXT_GOLD))
+
+	# 3. Active Statuses & Synergies
+	var status_box := PanelContainer.new()
+	status_box.mouse_filter = Control.MOUSE_FILTER_PASS
+	UIDesignSystem.style_recessed_box(status_box, UIPalette.BORDER_IRON_DARK, 8, 5)
+	var svbox := VBoxContainer.new()
+	svbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	svbox.add_theme_constant_override("separation", 2)
+	status_box.add_child(svbox)
+
+	var badges := _player_state.format_status_badges()
+	var st_lbl := Label.new()
+	st_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	st_lbl.add_theme_font_size_override("font_size", 9)
+	st_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	st_lbl.text = "Statuses: %s" % (badges if not badges.is_empty() else "None active")
+	st_lbl.add_theme_color_override("font_color", UIPalette.TEXT_GOLD if not badges.is_empty() else UIPalette.TEXT_MUTED)
+	svbox.add_child(st_lbl)
+
+	var syn_txt := _relic_manager.format_synergies_summary() if _relic_manager != null else ""
+	var syn_lbl := Label.new()
+	syn_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	syn_lbl.add_theme_font_size_override("font_size", 9)
+	syn_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	syn_lbl.text = syn_txt if not syn_txt.is_empty() else "Synergies: None active yet"
+	syn_lbl.add_theme_color_override("font_color", UIPalette.TEXT_MANA if not syn_txt.is_empty() else UIPalette.TEXT_MUTED)
+	svbox.add_child(syn_lbl)
+	stats_vbox.add_child(status_box)
+
+	# 4. Live Slot Machine Odds (all 9 symbols)
+	if _prob_config != null:
+		var odds_hdr := Label.new()
+		odds_hdr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		odds_hdr.text = "Live Slot Machine Odds:"
+		odds_hdr.add_theme_font_size_override("font_size", 10)
+		odds_hdr.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+		stats_vbox.add_child(odds_hdr)
+
+		var odds_grid := GridContainer.new()
+		odds_grid.mouse_filter = Control.MOUSE_FILTER_PASS
+		odds_grid.columns = 3
+		odds_grid.add_theme_constant_override("h_separation", 4)
+		odds_grid.add_theme_constant_override("v_separation", 4)
+		stats_vbox.add_child(odds_grid)
+
+		for sym in _prob_config.symbols:
+			if sym == null:
+				continue
+			var pct := _prob_config.get_probability_percent(sym.symbol_id)
+			var boosted := _prob_config.get_effective_weight(sym) > sym.base_weight + 0.05
+			var cell := PanelContainer.new()
+			cell.mouse_filter = Control.MOUSE_FILTER_PASS
+			cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			UIDesignSystem.style_recessed_box(
+				cell,
+				UIPalette.FOCUS_GOLD if boosted else UIPalette.BORDER_IRON_DARK,
+				4,
+				3
+			)
+			var ch := HBoxContainer.new()
+			ch.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			ch.add_theme_constant_override("separation", 4)
+			cell.add_child(ch)
+
+			var ic := TextureRect.new()
+			ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			ic.custom_minimum_size = Vector2(16, 16)
+			ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			ic.texture = sym.icon
+			ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			ch.add_child(ic)
+
+			var lbl := Label.new()
+			lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			lbl.add_theme_font_size_override("font_size", 9)
+			lbl.text = "%s\n%.1f%%%s" % [sym.display_name.left(6), pct, "+" if boosted else ""]
+			lbl.add_theme_color_override("font_color", UIPalette.TEXT_GOLD if boosted else UIPalette.TEXT_PRIMARY)
+			ch.add_child(lbl)
+			odds_grid.add_child(cell)
+
+
+func _make_stat_tile(caption: String, value_text: String, val_color: Color) -> PanelContainer:
+	var tile := PanelContainer.new()
+	tile.mouse_filter = Control.MOUSE_FILTER_PASS
+	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UIDesignSystem.style_recessed_box(tile, UIPalette.BORDER_IRON_DARK, 7, 4)
+	var hbox := HBoxContainer.new()
+	hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hbox.add_theme_constant_override("separation", 4)
+	tile.add_child(hbox)
+
+	var cap := Label.new()
+	cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cap.text = caption
+	cap.add_theme_font_size_override("font_size", 9)
+	cap.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
+	hbox.add_child(cap)
+
+	var val := Label.new()
+	val.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	val.text = value_text
+	val.add_theme_font_size_override("font_size", 10)
+	val.add_theme_color_override("font_color", val_color)
+	val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	hbox.add_child(val)
+	return tile

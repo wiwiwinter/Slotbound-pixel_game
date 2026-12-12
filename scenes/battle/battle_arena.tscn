@@ -131,10 +131,13 @@ layout_mode = 2
 theme_override_constants/separation = 3
 
 [node name="Icon" type="TextureRect" parent="ParchmentFrame/StageLayer/CombatantsRow/EnemyUnit/EnemyIntentPanel/IntentRow"]
-custom_minimum_size = Vector2(10, 10)
+unique_name_in_owner = true
+custom_minimum_size = Vector2(12, 12)
 layout_mode = 2
 size_flags_vertical = 4
+texture_filter = 1
 texture = ExtResource("5_swords")
+expand_mode = 1
 stretch_mode = 5
 
 [node name="EnemyIntentLabel" type="Label" parent="ParchmentFrame/StageLayer/CombatantsRow/EnemyUnit/EnemyIntentPanel/IntentRow"]

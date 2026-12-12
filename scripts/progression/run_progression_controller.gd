@@ -208,12 +208,17 @@ func _advance_to_path_selection(last_effect_note: String, player: CombatantState
 		title = "Floor %d Boss Gate (%d/%d)" % [floor_number, stage_index, stages_per_floor]
 
 	var prefix := (last_effect_note + "\n\n") if not last_effect_note.is_empty() else ""
-	var boss_rem := maxi(0, stages_per_floor - stage_index)
-	var map_line := "Route: [Stage %d/%d] -> %s" % [
-		stage_index,
-		stages_per_floor,
-		"BOSS GATE" if boss_rem == 0 else ("Boss in %d" % boss_rem),
-	]
+	var nodes: PackedStringArray = []
+	for s in range(1, stages_per_floor + 1):
+		if s < stage_index:
+			nodes.append("[x]")
+		elif s == stage_index:
+			nodes.append("[BOSS]" if s == stages_per_floor else "[>]")
+		elif s == stages_per_floor:
+			nodes.append("[B]")
+		else:
+			nodes.append("[.]")
+	var map_line := "Map: " + "-".join(nodes)
 	var body := prefix + map_line + "\nSelect your next dungeon encounter:"
 
 	var entries: Array = []

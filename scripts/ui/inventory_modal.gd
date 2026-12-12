@@ -173,6 +173,15 @@ func _on_toggle_relics_pressed() -> void:
 	toggle_relics_button.grab_focus()
 
 
+func _gui_input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if card_panel != null and not card_panel.get_global_rect().has_point(event.global_position):
+			close_modal()
+			accept_event()
+
+
 func close_modal() -> void:
 	visible = false
 	closed.emit()

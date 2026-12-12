@@ -687,19 +687,18 @@ func _on_round_resolved(
 	if combat_controller.player_state != null and combat_controller.player_state.is_in_fever():
 		if bgm_player != null:
 			bgm_player.set_intensity(&"overdrive")
-		if save_manager != null:
-			save_manager.unlock_achievement("fever_master")
+		_try_award_milestone("fever_master")
 	if save_manager != null and player_report != null:
 		if player_report.damage_to_enemy >= 45:
-			save_manager.unlock_achievement("high_roller_100")
+			_try_award_milestone("high_roller_100")
 		if spin != null and spin.combo_type == SlotSpinResult.ComboType.JACKPOT_WILD:
-			save_manager.unlock_achievement("wild_jackpot")
+			_try_award_milestone("wild_jackpot")
 		if enemy_defeated and combat_controller.enemy_state != null and combat_controller.enemy_state.stats != null and combat_controller.enemy_state.stats.is_boss:
-			save_manager.unlock_achievement("first_boss")
+			_try_award_milestone("first_boss")
 			if combat_controller.enemy_state.stats.unit_id == &"croupier_lich":
-				save_manager.unlock_achievement("floor3_victor")
+				_try_award_milestone("floor3_victor")
 			if progression_controller != null and progression_controller.heat_level >= 3:
-				save_manager.unlock_achievement("heat3_clear")
+				_try_award_milestone("heat3_clear")
 
 	if player_report != null and player_report.player_gold_gained > 0:
 		slot_machine_panel.sfx_hooks.play_cue(&"coin_burst")
@@ -711,6 +710,47 @@ func _on_round_resolved(
 		banner_parts.append(enemy_report.combat_log_line)
 	if not banner_parts.is_empty():
 		battle_arena.set_combat_banner("  ||  ".join(banner_parts))
+
+
+func _try_award_milestone(ach_id: String) -> void:
+	if save_manager == null:
+		return
+	var bonus := save_manager.unlock_achievement(ach_id)
+	if bonus <= 0:
+		return
+	var title := "Milestone Unlocked"
+	for def in SaveManager.ACHIEVEMENT_DEFS:
+		if String(def["id"]) == ach_id:
+			title = String(def["title"])
+			break
+	show_milestone_toast(title, bonus)
+
+
+func show_milestone_toast(title: String, shards: int) -> void:
+	if not is_inside_tree():
+		return
+	var toast := PanelContainer.new()
+	toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UIDesignSystem.style_card(toast, UIPalette.FOCUS_GOLD, UIPalette.BG_HUD, 10, 6)
+	var lbl := Label.new()
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.add_theme_font_size_override("font_size", 11)
+	lbl.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+	lbl.text = "MILESTONE: %s (+%d Shards!)" % [title, shards]
+	toast.add_child(lbl)
+	add_child(toast)
+	toast.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	toast.position = Vector2((size.x - 240.0) * 0.5, -40.0)
+	toast.custom_minimum_size = Vector2(240.0, 32.0)
+	var tw := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(toast, "position:y", 10.0, 0.16)
+	tw.tween_interval(1.9)
+	tw.tween_property(toast, "modulate:a", 0.0, 0.20)
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(toast):
+			toast.queue_free()
+	)
 
 
 func _on_battle_ended(is_victory: bool, summary: Dictionary) -> void:

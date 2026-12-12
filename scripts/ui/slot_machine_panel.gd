@@ -58,6 +58,7 @@ var _focus_restore_target: Control = null
 var _next_stop_reel_idx: int = -1
 var _stop_delay_remaining: float = 0.0
 var _combo_flash_tween: Tween
+var _lever_drag_start_y: float = -1.0
 
 
 func _ready() -> void:
@@ -138,6 +139,7 @@ func _apply_lever_button_styles() -> void:
 
 func _connect_signals() -> void:
 	lever_button.pressed.connect(func() -> void: request_spin(lever_button))
+	lever_button.gui_input.connect(_on_lever_gui_input)
 	spin_button.pressed.connect(func() -> void: request_spin(spin_button))
 	wager_button.pressed.connect(toggle_wager)
 	reroll_button.pressed.connect(func() -> void: request_reroll(reroll_button))
@@ -332,6 +334,19 @@ func toggle_reel_hold(reel_idx: int) -> bool:
 	_refresh_manipulation_controls()
 	hold_toggled.emit(reel_idx, held_reels[reel_idx])
 	return held_reels[reel_idx]
+
+
+func _on_lever_gui_input(event: InputEvent) -> void:
+	if is_spinning or combat_locked or current_state != ViewState.READY:
+		return
+	if event is InputEventScreenTouch:
+		var st := event as InputEventScreenTouch
+		_lever_drag_start_y = st.position.y if st.pressed else -1.0
+	elif event is InputEventScreenDrag:
+		var sd := event as InputEventScreenDrag
+		if _lever_drag_start_y >= 0.0 and (sd.position.y - _lever_drag_start_y) >= 18.0:
+			_lever_drag_start_y = -1.0
+			request_spin(lever_button)
 
 
 func request_spin(source_control: Control = null) -> bool:

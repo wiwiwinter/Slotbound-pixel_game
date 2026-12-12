@@ -29,6 +29,7 @@ const SPRITE_SCALE := 2
 @onready var enemy_sprite_slot: Control = %EnemySpriteSlot
 @onready var enemy_sprite: TextureRect = %EnemySprite
 @onready var enemy_intent_panel: PanelContainer = %EnemyIntentPanel
+@onready var enemy_intent_icon: TextureRect = %Icon
 @onready var enemy_intent_label: Label = %EnemyIntentLabel
 @onready var stage_layer: Control = %StageLayer
 @onready var vfx_layer: Control = %VfxLayer
@@ -237,8 +238,20 @@ func refresh_vitals(_player: CombatantState, enemy: CombatantState) -> void:
 
 func set_enemy_intent_text(intent_text: String) -> void:
 	enemy_intent_label.text = intent_text
+	var is_danger := intent_text.begins_with("P2:") or intent_text.contains("Cleave") or intent_text.contains("Cataclysm") or intent_text.contains("Ruin") or intent_text.contains("Meltdown")
+	if enemy_intent_icon != null:
+		var low := intent_text.to_lower()
+		if is_danger or low.contains("boss"):
+			enemy_intent_icon.texture = UIDesignSystem.get_ui_icon(&"boss")
+		elif low.contains("hex") or low.contains("psn") or low.contains("vln") or low.contains("wkn") or low.contains("shackle") or low.contains("jinx"):
+			enemy_intent_icon.texture = UIDesignSystem.get_ui_icon(&"elite")
+		elif low.contains("heal") or low.contains("siphon") or low.contains("regen"):
+			enemy_intent_icon.texture = UIDesignSystem.get_ui_icon(&"heal")
+		elif low.contains("blk") or low.contains("plating") or low.contains("fortify"):
+			enemy_intent_icon.texture = UIDesignSystem.get_ui_icon(&"forge")
+		else:
+			enemy_intent_icon.texture = UIDesignSystem.get_ui_icon(&"normal")
 	if enemy_intent_panel != null:
-		var is_danger := intent_text.begins_with("P2:") or intent_text.contains("Cleave") or intent_text.contains("Cataclysm") or intent_text.contains("Ruin") or intent_text.contains("Meltdown")
 		var border := UIPalette.ACCENT_CRIMSON_HOVER if is_danger else UIPalette.BORDER_IRON_LIGHT
 		enemy_intent_panel.add_theme_stylebox_override(
 			"panel",
@@ -637,18 +650,23 @@ func _queue_class_attack_animation(is_lightning: bool, is_high_power_lightning: 
 
 	match active_player_class_id:
 		"gilded_rogue":
-			# Shadow-dash vanish -> blink strike -> rapid twin dagger slash
+			# Shadow-dash vanish -> stepped pixel ghost afterimage -> blink strike
 			last_player_attack_style = &"rogue_shadow_dash"
+			_feedback_tween.tween_callback(func() -> void: _spawn_pixel_afterimage(player_sprite, Color(0.65, 0.35, 0.85, 0.55)))
 			_feedback_tween.tween_property(player_sprite, "modulate", Color(0.55, 0.35, 0.75, 0.35), _dur(0.05))
 			_feedback_tween.parallel().tween_property(player_sprite, "position", Vector2(-6.0, -2.0), _dur(0.05))
-			_feedback_tween.tween_callback(func() -> void: spawn_sword_slash(is_crit))
+			_feedback_tween.tween_callback(func() -> void:
+				_spawn_pixel_afterimage(player_sprite, Color(0.95, 0.35, 0.55, 0.50))
+				spawn_sword_slash(is_crit)
+			)
 			_feedback_tween.tween_property(player_sprite, "position", Vector2(28.0, 0.0), _dur(0.06)) \
 				.set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 			_feedback_tween.parallel().tween_property(player_sprite, "modulate", Color(1.35, 0.85, 0.95, 1.0), _dur(0.06))
 			_feedback_tween.parallel().tween_property(player_sprite, "rotation_degrees", 16.0, _dur(0.06))
 		"paladin":
-			# Radiant golden lift -> sacred smite lunge + golden slash
+			# Radiant golden lift -> pixel afterimage -> sacred smite lunge + golden slash
 			last_player_attack_style = &"paladin_holy_smite"
+			_feedback_tween.tween_callback(func() -> void: _spawn_pixel_afterimage(player_sprite, Color(1.0, 0.88, 0.40, 0.50)))
 			_feedback_tween.tween_property(player_sprite, "position", Vector2(-4.0, -5.0), _dur(0.07)) \
 				.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 			_feedback_tween.parallel().tween_property(player_sprite, "modulate", Color(1.42, 1.30, 0.72, 1.0), _dur(0.07))
@@ -676,6 +694,33 @@ func _queue_class_attack_animation(is_lightning: bool, is_high_power_lightning: 
 				.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 			_feedback_tween.parallel().tween_property(player_sprite, "rotation_degrees", 12.0, _dur(0.08))
 			_feedback_tween.parallel().tween_property(player_sprite, "scale", Vector2(1.06, 0.95), _dur(0.08))
+
+
+func _spawn_pixel_afterimage(src_sprite: TextureRect, tint: Color) -> void:
+	if vfx_layer == null or src_sprite == null or src_sprite.texture == null or not is_inside_tree():
+		return
+	var ghost := TextureRect.new()
+	ghost.texture = src_sprite.texture
+	ghost.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	ghost.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ghost.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ghost.flip_h = src_sprite.flip_h
+	ghost.size = src_sprite.size
+	ghost.position = src_sprite.get_global_rect().position - vfx_layer.get_global_rect().position
+	ghost.modulate = tint
+	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vfx_layer.add_child(ghost)
+	var gtw := create_tween()
+	gtw.tween_interval(0.05)
+	gtw.tween_callback(func() -> void:
+		if is_instance_valid(ghost):
+			ghost.modulate.a = tint.a * 0.45
+	)
+	gtw.tween_interval(0.05)
+	gtw.tween_callback(func() -> void:
+		if is_instance_valid(ghost):
+			ghost.queue_free()
+	)
 
 
 func _queue_enemy_attack_animation(has_player_hit: bool) -> void:

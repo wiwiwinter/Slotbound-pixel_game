@@ -35,41 +35,62 @@ func play_strike(from_pos: Vector2, to_pos: Vector2, is_high_power: bool = false
 		return
 
 	_tween = create_tween()
-	# Rapid electric flicker -> full bright discharge -> crisp fade.
-	modulate = Color(1.0, 1.0, 1.0, 0.25)
-	_tween.tween_property(self, "modulate", Color(1.25, 1.30, 1.40, 1.0), 0.045)
-	_tween.tween_callback(func() -> void: _on_impact(to_pos, is_high_power))
-	_tween.tween_property(self, "modulate", Color(0.75, 0.92, 1.0, 0.70), 0.05)
-	_tween.tween_property(self, "modulate", Color(1.30, 1.35, 1.45, 1.0), 0.045)
-	_tween.tween_property(self, "modulate", Color(0.55, 0.85, 1.0, 0.0), 0.16)
+	# Crisp 16-bit stepped lightning flicker: 2 distinct staircase pixel frames -> stepped fade.
+	modulate = Color(1.0, 1.0, 1.0, 0.35)
+	_tween.tween_interval(0.04)
+	_tween.tween_callback(func() -> void:
+		modulate = Color(1.30, 1.35, 1.45, 1.0)
+		_on_impact(to_pos, is_high_power)
+	)
+	_tween.tween_interval(0.055)
+	_tween.tween_callback(func() -> void:
+		_build_bolt_points(from_pos, to_pos, is_high_power, true)
+		modulate = Color(0.85, 0.96, 1.15, 0.85)
+	)
+	_tween.tween_interval(0.055)
+	_tween.tween_callback(func() -> void: modulate = Color(0.65, 0.90, 1.0, 0.40))
+	_tween.tween_interval(0.05)
 	_tween.tween_callback(_finish)
 
 
-func _build_bolt_points(from_pos: Vector2, to_pos: Vector2, is_high_power: bool) -> void:
+func _build_bolt_points(from_pos: Vector2, to_pos: Vector2, is_high_power: bool, alt_frame: bool = false) -> void:
+	# Orthogonal 90-degree staircase pixel lightning snapped to a 4px retro grid (zero diagonal vector anti-aliasing).
 	var pts := PackedVector2Array()
 	var steps := 6
-	var offsets := [0.0, -14.0, 12.0, -10.0, 14.0, -6.0, 0.0]
-	for i in range(steps + 1):
+	var offsets := [0.0, -16.0, 12.0, -12.0, 16.0, -8.0, 0.0] if not alt_frame else [0.0, 12.0, -14.0, 10.0, -12.0, 8.0, 0.0]
+	var prev := Vector2(floorf(from_pos.x * 0.25) * 4.0, floorf(from_pos.y * 0.25) * 4.0)
+	pts.append(prev)
+	for i in range(1, steps + 1):
 		var t := float(i) / float(steps)
 		var p := from_pos.lerp(to_pos, t)
-		p.y += offsets[i] * (1.25 if is_high_power else 0.90)
-		pts.append(Vector2(roundf(p.x), roundf(p.y)))
+		p.y += offsets[i] * (1.2 if is_high_power else 0.9)
+		var snapped := Vector2(floorf(p.x * 0.25) * 4.0, floorf(p.y * 0.25) * 4.0)
+		# Insert orthogonal staircase elbow for authentic chunky pixel-art bolt!
+		pts.append(Vector2(snapped.x, prev.y))
+		pts.append(snapped)
+		prev = snapped
 
 	if main_bolt != null:
+		main_bolt.antialiased = false
 		main_bolt.points = pts
-		main_bolt.width = 7.0 if is_high_power else 5.0
+		main_bolt.width = 6.0 if is_high_power else 4.0
 	if core_bolt != null:
+		core_bolt.antialiased = false
 		core_bolt.points = pts
-		core_bolt.width = 3.0 if is_high_power else 2.0
+		core_bolt.width = 2.0
 	if fork_bolt != null:
+		fork_bolt.antialiased = false
 		fork_bolt.visible = is_high_power
 		if is_high_power:
-			var sky_start := Vector2(roundf(to_pos.x + 10.0), 8.0)
+			var tx: float = floorf(to_pos.x * 0.25) * 4.0
+			var ty: float = floorf(to_pos.y * 0.25) * 4.0
 			var fpts := PackedVector2Array([
-				sky_start,
-				Vector2(roundf(to_pos.x - 10.0), roundf(to_pos.y * 0.40)),
-				Vector2(roundf(to_pos.x + 8.0), roundf(to_pos.y * 0.72)),
-				Vector2(roundf(to_pos.x), roundf(to_pos.y)),
+				Vector2(tx + 8.0, 8.0),
+				Vector2(tx + 8.0, floorf(ty * 0.4 * 0.25) * 4.0),
+				Vector2(tx - 8.0, floorf(ty * 0.4 * 0.25) * 4.0),
+				Vector2(tx - 8.0, floorf(ty * 0.72 * 0.25) * 4.0),
+				Vector2(tx, floorf(ty * 0.72 * 0.25) * 4.0),
+				Vector2(tx, ty),
 			])
 			fork_bolt.points = fpts
 

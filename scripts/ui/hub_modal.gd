@@ -202,6 +202,35 @@ func _rebuild_list() -> void:
 			content_list.add_child(btn)
 			_item_buttons.append(btn)
 
+		# Slot Machine Cabinet Skins section at bottom of Fortune Altar
+		var skin_hdr := Label.new()
+		skin_hdr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		skin_hdr.add_theme_font_size_override("font_size", 10)
+		skin_hdr.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+		skin_hdr.text = "Slot Cabinet Skins (Cosmetic):"
+		content_list.add_child(skin_hdr)
+		for sdef in SaveManager.CABINET_SKINS:
+			var sid := String(sdef["id"])
+			var owned := _save_manager.is_skin_unlocked(sid)
+			var equipped := _save_manager.selected_skin_id == sid
+			var scost := int(sdef["cost"])
+			var sbtn := Button.new()
+			sbtn.custom_minimum_size = Vector2(268, 44)
+			sbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			sbtn.focus_mode = Control.FOCUS_ALL
+			sbtn.mouse_filter = Control.MOUSE_FILTER_PASS
+			sbtn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			sbtn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			sbtn.icon = UIDesignSystem.get_ui_icon(&"prism")
+			sbtn.add_theme_font_size_override("font_size", 10)
+			var tag := "EQUIPPED" if equipped else ("OWNED (Tap: Equip)" if owned else ("%d Shards" % scost))
+			sbtn.text = "%s - %s\n%s" % [String(sdef["title"]), tag, String(sdef["desc"])]
+			sbtn.disabled = (not owned) and _save_manager.soul_shards < scost
+			UIDesignSystem.style_button(sbtn, &"amber" if equipped else (&"selected" if owned else &"stone"))
+			sbtn.pressed.connect(func() -> void: _on_select_skin(sid))
+			content_list.add_child(sbtn)
+			_item_buttons.append(sbtn)
+
 	elif active_tab == HubTab.UNLOCKS:
 		content_scroll.visible = true
 		empty_history_label.visible = false
@@ -286,12 +315,13 @@ func _rebuild_list() -> void:
 		rec_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		rec_lbl.add_theme_font_size_override("font_size", 9)
 		rec_lbl.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
-		rec_lbl.text = "All-Time Records:\nBest Floor: F%d  |  Victories: %d  |  Best Heat: %d\nBiggest Single Hit: %d  |  Total Jackpots: %d" % [
+		rec_lbl.text = "All-Time Records:\nBest Floor: F%d  |  Victories: %d  |  Best Heat: %d\nBiggest Single Hit: %d  |  Total Jackpots: %d  |  Daily Streak: %d" % [
 			int(rec.get("best_floor", 0)),
 			int(rec.get("total_victories", 0)),
 			int(rec.get("best_heat_cleared", 0)),
 			int(rec.get("biggest_hit", 0)),
 			int(rec.get("total_jackpots", 0)),
+			_save_manager.daily_streak,
 		]
 		rec_panel.add_child(rec_lbl)
 		content_list.add_child(rec_panel)
@@ -348,6 +378,11 @@ func _rebuild_list() -> void:
 
 func _on_buy_upgrade(upgrade_id: String) -> void:
 	var res := _save_manager.purchase_upgrade(upgrade_id)
+	show_feedback(String(res.get("message", "")), bool(res.get("ok", false)))
+
+
+func _on_select_skin(skin_id: String) -> void:
+	var res := _save_manager.unlock_or_select_skin(skin_id)
 	show_feedback(String(res.get("message", "")), bool(res.get("ok", false)))
 
 

@@ -13,7 +13,7 @@
   <img src="docs/media/slot_spin_demo.gif" alt="SLOTBOUND Slot Machine Spin & Jackpot Animation" />
 </p>
 
-Version: `1.7.0` (Android Portrait Ready)
+Version: `2.0.0` (Android Portrait Ready)
 
 ---
 
@@ -103,16 +103,14 @@ When launched interactively, SLOTBOUND opens directly on the **Main Menu** (`Con
 </p>
 
 ### Roguelike Systems
-- **Playable Hero Classes & Character Selection:** Choose from **5 distinct classes** on the dedicated animated **Choose Hero** screen, each with unique 4-frame pixel-art idle sheets and signature attack animations.
-- **2D Branching Dungeon World Map:** Navigate an illustrated 8-row branching pixel-art parchment map (`CompactMapView` below the HUD + expandable `DungeonMapView` with `EncounterPreviewPanel` and full save/load persistence).
-- **Refined Top HUD & Sanctuary Hub:** Clear top-right navigation (`Sanctuary` primary hub, `Guide` Codex, standalone `Settings` modal), with `Bag` exclusively in the bottom equipment bar.
-- **Ascension Heat, Daily Runs & Floor Themes:** Push **Heat 0..5** for tougher enemies and `+25%` Soul Shards per Heat, compete on deterministic date-seeded **Daily** runs, and battle across themed Floor 1 (Ochre Badlands), Floor 2 (Ashen Crypt), and Floor 3+ (Gilded Vault) arenas.
-- **Inventory, Equipment & Quick-Use Potions (`Bag`):** 5 active loadout slots (Weapon, Armor, Accessory 1, Accessory 2, Consumable) plus a 12-slot backpack across **36 items** (**13 potions/consumables**) and **5 rarity tiers** (`Common`, `Uncommon`, `Rare`, `Epic`, `Legendary`). Tap any equipped potion on the bottom bar for a quick-use confirmation modal, with live multi-turn buff timers (`ATK+4(3t)`, `DEF+3(3t)`, `CRIT+25%(2t)`) shown on the HUD and **Hero Stats** screen.
-- **Slot Symbol Upgrades & Mystery Events:** Upgrade individual reel symbols (`Lv1 -> Lv2 -> Lv3`, `+25%` power per level) at Rest Braziers, Merchants, Bosses, and the Whispering Rune Forge; explore **5 interactive Mystery (`?`) casino events** (*Bone Dealer's Table*, *Devil's Roulette*, *Alchemist's Cauldron*, *Gilded Beggar*, *Whispering Rune Forge*).
-- **Double-or-Nothing Endless Mode & Bestiary:** After defeating Floor 3's **The Croupier Lich**, choose between **Cash Out Victory** (`+30` bonus Soul Shards + full Run Stats summary) or **Double-or-Nothing Endless** (Floor 4+, `2x` Shards & boosted Legendary drops). Track all 11 enemies and bosses with persistent kill counts in the **Guide -> Bestiary** tab.
-- **Sanctuary Meta Progression & Starting Keepsake:** **10 Fortune Altar permanent blessings** and **25 Blacksmith Vault unlocks**; tap any unlocked Vault item in `Smith` to equip it as your **Starting Keepsake** for new runs.
-- **Relics & Build Synergies:** 12 passive relics (`Double-Down Token`, `Fever Chalice`, `Croupier's Magnet`, `Vampire Fang`, plus the 8 core relics) and 4 build synergies (`Storm Executioner`, `Iron Bastion`, `Golden Highroller`, `Crimson Alchemist`).
-- **Enemies, Statuses & Three Multi-Phase Bosses:** 11 distinct enemy/boss archetypes with 4-frame idle sheets, 6 status effects (`BLD`, `PSN`, `WKN`, `VLN`, `RGN`, `HEX`), and three Floor Bosses.
+- **Playable Hero Classes, Mastery & Active Ultimates:** Choose from **5 distinct classes** on the dedicated animated **Choose Hero** screen with per-class **Mastery & Clear Badges** (`★ Cleared | Best F3`). Each class charges a 5-spin **Class Ultimate Skill** (*Aegis Slam*, *Loaded Hand*, *Arcane Tempest*, *Divine Light*, *Soul Detonate*).
+- **Illustrated 2D Branching Dungeon Map & 7 Dynamic Environments:** Navigate a biome-themed illustrated parchment map with a compass rose, animated stepping-stone trails, bobbing Hero token, `Boss`/`Me` camera jump buttons, and tap-to-inspect route planning. The battlefield background & ambient motes dynamically adapt across **7 pixel-art environments** (Ochre Badlands, Ashen Crypt, Gilded Vault, **Abyssal Vault**, Boss Throne, Rest Campfire, and Torchlit Alcove).
+- **Refined Top HUD, Hero Stats & Active Buffs Bar:** Clear top-right navigation (`Sanctuary` primary hub, `Guide` Codex, standalone `Settings` modal), `Stats ▸` shortcut on the Top HUD strip, color-coded **Active Buffs Pill Bar** above your hero, and `Bag` exclusively in the bottom bar.
+- **Ascension Heat, Daily Run Modifiers & Endless Floor 4+ Boss:** Push **Heat 0..5** for `+25%` Soul Shards per Heat, play date-seeded **Daily Runs** with rotating House Rules (*Wild Fever*, *Glass Cannon*, *Golden Jackpot*, *Cursed Drums*) and a persistent **Daily Streak**, and challenge Floor 4+ Endless Mode's secret boss **The Arch-Croupier**!
+- **Inventory, Equipment & Quick-Use Potions (`Bag`):** 5 active loadout slots plus a 12-slot backpack across **36 items** (**13 potions**) and **5 rarity tiers** (`Common`, `Uncommon`, `Rare`, `Epic`, `Legendary`), with one-tap Quick-Use potion popups and live multi-turn buff timers (`ATK+4 (3t)`, `DEF+3 (3t)`, `CRIT+25% (2t)`).
+- **Slot Symbol Upgrades & Mystery Events:** Upgrade individual reel symbols (`Lv1 -> Lv2 -> Lv3`, `+25%` power per level) at Rest Braziers, Merchants, Bosses, and the Whispering Rune Forge; explore **5 interactive Mystery (`?`) casino events**.
+- **Sanctuary Meta Progression, Keepsakes & Cabinet Skins:** **10 Fortune Altar permanent blessings** with rank pips, **5 unlockable Slot Cabinet Skins** (*Iron Dungeon*, *Gilded Casino*, *Blood Velvet*, *Arcane Sapphire*, *Crypt Bone*), **25 Blacksmith Vault unlocks** with **Starting Keepsake** equip, and **All-Time Personal Records** in the Chronicle Hall.
+- **Relics, Synergies, Boss Intros & 12-Entry Bestiary:** 12 passive relics with live combat trigger popups, 4 build synergies, dramatic Floor Boss intro splashes, a 3-step first-run guided tutorial, and a **12-entry Bestiary** with persistent kill tracking in `Guide -> Bestiary`.
 - **Merchant Shop & Economy:** Configurable `EconomyConfig` resource (`resources/economy/default_economy.tres`), randomized shop inventories, buying and selling backpack items, escalating stock restocks, and run-persistent shop upgrades (`Broker's Charter`, `Expanded Cart`).
 - **Separated Save System:** `SaveManager` stores permanent meta progression (`meta_profile.json`) separately from active run state (`active_run.json`), auto-saving on mobile pause/background/exit.
 

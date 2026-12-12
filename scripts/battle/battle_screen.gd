@@ -165,6 +165,7 @@ func _ready() -> void:
 
 	slot_machine_panel.spin_started.connect(_on_slot_spin_started)
 	slot_machine_panel.spin_completed.connect(_on_slot_spin_completed)
+	slot_machine_panel.ultimate_requested.connect(_on_ultimate_requested)
 
 	combat_controller.battle_started.connect(_on_battle_started)
 	combat_controller.turn_updated.connect(_on_turn_updated)
@@ -969,6 +970,8 @@ func _on_round_resolved(
 		combat_controller.enemy_state != null
 		and not combat_controller.enemy_state.is_alive()
 	)
+	if combat_controller.player_state != null and combat_controller.player_state.is_alive():
+		combat_controller.player_state.add_ultimate_charge(1)
 	if progression_controller != null and progression_controller.run_stats != null:
 		progression_controller.run_stats.record_round(spin, player_report, enemy_report, enemy_defeated)
 	battle_arena.play_exchange_feedback(player_report, enemy_report, enemy_defeated, spin)
@@ -1158,7 +1161,93 @@ func _sync_hud_only() -> void:
 		slot_machine_panel.update_player_gold_for_wager(p.gold)
 		var fever_req := 2 if (relic_manager != null and relic_manager.has_relic(&"fever_chalice")) else 3
 		slot_machine_panel.update_fever_indicator(p.fever_turns, p.win_streak, fever_req)
+		slot_machine_panel.update_ultimate_button(p.ultimate_charge, CombatantState.ULTIMATE_MAX_CHARGE, p.hero_class_id)
+	if save_manager != null:
+		slot_machine_panel.apply_cabinet_skin(save_manager.selected_skin_id)
 	slot_machine_panel.multi_line_enabled = shop_manager != null and shop_manager.tri_line_unlocked
+
+
+func _on_ultimate_requested() -> void:
+	var p := combat_controller.player_state
+	var e := combat_controller.enemy_state
+	if p == null or not p.is_alive() or not p.is_ultimate_ready() or slot_machine_panel.is_spinning:
+		return
+	p.consume_ultimate()
+	var msg := ""
+	var rep := CombatActionReport.new()
+	match p.hero_class_id:
+		"ironclad":
+			var b := p.add_block(10)
+			rep.player_block_gained = b
+			if e != null and e.is_alive():
+				var hit := e.apply_damage(p.attack + p.block, true, false)
+				rep.damage_to_enemy = int(hit["incoming"])
+				rep.enemy_hp_lost = int(hit["hp_lost"])
+				rep.was_critical_hit = true
+			msg = "ULTIMATE: Aegis Slam! +%d Blk, %d Crit dmg!" % [b, rep.enemy_hp_lost]
+			slot_machine_panel.sfx_hooks.play_cue(&"combat_crit")
+		"gilded_rogue":
+			p.add_gold(15)
+			slot_machine_panel.grant_bonus_holds(1)
+			slot_machine_panel.grant_bonus_rerolls(1)
+			p.add_bonus_crit(0.40, 2)
+			rep.player_gold_gained = 15
+			play_flying_coins_to_hud(15)
+			msg = "ULTIMATE: Loaded Hand! +15G, +1 Hold, +1 Reroll, +40% Crit (2t)!"
+			slot_machine_panel.sfx_hooks.play_cue(&"coin_burst")
+		"stormcaller":
+			if e != null and e.is_alive():
+				var dmg := maxi(8, roundi(float(p.attack) * 2.2))
+				var hit := e.apply_damage(dmg, true, true)
+				e.add_status(&"vulnerable", 2)
+				rep.damage_to_enemy = int(hit["incoming"])
+				rep.enemy_hp_lost = int(hit["hp_lost"])
+				rep.was_critical_hit = true
+			msg = "ULTIMATE: Arcane Tempest! %d Crit Lightning + 2 Vuln!" % rep.enemy_hp_lost
+			slot_machine_panel.sfx_hooks.play_cue(&"lightning_strike", 1.15)
+		"paladin":
+			var h := p.heal(20)
+			var cl := p.cleanse_negative_status(3)
+			var b := p.add_block(10)
+			rep.player_healed = h
+			rep.player_block_gained = b
+			msg = "ULTIMATE: Divine Light! +%d HP, +%d Blk, Cleansed %d!" % [h, b, cl]
+			slot_machine_panel.sfx_hooks.play_cue(&"combat_heal")
+		"warlock":
+			var st_count := p.statuses.size() + (e.statuses.size() if e != null else 0)
+			var dmg := 14 + st_count * 6
+			var h := p.heal(6)
+			rep.player_healed = h
+			if e != null and e.is_alive():
+				var hit := e.apply_damage(dmg, true, true)
+				rep.damage_to_enemy = int(hit["incoming"])
+				rep.enemy_hp_lost = int(hit["hp_lost"])
+				rep.was_critical_hit = true
+			msg = "ULTIMATE: Soul Detonate! %d Shadow dmg & +%d HP drain!" % [rep.enemy_hp_lost, h]
+			slot_machine_panel.sfx_hooks.play_cue(&"skull_omen", 1.15)
+		_:
+			if e != null and e.is_alive():
+				var hit := e.apply_damage(p.attack * 2, true, false)
+				rep.damage_to_enemy = int(hit["incoming"])
+				rep.enemy_hp_lost = int(hit["hp_lost"])
+			msg = "ULTIMATE: Power Strike! %d dmg!" % rep.enemy_hp_lost
+			slot_machine_panel.sfx_hooks.play_cue(&"combat_crit")
+
+	battle_arena.show_relic_trigger_toast(msg.left(28), UIDesignSystem.get_ui_icon(&"prism"))
+	battle_arena.set_combat_banner(msg)
+	var killed := e != null and not e.is_alive()
+	battle_arena.play_exchange_feedback(rep, null, killed, null)
+	_sync_hud_and_arena()
+	if killed:
+		combat_controller.phase = BattleCombatController.BattlePhase.VICTORY
+		combat_controller.battle_ended.emit(true, {
+			"enemy_name": e.display_name,
+			"turns": combat_controller.turn_number,
+			"player_hp": p.current_hp,
+			"player_max_hp": p.max_hp,
+			"damage_dealt": rep.enemy_hp_lost,
+			"gold_earned": rep.player_gold_gained,
+		})
 
 
 func _sync_hud_and_arena() -> void:

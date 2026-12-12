@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="CombatStatsData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/combat_stats_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/enemy_arch_croupier_boss.png" id="2_sprite"]
+
+[resource]
+script = ExtResource("1_script")
+unit_id = &"arch_croupier"
+display_name = "The Arch-Croupier"
+max_hp = 148
+base_attack = 13
+base_defense = 8
+base_heal_power = 4
+crit_chance = 0.22
+crit_multiplier = 1.65
+starting_luck = 5
+sprite = ExtResource("2_sprite")
+behavior_id = &"boss_arch_croupier"
+is_boss = true
+boss_phase2_hp_ratio = 0.5
+boss_phase2_title = "Phase 2: Abyssal Jackpot!"
+boss_phase2_attack_bonus = 4
+boss_phase2_block_gain = 18
+boss_phase2_regen_gain = 4
+gold_bounty_min = 65
+gold_bounty_max = 85
+preferred_loot_ids = Array[StringName]([&"excalibur_seven", &"crown_of_fortune", &"elixir_of_destiny"])
+preferred_reward_symbol = &"wild"
+relic_drop_chance = 1.0

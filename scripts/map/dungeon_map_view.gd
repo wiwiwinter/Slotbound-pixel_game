@@ -202,7 +202,7 @@ func _rebuild_visuals() -> void:
 	if current_map == null:
 		return
 
-	var theme_names := ["Ochre Badlands", "Ashen Crypt", "Gilded Vault"]
+	var theme_names := ["Ochre Badlands", "Ashen Crypt", "Gilded Vault", "Abyssal Vault"]
 	var tname: String = theme_names[maxi(0, current_map.floor_number - 1) % theme_names.size()]
 	floor_title_label.text = "Floor %d Map: %s" % [current_map.floor_number, tname]
 
@@ -327,13 +327,13 @@ class _MapPathCanvas extends Control:
 		queue_redraw()
 
 	func _draw() -> void:
-		var floor_idx := maxi(0, (_map.floor_number if _map != null else 1) - 1) % 3
+		var floor_idx := maxi(0, (_map.floor_number if _map != null else 1) - 1) % 4
 		# 1. Biome-themed illustrated dark-fantasy parchment backdrop
-		var bg_col := Color("#2B201B") if floor_idx == 0 else (Color("#1E1A2B") if floor_idx == 1 else Color("#2A1722"))
-		var inner_col := Color("#352721") if floor_idx == 0 else (Color("#272138") if floor_idx == 1 else Color("#361C2B"))
-		var frame_col := Color("#9E7A48") if floor_idx == 0 else (Color("#6B5B8E") if floor_idx == 1 else Color("#D8A23E"))
-		var landmark_col := Color("#46352C") if floor_idx == 0 else (Color("#342C4A") if floor_idx == 1 else Color("#4C2436"))
-		var landmark_hi := Color("#614A3D") if floor_idx == 0 else (Color("#4D426E") if floor_idx == 1 else Color("#7A3A48"))
+		var bg_col := Color("#2B201B") if floor_idx == 0 else (Color("#1E1A2B") if floor_idx == 1 else (Color("#2A1722") if floor_idx == 2 else Color("#121024")))
+		var inner_col := Color("#352721") if floor_idx == 0 else (Color("#272138") if floor_idx == 1 else (Color("#361C2B") if floor_idx == 2 else Color("#1B1636")))
+		var frame_col := Color("#9E7A48") if floor_idx == 0 else (Color("#6B5B8E") if floor_idx == 1 else (Color("#D8A23E") if floor_idx == 2 else Color("#58C4DD")))
+		var landmark_col := Color("#46352C") if floor_idx == 0 else (Color("#342C4A") if floor_idx == 1 else (Color("#4C2436") if floor_idx == 2 else Color("#2B224D")))
+		var landmark_hi := Color("#614A3D") if floor_idx == 0 else (Color("#4D426E") if floor_idx == 1 else (Color("#7A3A48") if floor_idx == 2 else Color("#84E0FF")))
 
 		draw_rect(Rect2(Vector2.ZERO, size), bg_col, true)
 		draw_rect(Rect2(Vector2(6, 6), size - Vector2(12, 12)), inner_col, true)

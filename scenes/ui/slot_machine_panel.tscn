@@ -39,10 +39,20 @@ theme_override_font_sizes/font_size = 9
 text = "Hold: 2  Reroll: 1"
 
 [node name="SkullCrest" type="TextureRect" parent="CabinetVBox/CabinetHeader/HeaderRow"]
-custom_minimum_size = Vector2(44, 18)
+custom_minimum_size = Vector2(28, 18)
 layout_mode = 2
 texture = ExtResource("2_skull")
 stretch_mode = 5
+
+[node name="UltimateButton" type="Button" parent="CabinetVBox/CabinetHeader/HeaderRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(72, 22)
+layout_mode = 2
+focus_mode = 2
+disabled = true
+tooltip_text = "Class Ultimate Skill (Charges +1 per spin; ready at 5/5)"
+theme_override_font_sizes/font_size = 8
+text = "Ult 0/5"
 
 [node name="CostTag" type="Label" parent="CabinetVBox/CabinetHeader/HeaderRow"]
 unique_name_in_owner = true

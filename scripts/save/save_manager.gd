@@ -253,6 +253,21 @@ const ACHIEVEMENT_DEFS := [
 	{"id": "heat3_clear", "title": "Trial by Fire", "desc": "Defeat a Boss on Heat 3 or higher", "shards": 50},
 ]
 
+const CABINET_SKINS := [
+	{"id": "classic", "title": "Iron Dungeon (Classic)", "desc": "Original weathered iron & stone casino frame.", "cost": 0},
+	{"id": "gilded_casino", "title": "Gilded Casino", "desc": "Gleaming antique gold trim & mahogany cabinet.", "cost": 25},
+	{"id": "blood_velvet", "title": "Blood Velvet", "desc": "Crimson royal parlor drapes & ruby steel trim.", "cost": 30},
+	{"id": "arcane_sapphire", "title": "Arcane Sapphire", "desc": "Runic midnight-blue frame with cyan glow.", "cost": 35},
+	{"id": "crypt_bone", "title": "Crypt Bone", "desc": "Bleached ivory & obsidian necromancer drums.", "cost": 40},
+]
+
+const DAILY_MODIFIERS := [
+	{"id": "wild_fever", "title": "Wild Fever", "desc": "+8 Wild reel weight all run!"},
+	{"id": "glass_cannon", "title": "Glass Cannon", "desc": "+5 Attack, -10 Max HP!"},
+	{"id": "golden_jackpot", "title": "Golden Jackpot", "desc": "+40 Starting Gold & +10 Gold reel weight!"},
+	{"id": "cursed_drums", "title": "Cursed Drums", "desc": "+4 Skull weight, +50% Soul Shards!"},
+]
+
 var save_dir: String = "user://slotbound_saves"
 var auto_save_enabled: bool = true
 
@@ -297,6 +312,10 @@ var personal_records: Dictionary = {
 }
 var class_mastery: Dictionary = {} # class_id -> {"best_floor": int, "victories": int}
 var tutorial_completed: bool = false
+var unlocked_skins: Array[String] = ["classic"]
+var selected_skin_id: String = "classic"
+var daily_streak: int = 0
+var last_daily_date: String = ""
 
 
 func is_achievement_unlocked(ach_id: String) -> bool:
@@ -380,6 +399,10 @@ func reset_meta_profile_in_memory() -> void:
 	}
 	class_mastery.clear()
 	tutorial_completed = false
+	unlocked_skins = ["classic"]
+	selected_skin_id = "classic"
+	daily_streak = 0
+	last_daily_date = ""
 	meta_changed.emit()
 
 
@@ -396,6 +419,10 @@ func save_meta_profile() -> bool:
 		"personal_records": personal_records.duplicate(),
 		"class_mastery": class_mastery.duplicate(true),
 		"tutorial_completed": tutorial_completed,
+		"unlocked_skins": unlocked_skins.duplicate(),
+		"selected_skin_id": selected_skin_id,
+		"daily_streak": daily_streak,
+		"last_daily_date": last_daily_date,
 		"unlocked_achievements": unlocked_achievements.duplicate(),
 		"run_history": run_history.duplicate(true),
 		"settings": {
@@ -482,6 +509,17 @@ func load_meta_profile() -> bool:
 					"victories": maxi(0, int((entry as Dictionary).get("victories", 0))),
 				}
 	tutorial_completed = bool(data.get("tutorial_completed", false))
+	unlocked_skins = ["classic"]
+	var raw_skins: Variant = data.get("unlocked_skins", [])
+	if raw_skins is Array:
+		for sk in raw_skins:
+			var sid := String(sk)
+			if not sid.is_empty() and not unlocked_skins.has(sid):
+				unlocked_skins.append(sid)
+	var sel_sk := String(data.get("selected_skin_id", "classic"))
+	selected_skin_id = sel_sk if unlocked_skins.has(sel_sk) else "classic"
+	daily_streak = maxi(0, int(data.get("daily_streak", 0)))
+	last_daily_date = String(data.get("last_daily_date", ""))
 
 	var raw_hist: Variant = data.get("run_history", [])
 	run_history.clear()
@@ -593,6 +631,48 @@ func mark_tutorial_completed() -> void:
 	tutorial_completed = true
 	if auto_save_enabled:
 		save_meta_profile()
+
+
+func is_skin_unlocked(skin_id: String) -> bool:
+	return unlocked_skins.has(skin_id)
+
+
+func unlock_or_select_skin(skin_id: String) -> Dictionary:
+	for def in CABINET_SKINS:
+		if String(def["id"]) != skin_id:
+			continue
+		if is_skin_unlocked(skin_id):
+			selected_skin_id = skin_id
+			if auto_save_enabled:
+				save_meta_profile()
+			meta_changed.emit()
+			return {"ok": true, "message": "Equipped Cabinet Skin: %s!" % String(def["title"])}
+		var cost := int(def["cost"])
+		if soul_shards < cost:
+			return {"ok": false, "message": "Need %d Shards for %s." % [cost, String(def["title"])]}
+		soul_shards -= cost
+		unlocked_skins.append(skin_id)
+		selected_skin_id = skin_id
+		if auto_save_enabled:
+			save_meta_profile()
+		meta_changed.emit()
+		return {"ok": true, "message": "Unlocked & equipped %s!" % String(def["title"])}
+	return {"ok": false, "message": "Unknown cabinet skin."}
+
+
+static func get_daily_modifier_for_seed(daily_seed: int) -> Dictionary:
+	return DAILY_MODIFIERS[absi(daily_seed) % DAILY_MODIFIERS.size()]
+
+
+func record_daily_run_started(date_key: String) -> void:
+	if date_key.is_empty():
+		return
+	if last_daily_date != date_key:
+		daily_streak += 1
+		last_daily_date = date_key
+		if auto_save_enabled:
+			save_meta_profile()
+		meta_changed.emit()
 
 
 func unlock_equipment(item_id: String) -> Dictionary:
@@ -794,6 +874,7 @@ func save_active_run(
 			"crit_chance": player.crit_chance,
 			"luck": player.luck,
 			"gold": player.gold,
+			"ultimate_charge": player.ultimate_charge,
 			"symbol_levels": sym_lvs,
 		},
 		"equipped_ids": eq_ids,
@@ -892,6 +973,7 @@ func apply_active_run(
 		player.crit_chance = clampf(float(pdata.get("crit_chance", player.crit_chance)), 0.0, 0.95)
 		player.luck = maxi(0, int(pdata.get("luck", player.luck)))
 		player.gold = maxi(0, int(pdata.get("gold", 0)))
+		player.ultimate_charge = clampi(int(pdata.get("ultimate_charge", 0)), 0, CombatantState.ULTIMATE_MAX_CHARGE)
 		player.symbol_levels.clear()
 		var raw_lvs: Variant = pdata.get("symbol_levels", {})
 		if raw_lvs is Dictionary:

@@ -43,6 +43,7 @@ const BG_PATHS := {
 	&"badlands": "res://assets/sprites/environment/canyon_arena_bg.png",
 	&"crypt": "res://assets/sprites/environment/crypt_arena_bg.png",
 	&"vault": "res://assets/sprites/environment/vault_arena_bg.png",
+	&"abyssal": "res://assets/sprites/environment/abyssal_arena_bg.png",
 	&"boss": "res://assets/sprites/environment/boss_throne_bg.png",
 	&"rest": "res://assets/sprites/environment/sanctuary_rest_bg.png",
 	&"alcove": "res://assets/sprites/environment/treasure_shop_bg.png",
@@ -396,7 +397,7 @@ func apply_encounter_environment(
 			env_id = &"alcove"
 			mote_color = Color(0.98, 0.84, 0.38, 0.55)
 		_:
-			var theme_idx := maxi(0, floor_num - 1) % 3
+			var theme_idx := maxi(0, floor_num - 1) % 4
 			match theme_idx:
 				0:
 					env_id = &"badlands"
@@ -404,9 +405,12 @@ func apply_encounter_environment(
 				1:
 					env_id = &"crypt"
 					mote_color = Color(0.76, 0.60, 1.0, 0.52)
-				_:
+				2:
 					env_id = &"vault"
 					mote_color = Color(1.0, 0.85, 0.42, 0.55)
+				_:
+					env_id = &"abyssal"
+					mote_color = Color(0.45, 0.88, 1.0, 0.62)
 			if enc_type == EncounterNodeData.EncounterType.ELITE:
 				tint = Color(1.06, 0.88, 0.90, 1.0)
 

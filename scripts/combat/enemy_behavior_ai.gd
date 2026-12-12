@@ -193,6 +193,33 @@ static func choose_intent(enemy: CombatantState, turn_idx: int) -> Dictionary:
 					it["self_status"] = &"regen"
 					it["self_status_stacks"] = 3
 					return it
+		&"boss_arch_croupier":
+			if phase >= 2:
+				match step:
+					0:
+						var d := maxi(5, roundi(float(atk) * 0.55))
+						return _intent(&"abyssal_barrage", "Void Barrage", d, 3, 0, &"vulnerable", 2, "P2: Void %dx3 +VLN" % d)
+					1:
+						var it := _intent(&"cosmic_rig", "Cosmic Rig", roundi(float(atk) * 1.15), 1, 10, &"cursed_reels", 3, "P2: Rig %d -1H +HEX" % roundi(float(atk) * 1.15))
+						it["drain_hold"] = 1
+						return it
+					_:
+						var d := roundi(float(atk) * 1.55)
+						var it := _intent(&"abyssal_cataclysm", "Cataclysm", d, 1, 12, &"bleed", 3, "P2: Cataclysm %d +BLD" % d)
+						it["self_status"] = &"regen"
+						it["self_status_stacks"] = 3
+						return it
+			match step:
+				0:
+					return _intent(&"void_ante", "Void Ante", atk, 1, 8, &"cursed_reels", 2, "Next: Void %d +HEX" % atk)
+				1:
+					var d := maxi(5, roundi(float(atk) * 0.62))
+					var it := _intent(&"astral_cut", "Astral Cut", d, 2, 0, &"weakened", 2, "Next: Astral %dx2 +WKN" % d)
+					it["drain_hold"] = 1
+					return it
+				_:
+					var d := roundi(float(atk) * 1.35)
+					return _intent(&"dealer_verdict", "Verdict", d, 1, def + 8, &"", 0, "Next: Verdict %d +%d Blk" % [d, def + 8])
 
 	# Default skirmisher pattern (Dune Raider)
 	match step:

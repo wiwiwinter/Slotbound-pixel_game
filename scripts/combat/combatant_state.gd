@@ -38,6 +38,7 @@ const UPGRADABLE_SYMBOL_IDS: Array[StringName] = [
 ]
 const MAX_SYMBOL_LEVEL := 3
 const SYMBOL_POWER_STEP := 0.25
+const ULTIMATE_MAX_CHARGE := 5
 
 var stats: CombatStatsData
 var hero_class_id: String = "ironclad"
@@ -69,11 +70,28 @@ var statuses: Dictionary = {}
 var boss_phase: int = 1
 var win_streak: int = 0
 var fever_turns: int = 0
+var ultimate_charge: int = 0
 var symbol_levels: Dictionary = {}
 
 
 func is_in_fever() -> bool:
 	return fever_turns > 0
+
+
+func add_ultimate_charge(amount: int = 1) -> void:
+	if amount > 0:
+		ultimate_charge = mini(ULTIMATE_MAX_CHARGE, ultimate_charge + amount)
+
+
+func is_ultimate_ready() -> bool:
+	return ultimate_charge >= ULTIMATE_MAX_CHARGE
+
+
+func consume_ultimate() -> bool:
+	if not is_ultimate_ready():
+		return false
+	ultimate_charge = 0
+	return true
 
 
 func get_symbol_level(symbol_id: StringName) -> int:
@@ -137,6 +155,7 @@ func load_from_stats(source_stats: CombatStatsData) -> void:
 	relic_bonus_luck = 0
 	statuses.clear()
 	boss_phase = 1
+	ultimate_charge = 0
 	symbol_levels.clear()
 
 

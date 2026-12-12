@@ -23,6 +23,7 @@ const BESTIARY_ENTRIES := [
 	{"id": "skullvault_warden", "name": "Skullvault Warden", "tier": "Boss F1", "sprite": "res://assets/sprites/characters/enemy_warden_boss.png", "desc": "Floor 1 Boss. Phase 2 unleashes fortified Bleed slams."},
 	{"id": "gilded_automaton", "name": "Gilded Automaton", "tier": "Boss F2", "sprite": "res://assets/sprites/characters/enemy_automaton_boss.png", "desc": "Floor 2 Boss. Phase 2 triggers multi-hit barrages & Regen."},
 	{"id": "croupier_lich", "name": "The Croupier Lich", "tier": "Boss F3", "sprite": "res://assets/sprites/characters/enemy_croupier_boss.png", "desc": "Floor 3 Final Boss. Drains Holds, stacks HEX, and unleashes Soul Storms."},
+	{"id": "arch_croupier", "name": "The Arch-Croupier", "tier": "Boss F4+", "sprite": "res://assets/sprites/characters/enemy_arch_croupier_boss.png", "desc": "Secret Endless Boss of the Abyssal Vault. Unleashes Void Barrages & Cataclysms."},
 ]
 
 

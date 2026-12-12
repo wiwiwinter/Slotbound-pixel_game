@@ -6,6 +6,7 @@ signal reroll_started
 signal reel_landed(reel_index: int, window: Array[SlotSymbolData])
 signal spin_completed(result: SlotSpinResult)
 signal hold_toggled(reel_index: int, is_held: bool)
+signal ultimate_requested
 
 enum ViewState { LOADING, READY, EMPTY, ERROR }
 
@@ -18,6 +19,7 @@ const WAGER_GOLD_COST := 10
 
 @onready var header_bar: PanelContainer = %CabinetHeader
 @onready var charges_tag: Label = %ReelsTag
+@onready var ultimate_button: Button = %UltimateButton
 @onready var status_tag: Label = %CostTag
 @onready var reel_well: PanelContainer = %ReelWell
 @onready var reel_controllers: Array[ReelColumnController] = [%ReelCol0, %ReelCol1, %ReelCol2]
@@ -144,6 +146,12 @@ func _connect_signals() -> void:
 	spin_button.pressed.connect(func() -> void: request_spin(spin_button))
 	wager_button.pressed.connect(toggle_wager)
 	reroll_button.pressed.connect(func() -> void: request_reroll(reroll_button))
+	if ultimate_button != null:
+		UIDesignSystem.attach_press_feedback(ultimate_button)
+		ultimate_button.pressed.connect(func() -> void:
+			if not is_spinning and not combat_locked:
+				ultimate_requested.emit()
+		)
 	if lever_animation != null:
 		lever_animation.pull_impacted.connect(_on_lever_pull_impacted)
 	for idx in range(hold_buttons.size()):
@@ -242,6 +250,59 @@ func play_jackpot_glow() -> void:
 	_combo_flash_tween.tween_property(reel_well, "modulate", Color.WHITE, 0.32)
 	_combo_flash_tween.parallel().tween_property(header_bar, "modulate", Color.WHITE, 0.32)
 	_combo_flash_tween.parallel().tween_property(readout_panel, "modulate", Color.WHITE, 0.32)
+
+
+func update_ultimate_button(charge: int, max_charge: int, class_id: String = "ironclad") -> void:
+	if ultimate_button == null:
+		return
+	var ready := charge >= max_charge and not is_spinning and not combat_locked
+	ultimate_button.disabled = not ready
+	if ready:
+		ultimate_button.text = "★ ULT READY!"
+		UIDesignSystem.style_button(ultimate_button, &"amber")
+		ultimate_button.add_theme_color_override("font_color", Color("#1C1318"))
+	else:
+		ultimate_button.text = "Ult %d/%d" % [clampi(charge, 0, max_charge), max_charge]
+		UIDesignSystem.style_button(ultimate_button, &"stone")
+	var ult_tips := {
+		"ironclad": "Aegis Slam: +10 Block & deal Attack+Block dmg",
+		"gilded_rogue": "Loaded Hand: +15G, +1 Hold, +1 Reroll, +40% Crit (2t)",
+		"stormcaller": "Arcane Tempest: Sure Crit Lightning (2.2x Atk) + 2 Vuln",
+		"paladin": "Divine Light: Heal +20 HP, Cleanse 3, +10 Block",
+		"warlock": "Soul Detonate: Heavy piercing shadow dmg per status + 6 HP drain",
+	}
+	ultimate_button.tooltip_text = "Class Ultimate (%d/%d) - %s" % [charge, max_charge, String(ult_tips.get(class_id, "Class Limit Break"))]
+
+
+func apply_cabinet_skin(skin_id: String) -> void:
+	var bg := UIPalette.BG_CABINET
+	var border := UIPalette.BORDER_IRON_DARK
+	var hdr_bg := UIPalette.BG_HUD
+	var well_bg := UIPalette.BG_CABINET_RECESSED
+	match skin_id:
+		"gilded_casino":
+			bg = Color("#3A2B18")
+			border = Color("#F5C14B")
+			hdr_bg = Color("#4A361C")
+			well_bg = Color("#241A0E")
+		"blood_velvet":
+			bg = Color("#3E1622")
+			border = Color("#D64B5E")
+			hdr_bg = Color("#2C0F18")
+			well_bg = Color("#1F0A11")
+		"arcane_sapphire":
+			bg = Color("#192842")
+			border = Color("#58C4DD")
+			hdr_bg = Color("#121D33")
+			well_bg = Color("#0D1526")
+		"crypt_bone":
+			bg = Color("#2E2A33")
+			border = Color("#D8CEBE")
+			hdr_bg = Color("#221E26")
+			well_bg = Color("#17141A")
+	add_theme_stylebox_override("panel", UIPalette.make_pixel_box(bg, border, 2, 0, 6, 4))
+	header_bar.add_theme_stylebox_override("panel", UIPalette.make_pixel_box(hdr_bg, border, 2, 0, 6, 2))
+	reel_well.add_theme_stylebox_override("panel", UIPalette.make_pixel_box(well_bg, border, 2, 0, 4, 4))
 
 
 func update_player_gold_for_wager(gold: int) -> void:

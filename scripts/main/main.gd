@@ -111,6 +111,10 @@ func _on_heat_cycle_requested() -> void:
 func _on_daily_run_requested() -> void:
 	var d := Time.get_date_dict_from_system()
 	var daily_seed := int(d.get("year", 2026)) * 10000 + int(d.get("month", 1)) * 100 + int(d.get("day", 1))
+	var date_key := "%04d-%02d-%02d" % [int(d.get("year", 2026)), int(d.get("month", 1)), int(d.get("day", 1))]
+	var mod := SaveManager.get_daily_modifier_for_seed(daily_seed)
+	if battle_screen.save_manager != null:
+		battle_screen.save_manager.record_daily_run_started(date_key)
 	battle_screen.progression_controller.is_daily_run = true
 	battle_screen.progression_controller.set_rng_seed(daily_seed)
 	battle_screen.combat_controller.set_rng_seed(daily_seed)
@@ -121,7 +125,28 @@ func _on_daily_run_requested() -> void:
 		battle_screen.slot_machine_panel.probability_config,
 		false
 	)
-	battle_screen.battle_arena.set_combat_banner("Daily Challenge #%d" % daily_seed)
+	var p := battle_screen.combat_controller.player_state
+	var cfg := battle_screen.slot_machine_panel.probability_config
+	match String(mod["id"]):
+		"wild_fever":
+			if cfg != null:
+				cfg.add_weight_modifier(&"wild", 8.0)
+		"glass_cannon":
+			if p != null:
+				p.attack += 5
+				p.max_hp = maxi(20, p.max_hp - 10)
+				p.current_hp = mini(p.current_hp, p.max_hp)
+				p.hp_changed.emit(p.current_hp, p.max_hp)
+		"golden_jackpot":
+			if p != null:
+				p.add_gold(40)
+			if cfg != null:
+				cfg.add_weight_modifier(&"gold", 10.0)
+		"cursed_drums":
+			if cfg != null:
+				cfg.add_weight_modifier(&"skull", 4.0)
+	battle_screen._sync_hud_and_arena()
+	battle_screen.battle_arena.set_combat_banner("Daily #%d [%s]: %s" % [daily_seed, String(mod["title"]), String(mod["desc"])])
 	battle_screen.slot_machine_panel.spin_button.grab_focus()
 
 

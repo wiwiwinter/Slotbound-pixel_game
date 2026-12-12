@@ -14,6 +14,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/shop_modal.tscn" id="12_shop_modal"]
 [ext_resource type="Script" path="res://scripts/save/save_manager.gd" id="13_save_mgr"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hub_modal.tscn" id="14_hub_modal"]
+[ext_resource type="Script" path="res://scripts/audio/bgm_player.gd" id="15_bgm"]
 
 [node name="BattleScreen" type="Control"]
 layout_mode = 3
@@ -47,6 +48,10 @@ script = ExtResource("11_shop_mgr")
 [node name="SaveManager" type="Node" parent="."]
 unique_name_in_owner = true
 script = ExtResource("13_save_mgr")
+
+[node name="BgmPlayer" type="Node" parent="."]
+unique_name_in_owner = true
+script = ExtResource("15_bgm")
 
 [node name="VoidBackground" type="ColorRect" parent="."]
 layout_mode = 1
@@ -159,7 +164,7 @@ theme_override_constants/separation = 6
 
 [node name="AnimSpeedButton" type="Button" parent="GuideOverlay/GuideCenter/GuideCard/CardVBox/SettingsRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(120, 44)
+custom_minimum_size = Vector2(92, 44)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 2
@@ -168,12 +173,21 @@ text = "Speed: 1x"
 
 [node name="ShakeToggleButton" type="Button" parent="GuideOverlay/GuideCenter/GuideCard/CardVBox/SettingsRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(120, 44)
+custom_minimum_size = Vector2(92, 44)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 2
 tooltip_text = "Toggle reduced screen shake for accessibility"
 text = "Shake: On"
+
+[node name="MusicToggleButton" type="Button" parent="GuideOverlay/GuideCenter/GuideCard/CardVBox/SettingsRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(92, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 2
+tooltip_text = "Toggle background dungeon music on or off"
+text = "Music: On"
 
 [node name="OpenHubButton" type="Button" parent="GuideOverlay/GuideCenter/GuideCard/CardVBox"]
 unique_name_in_owner = true

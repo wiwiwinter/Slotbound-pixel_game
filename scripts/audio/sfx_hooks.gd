@@ -16,6 +16,10 @@ const DEFAULT_CUE_PATHS := {
 	&"combat_heal": "res://assets/audio/sfx/sfx_combat_heal.wav",
 	&"battle_victory": "res://assets/audio/sfx/sfx_battle_victory.wav",
 	&"battle_defeat": "res://assets/audio/sfx/sfx_battle_defeat.wav",
+	&"sword_slash": "res://assets/audio/sfx/sword_slash.wav",
+	&"lightning_strike": "res://assets/audio/sfx/lightning_strike.wav",
+	&"coin_burst": "res://assets/audio/sfx/coin_burst.wav",
+	&"shop_buy": "res://assets/audio/sfx/shop_buy.wav",
 }
 
 @export var muted: bool = false

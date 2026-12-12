@@ -11,6 +11,7 @@ enum LayoutMode { PORTRAIT_COMPACT, PORTRAIT_TABLET, WIDE_SPLIT }
 @onready var relic_manager: RelicManager = %RelicManager
 @onready var shop_manager: ShopManager = %ShopManager
 @onready var save_manager: SaveManager = %SaveManager
+@onready var bgm_player: BgmPlayer = %BgmPlayer
 @onready var outer_margin: MarginContainer = %OuterMargin
 @onready var portrait_stack: VBoxContainer = %PortraitStack
 @onready var split_row: HBoxContainer = %SplitRow
@@ -27,6 +28,7 @@ enum LayoutMode { PORTRAIT_COMPACT, PORTRAIT_TABLET, WIDE_SPLIT }
 @onready var guide_body_label: Label = %GuideBodyLabel
 @onready var anim_speed_button: Button = %AnimSpeedButton
 @onready var shake_toggle_button: Button = %ShakeToggleButton
+@onready var music_toggle_button: Button = %MusicToggleButton
 @onready var open_hub_button: Button = %OpenHubButton
 @onready var close_guide_button: Button = %CloseGuideButton
 
@@ -67,6 +69,7 @@ func _ready() -> void:
 	top_hud.inventory_requested.connect(func() -> void: open_inventory(5))
 	anim_speed_button.pressed.connect(_on_cycle_anim_speed)
 	shake_toggle_button.pressed.connect(_on_toggle_screen_shake)
+	music_toggle_button.pressed.connect(_on_toggle_music)
 	open_hub_button.pressed.connect(open_hub)
 	close_guide_button.pressed.connect(close_guide)
 	restart_battle_button.pressed.connect(_on_restart_battle_pressed)
@@ -289,6 +292,10 @@ func _apply_saved_settings() -> void:
 	battle_arena.reduced_screen_shake = save_manager.saved_reduced_shake
 	shake_toggle_button.text = "Shake: Reduced" if battle_arena.reduced_screen_shake else "Shake: On"
 
+	if bgm_player != null:
+		bgm_player.set_muted(save_manager.saved_music_muted)
+	music_toggle_button.text = "Music: Off" if save_manager.saved_music_muted else "Music: On"
+
 
 func _on_cycle_anim_speed() -> void:
 	_speed_index = (_speed_index + 1) % SPEED_OPTIONS.size()
@@ -311,6 +318,18 @@ func _on_toggle_screen_shake() -> void:
 		if save_manager.auto_save_enabled:
 			save_manager.save_meta_profile()
 	slot_machine_panel.sfx_hooks.play_cue(&"reel_tick", 0.95)
+
+
+func _on_toggle_music() -> void:
+	var next_muted := not (bgm_player.muted if bgm_player != null else false)
+	if bgm_player != null:
+		bgm_player.set_muted(next_muted)
+	music_toggle_button.text = "Music: Off" if next_muted else "Music: On"
+	if save_manager != null:
+		save_manager.saved_music_muted = next_muted
+		if save_manager.auto_save_enabled:
+			save_manager.save_meta_profile()
+	slot_machine_panel.sfx_hooks.play_cue(&"reel_tick", 1.0)
 
 
 func _on_slot_spin_started() -> void:
@@ -350,7 +369,7 @@ func _on_merchant_shop_opened(encounter: EncounterNodeData) -> void:
 
 
 func _on_shop_transaction(feedback_text: String) -> void:
-	slot_machine_panel.sfx_hooks.play_cue(&"win_pair")
+	slot_machine_panel.sfx_hooks.play_cue(&"shop_buy")
 	if not feedback_text.is_empty():
 		battle_arena.set_combat_banner(feedback_text)
 	_sync_hud_and_arena()
@@ -522,10 +541,17 @@ func _on_round_resolved(
 	)
 	battle_arena.play_exchange_feedback(player_report, enemy_report, enemy_defeated, spin)
 
-	if player_report != null and not player_report.sfx_cue.is_empty():
+	if spin != null and spin.matched_symbol != null and spin.matched_symbol.symbol_id == &"lightning" and player_report != null and player_report.damage_to_enemy > 0:
+		slot_machine_panel.sfx_hooks.play_cue(&"lightning_strike")
+	elif player_report != null and player_report.damage_to_enemy > 0 and not player_report.was_critical_hit:
+		slot_machine_panel.sfx_hooks.play_cue(&"sword_slash")
+	elif player_report != null and not player_report.sfx_cue.is_empty():
 		slot_machine_panel.sfx_hooks.play_cue(player_report.sfx_cue)
 	elif enemy_report != null and not enemy_report.sfx_cue.is_empty():
 		slot_machine_panel.sfx_hooks.play_cue(enemy_report.sfx_cue)
+
+	if player_report != null and player_report.player_gold_gained > 0:
+		slot_machine_panel.sfx_hooks.play_cue(&"coin_burst")
 
 	var banner_parts: PackedStringArray = []
 	if player_report != null and not player_report.combat_log_line.is_empty():

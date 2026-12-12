@@ -1,5 +1,21 @@
 # SLOTBOUND Development Log
 
+## Phase 10: Art, Audio, and Polish (Completed: 2026-12-12)
+
+### Completed Features
+- **Upgraded Pixel-Art Sprites & Backdrop (`assets/sprites/`):** Replaced placeholder `player_knight.png` (`28x24` plumed dark-fantasy Ironclad knight with crimson cape, steel armor, and gleaming broadsword), `enemy_raider.png` (`28x24` horned Dune Raider with glowing amber eyes, leather cuirass, crimson sash, and curved scimitar), and `canyon_arena_bg.png` (`320x160` layered badlands sky, mesas, watchtower with glowing ember brazier, and weathered stone battlefield floor).
+- **Grounded Arena Presentation (`scenes/battle/battle_arena.tscn`):** Added pixel contact shadows beneath both combatant sprites so characters sit cleanly grounded on the canyon battlefield.
+- **Looping Background Music & Expanded SFX (`scripts/audio/bgm_player.gd`, `scripts/audio/sfx_hooks.gd`, `assets/audio/`):** Added `BgmPlayer` with a looping D-minor dark-fantasy dungeon theme (`dungeon_slots_theme.wav`) and persisted `Music: On / Off` toggle inside the Help modal, plus 4 new distinct SFX cues (`sword_slash.wav`, `lightning_strike.wav`, `coin_burst.wav`, `shop_buy.wav`) wired into combat and Merchant shop events.
+- **Automated Phase 10 Verification:** Added `test/test_phase10_art_audio_polish.gd` verifying upgraded asset dimensions, BGM playback/mute toggling, expanded SFX triggers, and `360x640` Help modal bounds with 0 leaked instances.
+
+### Known Issues
+- None blocking Phase 10.
+
+### Pending Tasks (Upcoming Phases)
+- **Phase 11 (Mobile Optimization and Release Preparation):** Rendering optimization, multi-resolution & touch verification, Android export preset configuration (`export_presets.cfg`), application lifecycle/save persistence checks, and release build checklist.
+
+---
+
 ## Phase 9: Save System and Meta Progression (Completed: 2026-12-12)
 
 ### Completed Features

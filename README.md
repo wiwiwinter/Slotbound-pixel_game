@@ -1,8 +1,19 @@
-# SLOTBOUND
+<p align="center">
+  <img src="docs/media/slotbound_icon_preview.png" alt="SLOTBOUND Crowned Skull Icon" width="112" />
+</p>
 
-**SLOTBOUND** is a portrait mobile dark-fantasy pixel-art roguelike RPG built in **Godot Engine 4.x** (GDScript), where turn-based dungeon combat is driven by a three-reel mechanical slot machine.
+<h1 align="center">SLOTBOUND</h1>
 
-Version: `1.4.0` (Android Portrait Ready)
+<p align="center">
+  <strong>Dark-fantasy portrait mobile pixel-art roguelike RPG built in Godot Engine 4.x (GDScript)</strong><br/>
+  <em>Turn-based dungeon combat driven by a three-reel mechanical slot machine.</em>
+</p>
+
+<p align="center">
+  <img src="docs/media/slot_spin_demo.gif" alt="SLOTBOUND Slot Machine Spin & Jackpot Animation" />
+</p>
+
+Version: `1.5.0` (Android Portrait Ready)
 
 ---
 
@@ -55,25 +66,51 @@ When launched interactively, SLOTBOUND opens directly on the **Main Menu** (`Con
 ## Core Gameplay Systems
 
 ### Slot Symbols (Center Payline)
-| Symbol | Role | Effect |
-| :--- | :--- | :--- |
-| **Sword** | Attack | Physical strike scaling with Attack. `3x` triggers *Cleave Jackpot* (+3 Bleed). |
-| **Lightning** | Attack | High-crit electric shock. `3x` guarantees a Critical Hit + 2 Vulnerable. |
-| **Diamond** | Attack | Heavy burst damage that also awards Gold. |
-| **Shield** | Defense | Grants Block that absorbs incoming enemy damage for the round. |
-| **Heart** | Heal | Restores HP. `3x` grants +2 Regen. |
-| **Potion** | Heal | Restores HP, grants light Block, boosts next attack Crit, and cleanses 1 negative status. |
-| **Gold** | Economy | Awards Gold coins and deals a light skirmish poke. |
-| **Wild** | Wild | Substitutes for any non-hazard symbol. `3x Wild` triggers the Grand Jackpot. |
-| **Skull** | Hazard | Piercing self-curse (`2x` = -5 HP, `3x` = -10 HP and breaks Block). Wild never escalates Skulls. |
+| Icon | Symbol | Role | Effect |
+| :---: | :--- | :--- | :--- |
+| <img src="assets/sprites/symbols/sym_sword.png" width="32" /> | **Sword** | Attack | Physical strike scaling with Attack. `3x` triggers *Cleave Jackpot* (+3 Bleed). |
+| <img src="assets/sprites/symbols/sym_lightning.png" width="32" /> | **Lightning** | Attack | High-crit electric shock. `3x` guarantees a Critical Hit + 2 Vulnerable. |
+| <img src="assets/sprites/symbols/sym_diamond.png" width="32" /> | **Diamond** | Attack | Heavy burst damage that also awards Gold. |
+| <img src="assets/sprites/symbols/sym_shield.png" width="32" /> | **Shield** | Defense | Grants Block that absorbs incoming enemy damage for the round. |
+| <img src="assets/sprites/symbols/sym_heart.png" width="32" /> | **Heart** | Heal | Restores HP. `3x` grants +2 Regen. |
+| <img src="assets/sprites/symbols/sym_potion.png" width="32" /> | **Potion** | Heal | Restores HP, grants light Block, boosts next attack Crit, and cleanses 1 negative status. |
+| <img src="assets/sprites/symbols/sym_gold.png" width="32" /> | **Gold** | Economy | Awards Gold coins and deals a light skirmish poke. |
+| <img src="assets/sprites/symbols/sym_wild.png" width="32" /> | **Wild** | Wild | Substitutes for any non-hazard symbol. `3x Wild` triggers the Grand Jackpot. |
+| <img src="assets/sprites/symbols/sym_skull.png" width="32" /> | **Skull** | Hazard | Piercing self-curse (`2x` = -5 HP, `3x` = -10 HP and breaks Block). Wild never escalates Skulls. |
+
+### Playable Hero Classes (Animated Idle Sprites)
+<p align="center">
+  <img src="docs/media/heroes_showcase.gif" alt="SLOTBOUND 5 Hero Classes: Ironclad, Gilded Rogue, Stormcaller, Paladin, Warlock" />
+</p>
+<p align="center">
+  <sub><strong>Ironclad</strong> (Knight) · <strong>Gilded Rogue</strong> (Rogue) · <strong>Stormcaller</strong> (Mage) · <strong>Paladin</strong> (Holy Ward) · <strong>Warlock</strong> (Blood Pact)</sub>
+</p>
+
+### Multi-Phase Floor Bosses
+<p align="center">
+  <img src="docs/media/bosses_showcase.gif" alt="SLOTBOUND Floor Bosses: Skullvault Warden, Gilded Automaton, The Croupier Lich" />
+</p>
+<p align="center">
+  <sub><strong>Floor 1:</strong> Skullvault Warden · <strong>Floor 2:</strong> Gilded Automaton · <strong>Floor 3 Final Boss:</strong> The Croupier Lich</sub>
+</p>
+
+### Legendary Loot Tier
+<p align="center">
+  <img src="docs/media/legendary_items.png" alt="SLOTBOUND 5 Legendary Items" />
+</p>
+<p align="center">
+  <sub><strong>Excalibur of Sevens</strong> · <strong>Thunderlord's Scepter</strong> · <strong>Sovereign's Golden Aegis</strong> · <strong>Crown of Infinite Fortune</strong> · <strong>Elixir of Destiny</strong></sub>
+</p>
 
 ### Roguelike Systems
-- **Playable Hero Classes & Character Selection:** Choose from **5 distinct classes** on the dedicated animated **Choose Hero** screen: **Ironclad** (Knight), **Stormcaller** (Mage), **Gilded Rogue** (Rogue), **Paladin** (Holy Ward `+3` Block), and **Warlock** (Blood Pact Skull retaliation & HP drain), each with unique 4-frame pixel-art idle sheets and signature attack animations.
+- **Playable Hero Classes & Character Selection:** Choose from **5 distinct classes** on the dedicated animated **Choose Hero** screen, each with unique 4-frame pixel-art idle sheets and signature attack animations.
 - **2D Branching Dungeon World Map:** Navigate an illustrated 8-row branching pixel-art parchment map (`CompactMapView` below the HUD + expandable `DungeonMapView` with `EncounterPreviewPanel` and full save/load persistence).
+- **Refined Top HUD & Sanctuary Hub:** Clear top-right navigation (`Sanctuary` primary hub, `Guide` Codex, standalone `Settings` modal), with `Bag` exclusively in the bottom equipment bar.
 - **Ascension Heat, Daily Runs & Floor Themes:** Push **Heat 0..5** for tougher enemies and `+25%` Soul Shards per Heat, compete on deterministic date-seeded **Daily** runs, and battle across themed Floor 1 (Ochre Badlands), Floor 2 (Ashen Crypt), and Floor 3+ (Gilded Vault) arenas.
-- **Inventory & Equipment (`Bag`):** 5 active loadout slots (Weapon, Armor, Accessory 1, Accessory 2, Consumable) plus a 12-slot backpack across 4 rarity tiers (`Common`, `Uncommon`, `Rare`, `Epic`). Equipped gear modifies both combat stats and live reel probabilities.
+- **Inventory & Equipment (`Bag`):** 5 active loadout slots (Weapon, Armor, Accessory 1, Accessory 2, Consumable) plus a 12-slot backpack across **30 items** and **5 rarity tiers** (`Common`, `Uncommon`, `Rare`, `Epic`, `Legendary`), including tactical cleanse, Hold, and Reroll consumables.
+- **Sanctuary Meta Progression:** **10 Fortune Altar permanent blessings** (Max HP, Attack, Defense, Heal, Crit, Gold, Luck, Wild/Diamond odds, Soul Shard harvest) and **20 Blacksmith Vault equipment unlocks** (Uncommon through Legendary).
 - **Relics & Build Synergies:** 12 passive relics (`Double-Down Token`, `Fever Chalice`, `Croupier's Magnet`, `Vampire Fang`, plus the 8 core relics) and 4 build synergies (`Storm Executioner`, `Iron Bastion`, `Golden Highroller`, `Crimson Alchemist`).
-- **Enemies, Statuses & Three Multi-Phase Bosses:** 11 distinct enemy/boss archetypes with 4-frame idle sheets, 6 status effects (`BLD`, `PSN`, `WKN`, `VLN`, `RGN`, `HEX`), and three Floor Bosses (`Skullvault Warden`, `Gilded Automaton`, and Floor 3 Final Boss `The Croupier Lich`).
+- **Enemies, Statuses & Three Multi-Phase Bosses:** 11 distinct enemy/boss archetypes with 4-frame idle sheets, 6 status effects (`BLD`, `PSN`, `WKN`, `VLN`, `RGN`, `HEX`), and three Floor Bosses.
 - **Merchant Shop & Economy:** Configurable `EconomyConfig` resource (`resources/economy/default_economy.tres`), randomized shop inventories, buying and selling backpack items, escalating stock restocks, and run-persistent shop upgrades (`Broker's Charter`, `Expanded Cart`).
 - **Separated Save System:** `SaveManager` stores permanent meta progression (`meta_profile.json`) separately from active run state (`active_run.json`), auto-saving on mobile pause/background/exit.
 
@@ -107,8 +144,8 @@ When launched interactively, SLOTBOUND opens directly on the **Main Menu** (`Con
 ├── resources/
 │   ├── combat/                # Player, Normal, Elite, and Boss CombatStatsData .tres files
 │   ├── economy/               # Configurable EconomyConfig pricing and reward table
-│   ├── items/                 # 13 Weapon, Armor, Accessory, and Consumable .tres files
-│   ├── relics/                # 8 passive RelicData .tres files
+│   ├── items/                 # 30 Weapon, Armor, Accessory, and Consumable .tres files (Common to Legendary)
+│   ├── relics/                # 12 passive RelicData .tres files
 │   ├── slot/                  # Default SlotProbabilityConfig weighted table
 │   ├── symbols/               # 9 SlotSymbolData .tres definitions
 │   └── themes/                # Dark-fantasy pixel UI Theme resource

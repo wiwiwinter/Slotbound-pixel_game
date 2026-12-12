@@ -24,6 +24,12 @@ var allow_node_selection: bool = true
 var node_views: Dictionary = {} # node_id -> MapNodeView
 var _node_centers: Dictionary = {} # node_id -> Vector2
 var _path_layer: Control
+var _hero_marker: TextureRect = null
+var _hero_bob_tween: Tween
+var _scroll_tween: Tween
+var _selected_preview_id: String = ""
+var _jump_boss_button: Button = null
+var _jump_me_button: Button = null
 
 
 func _ready() -> void:
@@ -35,16 +41,78 @@ func _ready() -> void:
 	UIDesignSystem.configure_touch_scroll(map_scroll)
 	close_map_button.pressed.connect(close_map)
 	if encounter_preview != null:
-		encounter_preview.enter_requested.connect(func(n: DungeonMapNode) -> void:
-			visible = false
-			encounter_entered.emit(n)
-		)
+		encounter_preview.enter_requested.connect(_on_preview_enter_requested)
+		if encounter_preview.has_signal("closed"):
+			encounter_preview.closed.connect(func() -> void:
+				_selected_preview_id = ""
+				if _path_layer is _MapPathCanvas:
+					(_path_layer as _MapPathCanvas).set_selected_node("")
+			)
 
 	_path_layer = _MapPathCanvas.new()
 	_path_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_path_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	map_canvas.add_child(_path_layer)
+	_build_camera_jump_buttons()
 	_build_icon_legend()
+
+
+func _exit_tree() -> void:
+	if _hero_bob_tween != null and _hero_bob_tween.is_valid():
+		_hero_bob_tween.kill()
+		_hero_bob_tween = null
+	if _scroll_tween != null and _scroll_tween.is_valid():
+		_scroll_tween.kill()
+		_scroll_tween = null
+
+
+func _build_camera_jump_buttons() -> void:
+	if close_map_button == null or close_map_button.get_parent() == null:
+		return
+	var header_row := close_map_button.get_parent()
+	_jump_boss_button = Button.new()
+	_jump_boss_button.name = "JumpBossButton"
+	_jump_boss_button.custom_minimum_size = Vector2(44, 36)
+	_jump_boss_button.add_theme_font_size_override("font_size", 9)
+	_jump_boss_button.text = "Boss"
+	_jump_boss_button.tooltip_text = "Scroll to Floor Boss summit"
+	UIDesignSystem.style_button(_jump_boss_button, &"danger")
+	UIDesignSystem.attach_press_feedback(_jump_boss_button)
+	_jump_boss_button.pressed.connect(_smooth_scroll_to_boss)
+	header_row.add_child(_jump_boss_button)
+	header_row.move_child(_jump_boss_button, close_map_button.get_index())
+
+	_jump_me_button = Button.new()
+	_jump_me_button.name = "JumpMeButton"
+	_jump_me_button.custom_minimum_size = Vector2(44, 36)
+	_jump_me_button.add_theme_font_size_override("font_size", 9)
+	_jump_me_button.text = "Me"
+	_jump_me_button.tooltip_text = "Scroll to your current location"
+	UIDesignSystem.style_button(_jump_me_button, &"amber")
+	UIDesignSystem.attach_press_feedback(_jump_me_button)
+	_jump_me_button.pressed.connect(func() -> void: _smooth_scroll_to_current_row())
+	header_row.add_child(_jump_me_button)
+	header_row.move_child(_jump_me_button, close_map_button.get_index())
+
+
+func _on_preview_enter_requested(n: DungeonMapNode) -> void:
+	if n == null:
+		return
+	if DisplayServer.get_name() == "headless" or _hero_marker == null or not _node_centers.has(n.node_id) or not is_inside_tree():
+		visible = false
+		encounter_entered.emit(n)
+		return
+	if encounter_preview != null:
+		encounter_preview.visible = false
+	var target_pos: Vector2 = (_node_centers[n.node_id] as Vector2) - Vector2(12.0, 34.0)
+	if _hero_bob_tween != null and _hero_bob_tween.is_valid():
+		_hero_bob_tween.kill()
+	var glide := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	glide.tween_property(_hero_marker, "position", target_pos, 0.22)
+	glide.tween_callback(func() -> void:
+		visible = false
+		encounter_entered.emit(n)
+	)
 
 
 func _build_icon_legend() -> void:
@@ -164,6 +232,9 @@ func _rebuild_visuals() -> void:
 			view.bind_node(node, allow_node_selection)
 			view.position = center - view.size * 0.5
 			view.node_clicked.connect(func(clicked: DungeonMapNode) -> void:
+				_selected_preview_id = clicked.node_id
+				if _path_layer is _MapPathCanvas:
+					(_path_layer as _MapPathCanvas).set_selected_node(_selected_preview_id)
 				node_selected.emit(clicked)
 				if encounter_preview != null:
 					var can_go := allow_node_selection and clicked.is_selectable()
@@ -172,6 +243,37 @@ func _rebuild_visuals() -> void:
 			node_views[nid] = view
 
 	(_path_layer as _MapPathCanvas).set_graph(current_map, _node_centers)
+	_place_hero_marker()
+
+
+func _place_hero_marker() -> void:
+	if _hero_bob_tween != null and _hero_bob_tween.is_valid():
+		_hero_bob_tween.kill()
+		_hero_bob_tween = null
+	if _hero_marker != null and is_instance_valid(_hero_marker):
+		_hero_marker.queue_free()
+		_hero_marker = null
+	if current_map == null or not _node_centers.has(current_map.current_node_id):
+		return
+	var cur_pos: Vector2 = _node_centers[current_map.current_node_id]
+	_hero_marker = TextureRect.new()
+	_hero_marker.name = "HeroMapToken"
+	_hero_marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hero_marker.custom_minimum_size = Vector2(24, 24)
+	_hero_marker.size = Vector2(24, 24)
+	_hero_marker.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_hero_marker.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_hero_marker.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	var p_tex := load("res://assets/sprites/characters/player_knight.png") as Texture2D
+	_hero_marker.texture = p_tex
+	var base_pos := cur_pos - Vector2(12.0, 36.0)
+	_hero_marker.position = base_pos
+	map_canvas.add_child(_hero_marker)
+	if is_inside_tree():
+		_hero_bob_tween = _hero_marker.create_tween().set_loops()
+		_hero_bob_tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_hero_bob_tween.tween_property(_hero_marker, "position:y", base_pos.y - 4.0, 0.55)
+		_hero_bob_tween.tween_property(_hero_marker, "position:y", base_pos.y, 0.55)
 
 
 func _scroll_to_current_row() -> void:
@@ -182,22 +284,98 @@ func _scroll_to_current_row() -> void:
 	map_scroll.scroll_vertical = target_scroll
 
 
+func _smooth_scroll_to_current_row() -> void:
+	if current_map == null or not _node_centers.has(current_map.current_node_id):
+		return
+	var cur_y: float = (_node_centers[current_map.current_node_id] as Vector2).y
+	var target_scroll := int(maxf(0.0, cur_y - map_scroll.size.y * 0.62))
+	_tween_scroll_to(target_scroll)
+
+
+func _smooth_scroll_to_boss() -> void:
+	_tween_scroll_to(0)
+
+
+func _tween_scroll_to(target_y: int) -> void:
+	if not is_inside_tree():
+		map_scroll.scroll_vertical = target_y
+		return
+	if _scroll_tween != null and _scroll_tween.is_valid():
+		_scroll_tween.kill()
+	_scroll_tween = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_scroll_tween.tween_property(map_scroll, "scroll_vertical", target_y, 0.28)
+
+
 class _MapPathCanvas extends Control:
 	var _map: DungeonMapData = null
 	var _centers: Dictionary = {}
+	var _selected_id: String = ""
+	var _anim_phase: float = 0.0
+
+	func _process(delta: float) -> void:
+		if is_visible_in_tree() and _map != null:
+			_anim_phase = fmod(_anim_phase + delta * 1.4, 1.0)
+			queue_redraw()
 
 	func set_graph(m: DungeonMapData, c: Dictionary) -> void:
 		_map = m
 		_centers = c
 		queue_redraw()
 
+	func set_selected_node(nid: String) -> void:
+		_selected_id = nid
+		queue_redraw()
+
 	func _draw() -> void:
-		# Subtle dark-parchment map background grid & border
-		draw_rect(Rect2(Vector2.ZERO, size), Color("#231B2B"), true)
-		draw_rect(Rect2(Vector2(4, 4), size - Vector2(8, 8)), Color("#3B2F45"), false, 2.0)
+		var floor_idx := maxi(0, (_map.floor_number if _map != null else 1) - 1) % 3
+		# 1. Biome-themed illustrated dark-fantasy parchment backdrop
+		var bg_col := Color("#2B201B") if floor_idx == 0 else (Color("#1E1A2B") if floor_idx == 1 else Color("#2A1722"))
+		var inner_col := Color("#352721") if floor_idx == 0 else (Color("#272138") if floor_idx == 1 else Color("#361C2B"))
+		var frame_col := Color("#9E7A48") if floor_idx == 0 else (Color("#6B5B8E") if floor_idx == 1 else Color("#D8A23E"))
+		var landmark_col := Color("#46352C") if floor_idx == 0 else (Color("#342C4A") if floor_idx == 1 else Color("#4C2436"))
+		var landmark_hi := Color("#614A3D") if floor_idx == 0 else (Color("#4D426E") if floor_idx == 1 else Color("#7A3A48"))
+
+		draw_rect(Rect2(Vector2.ZERO, size), bg_col, true)
+		draw_rect(Rect2(Vector2(6, 6), size - Vector2(12, 12)), inner_col, true)
+		# Subtle horizontal parchment/flagstone grain bands
+		var band_y := 24.0
+		while band_y < size.y - 12.0:
+			draw_line(Vector2(10, band_y), Vector2(size.x - 10, band_y), Color(1, 1, 1, 0.03), 1.0)
+			band_y += 28.0
+
+		# Decorative pixel landmarks along left/right margins (deterministic per floor)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 9001 + (_map.floor_number if _map != null else 1) * 77
+		var ly := 64.0
+		while ly < size.y - 54.0:
+			var side_x := 22.0 if rng.randf() < 0.5 else (size.x - 26.0)
+			_draw_biome_landmark(Vector2(side_x, ly), floor_idx, landmark_col, landmark_hi)
+			ly += 54.0
+
+		# Ornate double map border + corner gold rivets
+		draw_rect(Rect2(Vector2(3, 3), size - Vector2(6, 6)), frame_col, false, 2.0)
+		draw_rect(Rect2(Vector2(7, 7), size - Vector2(14, 14)), Color(frame_col, 0.45), false, 1.0)
+		for corner in [Vector2(7, 7), Vector2(size.x - 7, 7), Vector2(7, size.y - 7), Vector2(size.x - 7, size.y - 7)]:
+			draw_rect(Rect2(corner - Vector2(2, 2), Vector2(4, 4)), Color("#F5B942"), true)
+
+		# Vintage pixel compass rose in bottom-left corner
+		_draw_compass_rose(Vector2(28, size.y - 28), frame_col)
 
 		if _map == null:
 			return
+
+		# 2. Boss Summit Crimson-Gold Rune Halo behind the peak Boss node
+		if not _map.rows.is_empty():
+			var top_row: Array = _map.rows[_map.rows.size() - 1]
+			if not top_row.is_empty():
+				var boss_id := String(top_row[0])
+				if _centers.has(boss_id):
+					var bc: Vector2 = _centers[boss_id]
+					var pulse := 0.8 + 0.2 * sin(_anim_phase * TAU)
+					draw_arc(bc, 36.0, 0.0, TAU, 24, Color(0.86, 0.24, 0.28, 0.45 * pulse), 2.0)
+					draw_arc(bc, 42.0, 0.0, TAU, 24, Color(0.96, 0.72, 0.26, 0.28 * pulse), 1.5)
+
+		# 3. Curved stepping-stone trails + animated marching gold light pulses
 		for nid in _map.nodes.keys():
 			var parent_node: DungeonMapNode = _map.nodes[nid]
 			if not _centers.has(nid):
@@ -210,28 +388,65 @@ class _MapPathCanvas extends Control:
 				var p1: Vector2 = _centers[child_id]
 				var is_visited_edge: bool = _map.visited_node_ids.has(nid) and _map.visited_node_ids.has(child_id)
 				var is_available_edge: bool = (String(nid) == _map.current_node_id) and child_node != null and child_node.is_selectable()
+				var is_selected_edge: bool = (String(child_id) == _selected_id) or (String(nid) == _selected_id)
 
 				var col := Color("#54465E")
-				var width := 2.0
-				var dashed := true
+				var dot_sz := 2.0
 				if is_visited_edge:
 					col = Color("#D89548")
-					width = 3.0
-					dashed = false
+					dot_sz = 3.0
 				elif is_available_edge:
 					col = Color("#F5B942")
-					width = 3.0
-					dashed = true
+					dot_sz = 3.5
+				elif is_selected_edge:
+					col = Color("#89D4FF")
+					dot_sz = 2.5
 
-				_draw_pixel_path(p0, p1, col, width, dashed)
+				_draw_curved_pixel_trail(p0, p1, col, dot_sz, is_available_edge)
 
-	func _draw_pixel_path(a: Vector2, b: Vector2, col: Color, width: float, dashed: bool) -> void:
-		var steps := 10
-		for i in range(steps):
-			if dashed and i % 2 == 1:
-				continue
-			var t0 := float(i) / float(steps)
-			var t1 := float(i + 1) / float(steps)
-			var s0 := a.lerp(b, t0)
-			var s1 := a.lerp(b, t1)
-			draw_line(s0, s1, col, width, false)
+		# 4. Selected node golden inspection ring
+		if not _selected_id.is_empty() and _centers.has(_selected_id):
+			var sc: Vector2 = _centers[_selected_id]
+			draw_arc(sc, 30.0, 0.0, TAU, 20, Color("#89D4FF", 0.85), 2.0)
+
+	func _draw_biome_landmark(pos: Vector2, floor_idx: int, col: Color, hi: Color) -> void:
+		if floor_idx == 0:
+			# Desert rocky mesa / mountain silhouette
+			draw_colored_polygon(PackedVector2Array([
+				pos + Vector2(-12, 8), pos + Vector2(-4, -6), pos + Vector2(6, -6), pos + Vector2(14, 8)
+			]), col)
+			draw_line(pos + Vector2(-4, -6), pos + Vector2(6, -6), hi, 2.0)
+		elif floor_idx == 1:
+			# Ancient crypt obelisk & rune
+			draw_rect(Rect2(pos + Vector2(-5, -10), Vector2(10, 18)), col, true)
+			draw_rect(Rect2(pos + Vector2(-2, -6), Vector2(4, 4)), Color("#9B72E8", 0.55), true)
+		else:
+			# Gilded casino diamond banner
+			draw_colored_polygon(PackedVector2Array([
+				pos + Vector2(0, -10), pos + Vector2(8, 0), pos + Vector2(0, 10), pos + Vector2(-8, 0)
+			]), col)
+			draw_rect(Rect2(pos - Vector2(2, 2), Vector2(4, 4)), Color("#F5B942", 0.55), true)
+
+	func _draw_compass_rose(c: Vector2, col: Color) -> void:
+		draw_arc(c, 12.0, 0.0, TAU, 16, Color(col, 0.55), 1.5)
+		draw_line(c + Vector2(0, -14), c + Vector2(0, 14), Color(col, 0.7), 1.5)
+		draw_line(c + Vector2(-14, 0), c + Vector2(14, 0), Color(col, 0.7), 1.5)
+		draw_colored_polygon(PackedVector2Array([
+			c + Vector2(0, -14), c + Vector2(3, -3), c + Vector2(-3, -3)
+		]), Color("#F5B942", 0.85))
+
+	func _draw_curved_pixel_trail(a: Vector2, b: Vector2, col: Color, dot_sz: float, animate_flow: bool) -> void:
+		var mid := (a + b) * 0.5 + Vector2((b.x - a.x) * 0.12, 0.0)
+		var steps := 11
+		for i in range(1, steps):
+			var t := float(i) / float(steps)
+			var omt := 1.0 - t
+			var pt := omt * omt * a + 2.0 * omt * t * mid + t * t * b
+			var snap := Vector2(floorf(pt.x), floorf(pt.y))
+			draw_rect(Rect2(snap - Vector2(dot_sz * 0.5, dot_sz * 0.5), Vector2(dot_sz, dot_sz)), col, true)
+		if animate_flow:
+			# Marching bright gold spark traveling from current node toward available destination
+			var ft := _anim_phase
+			var om := 1.0 - ft
+			var spark := om * om * a + 2.0 * om * ft * mid + ft * ft * b
+			draw_rect(Rect2(spark - Vector2(3.0, 3.0), Vector2(6.0, 6.0)), Color("#FFF4B8"), true)

@@ -109,10 +109,10 @@ func _style_primary_sanctuary_button(btn: Button) -> void:
 func _style_secondary_nav_button(btn: Button, bg: Color, border: Color, font_col: Color) -> void:
 	if btn == null:
 		return
-	var norm := UIDesignSystem.make_3d_pixel_box(bg, border, 2, 2, false)
-	var hov := UIDesignSystem.make_3d_pixel_box(bg.lightened(0.12), border.lightened(0.16), 2, 2, false)
-	var prs := UIDesignSystem.make_3d_pixel_box(bg.darkened(0.16), UIPalette.BORDER_IRON_DARK, 2, 2, true)
-	var foc := UIDesignSystem.make_3d_pixel_box(bg.lightened(0.12), UIPalette.FOCUS_GOLD, 2, 2, false)
+	var norm := UIDesignSystem.make_3d_pixel_box(bg, border, 2, 4, false)
+	var hov := UIDesignSystem.make_3d_pixel_box(bg.lightened(0.12), border.lightened(0.16), 2, 4, false)
+	var prs := UIDesignSystem.make_3d_pixel_box(bg.darkened(0.16), UIPalette.BORDER_IRON_DARK, 2, 4, true)
+	var foc := UIDesignSystem.make_3d_pixel_box(bg.lightened(0.12), UIPalette.FOCUS_GOLD, 2, 4, false)
 	btn.add_theme_stylebox_override("normal", norm)
 	btn.add_theme_stylebox_override("hover", hov)
 	btn.add_theme_stylebox_override("pressed", prs)

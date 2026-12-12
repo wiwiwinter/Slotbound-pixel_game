@@ -50,8 +50,11 @@ func bind_node(node: DungeonMapNode, allow_selection: bool = true) -> void:
 	text = ""
 	tooltip_text = "%s (%s)\n%s" % [node.title, _type_name(node.encounter_type), node.subtitle]
 
+	# Allow tapping ANY node to inspect its encounter details & plan your route;
+	# actual entry is still gated by allow_selection and node.is_selectable().
+	disabled = false
 	var can_click := allow_selection and node.is_selectable()
-	disabled = not can_click and node.state != DungeonMapNode.NodeState.CURRENT
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if (can_click or node.state != DungeonMapNode.NodeState.COMPLETED) else Control.CURSOR_ARROW
 
 	match node.state:
 		DungeonMapNode.NodeState.COMPLETED:
@@ -82,10 +85,12 @@ func bind_node(node: DungeonMapNode, allow_selection: bool = true) -> void:
 			_set_tag("?", Color("#E0B8FF"))
 			_start_pulse(Color(1.18, 0.96, 1.25, 1.0))
 		_:
-			var lock_box := UIPalette.make_pixel_box(Color("#1F1926"), Color("#3D3447"), 1, 2, 4, 4)
+			var lock_box := UIPalette.make_pixel_box(Color("#1F1926"), Color("#4A3F58"), 1, 2, 4, 4)
+			var lock_hov := UIPalette.make_pixel_box(Color("#2D2538"), Color("#8A7B9E"), 1, 2, 4, 4)
 			add_theme_stylebox_override("normal", lock_box)
+			add_theme_stylebox_override("hover", lock_hov)
 			add_theme_stylebox_override("disabled", lock_box)
-			modulate = Color(0.62, 0.60, 0.66, 0.78)
+			modulate = Color(0.72, 0.70, 0.78, 0.86)
 			_set_tag("BOSS" if is_boss else "", UIPalette.TEXT_MUTED)
 
 

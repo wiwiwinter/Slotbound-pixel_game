@@ -14,6 +14,7 @@ const BAG_ICON_PATH := "res://assets/sprites/ui/icon_bag.png"
 @onready var capacity_label: Label = %CapacityLabel
 @onready var relic_count_label: Label = %RelicCountLabel
 @onready var detail_label: Label = %DetailLabel
+@onready var bag_count_badge: Label = %BagCountBadge
 
 var slot_buttons: Array[Button] = []
 var selected_index: int = 0
@@ -83,7 +84,7 @@ func _on_slot_button_pressed(idx: int) -> void:
 	var is_repeat_tap := (idx == _last_tapped_index)
 	_last_tapped_index = idx
 	select_slot(idx, true)
-	if is_repeat_tap:
+	if is_repeat_tap or idx == InventoryManager.EQUIP_SLOT_COUNT:
 		inventory_drawer_requested.emit(idx)
 
 
@@ -105,8 +106,11 @@ func refresh_from_inventory() -> void:
 		else:
 			var bag_count := _inventory.backpack.size() if _inventory != null else 0
 			btn.icon = _bag_icon
-			btn.text = str(bag_count) if bag_count > 0 else ""
-			btn.tooltip_text = "Backpack (%d/%d items)\nTap twice or press Bag in Top HUD to manage gear." % [
+			btn.text = ""
+			if bag_count_badge != null:
+				bag_count_badge.text = str(bag_count)
+				bag_count_badge.visible = bag_count > 0
+			btn.tooltip_text = "Backpack (%d/%d items)\nTap Bag to open inventory and manage gear." % [
 				bag_count,
 				_inventory.max_backpack_size if _inventory != null else 12,
 			]
@@ -146,7 +150,7 @@ func _update_inspector_text() -> Dictionary:
 		return {}
 
 	if selected_index == 5:
-		var bag_note := "Backpack: %d/%d stored (Tap again or Top Bag to open)" % [
+		var bag_note := "Backpack: %d/%d stored (Tap Bag to open inventory)" % [
 			bag_count,
 			_inventory.max_backpack_size if _inventory != null else 12,
 		]

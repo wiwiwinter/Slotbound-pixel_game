@@ -24,6 +24,7 @@ const CODEX_DATA = preload("res://scripts/ui/codex_data.gd")
 @onready var split_right_col: VBoxContainer = %SplitRightCol
 
 @onready var top_hud: TopHud = %TopHud
+@onready var compact_map_view: CompactMapView = %CompactMapView
 @onready var battle_arena: BattleArena = %BattleArena
 @onready var slot_machine_panel: SlotMachinePanel = %SlotMachinePanel
 @onready var bottom_equipment_bar: BottomEquipmentBar = %BottomEquipmentBar
@@ -48,6 +49,7 @@ const CODEX_DATA = preload("res://scripts/ui/codex_data.gd")
 @onready var inventory_modal: InventoryModal = %InventoryModal
 @onready var shop_modal: ShopModal = %ShopModal
 @onready var hub_modal: HubModal = %HubModal
+@onready var dungeon_map_view: DungeonMapView = %DungeonMapView
 
 var current_layout_mode: LayoutMode = LayoutMode.PORTRAIT_COMPACT
 var _active_codex_chapter: int = 0
@@ -76,7 +78,8 @@ func _ready() -> void:
 		btn.pressed.connect(func() -> void: _on_progression_choice_pressed(idx))
 
 	top_hud.guide_requested.connect(open_guide)
-	top_hud.inventory_requested.connect(func() -> void: open_inventory(5))
+	top_hud.sanctuary_requested.connect(_on_top_hud_sanctuary_requested)
+	top_hud.settings_requested.connect(func() -> void: settings_menu_requested.emit())
 	anim_speed_button.pressed.connect(_on_cycle_anim_speed)
 	shake_toggle_button.pressed.connect(_on_toggle_screen_shake)
 	music_toggle_button.pressed.connect(_on_toggle_music)
@@ -144,7 +147,10 @@ func _ready() -> void:
 	combat_controller.battle_ended.connect(_on_battle_ended)
 
 	progression_controller.run_started.connect(_on_run_started)
+	progression_controller.map_updated.connect(_on_progression_map_updated)
 	progression_controller.encounter_activated.connect(_on_encounter_activated)
+	compact_map_view.expand_map_requested.connect(func() -> void: open_full_map(false))
+	dungeon_map_view.encounter_entered.connect(_on_map_encounter_entered)
 	progression_controller.merchant_shop_opened.connect(_on_merchant_shop_opened)
 	progression_controller.modal_choices_ready.connect(_on_modal_choices_ready)
 	progression_controller.run_defeated.connect(_on_run_defeated)
@@ -183,7 +189,10 @@ func set_progression_enabled(enabled: bool) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
-		if hub_modal.visible:
+		if dungeon_map_view.visible and dungeon_map_view.close_map_button.visible:
+			dungeon_map_view.close_map()
+			get_viewport().set_input_as_handled()
+		elif hub_modal.visible:
 			hub_modal.close_hub()
 			get_viewport().set_input_as_handled()
 		elif shop_modal.visible:
@@ -215,7 +224,10 @@ func open_inventory(preferred_slot: int = 0) -> void:
 
 func _on_inventory_modal_closed() -> void:
 	_sync_hud_and_arena()
-	top_hud.bag_button.grab_focus()
+	if bottom_equipment_bar.slot_buttons.size() > 5:
+		bottom_equipment_bar.slot_buttons[5].grab_focus()
+	else:
+		slot_machine_panel.spin_button.grab_focus()
 
 
 func _on_inventory_action_performed(feedback_text: String) -> void:
@@ -225,7 +237,12 @@ func _on_inventory_action_performed(feedback_text: String) -> void:
 	_sync_hud_and_arena()
 
 
-func _on_item_consumed(_item: ItemData, summary_text: String) -> void:
+func _on_item_consumed(item: ItemData, summary_text: String) -> void:
+	if item != null:
+		if item.use_hold_charges > 0:
+			slot_machine_panel.grant_bonus_holds(item.use_hold_charges)
+		if item.use_reroll_charges > 0:
+			slot_machine_panel.grant_bonus_rerolls(item.use_reroll_charges)
 	slot_machine_panel.sfx_hooks.play_cue(&"combat_heal")
 	battle_arena.set_combat_banner(summary_text)
 	_sync_hud_and_arena()
@@ -242,6 +259,13 @@ func close_guide() -> void:
 	guide_overlay.visible = false
 	top_hud.guide_button.grab_focus()
 	guide_closed.emit()
+
+
+func _on_top_hud_sanctuary_requested() -> void:
+	# Do not interrupt an active reel spin; open Sanctuary safely as a non-destructive overlay.
+	if slot_machine_panel != null and slot_machine_panel.is_spinning:
+		return
+	open_hub()
 
 
 func open_hub() -> void:
@@ -340,11 +364,38 @@ func toggle_sfx_muted() -> bool:
 	return sfx.muted
 
 
+func cycle_master_volume() -> int:
+	var levels := [100, 75, 50, 25]
+	var cur := save_manager.saved_master_volume_pct if save_manager != null else 100
+	var idx := levels.find(cur)
+	var next_pct: int = levels[(idx + 1) % levels.size()]
+	if save_manager != null:
+		save_manager.saved_master_volume_pct = next_pct
+		if save_manager.auto_save_enabled:
+			save_manager.save_meta_profile()
+	if AudioServer.get_bus_count() > 0:
+		AudioServer.set_bus_volume_db(0, linear_to_db(float(next_pct) / 100.0))
+	slot_machine_panel.sfx_hooks.play_cue(&"reel_tick", 1.0)
+	return next_pct
+
+
+func toggle_damage_numbers() -> bool:
+	battle_arena.show_damage_numbers = not battle_arena.show_damage_numbers
+	if save_manager != null:
+		save_manager.saved_show_damage_numbers = battle_arena.show_damage_numbers
+		if save_manager.auto_save_enabled:
+			save_manager.save_meta_profile()
+	slot_machine_panel.sfx_hooks.play_cue(&"reel_tick", 1.0)
+	return battle_arena.show_damage_numbers
+
+
 func get_settings_state() -> Dictionary:
 	return {
 		"music_muted": bgm_player.muted if bgm_player != null else false,
 		"sfx_muted": slot_machine_panel.sfx_hooks.muted if slot_machine_panel != null else false,
+		"master_volume_pct": save_manager.saved_master_volume_pct if save_manager != null else 100,
 		"speed_label": SPEED_LABELS[_speed_index],
+		"show_damage_numbers": battle_arena.show_damage_numbers,
 		"reduced_shake": battle_arena.reduced_screen_shake,
 		"haptics_enabled": HapticsHelper.enabled,
 		"has_run_save": save_manager.has_saved_run() if save_manager != null else false,
@@ -528,6 +579,9 @@ func _on_modal_choices_ready(
 	if first_focus_btn != null:
 		first_focus_btn.grab_focus()
 
+	if step == RunProgressionController.RunStep.PATH_SELECTION and progression_controller.current_map != null and progression_controller.stage_index > 1:
+		dungeon_map_view.open_map(progression_controller.current_map, true, false)
+
 	if step == RunProgressionController.RunStep.REWARD_SELECTION:
 		slot_machine_panel.sfx_hooks.play_cue(&"battle_victory")
 
@@ -557,7 +611,27 @@ func _resolve_progression_choice_icon(label_text: String) -> Texture2D:
 	return UIDesignSystem.get_ui_icon(&"upgrade")
 
 
+func open_full_map(selectable: bool = false) -> void:
+	if progression_controller == null or progression_controller.current_map == null:
+		return
+	dungeon_map_view.open_map(progression_controller.current_map, selectable, not selectable)
+
+
+func _on_progression_map_updated(map_data: DungeonMapData) -> void:
+	if compact_map_view != null:
+		compact_map_view.bind_map(map_data)
+
+
+func _on_map_encounter_entered(map_node: DungeonMapNode) -> void:
+	if map_node == null:
+		return
+	outcome_overlay.visible = false
+	dungeon_map_view.visible = false
+	progression_controller.select_map_node(map_node.node_id, combat_controller.player_state)
+
+
 func _on_progression_choice_pressed(option_index: int) -> void:
+	dungeon_map_view.visible = false
 	slot_machine_panel.sfx_hooks.play_cue(&"win_pair")
 	progression_controller.choose_modal_option(
 		option_index,
@@ -926,6 +1000,7 @@ func _apply_layout_mode(mode: LayoutMode, viewport_w: float) -> void:
 			_reparent_control(slot_machine_panel, split_left_col)
 			_reparent_control(bottom_equipment_bar, split_left_col)
 			_reparent_control(top_hud, split_right_col)
+			_reparent_control(compact_map_view, split_right_col)
 			_reparent_control(battle_arena, split_right_col)
 		portrait_stack.visible = false
 		split_row.visible = true
@@ -936,6 +1011,7 @@ func _apply_layout_mode(mode: LayoutMode, viewport_w: float) -> void:
 		_set_margins(side_pad, top_pad, side_pad, bottom_pad)
 		if top_hud.get_parent() != portrait_stack:
 			_reparent_control(top_hud, portrait_stack)
+			_reparent_control(compact_map_view, portrait_stack)
 			_reparent_control(battle_arena, portrait_stack)
 			_reparent_control(slot_machine_panel, portrait_stack)
 			_reparent_control(bottom_equipment_bar, portrait_stack)

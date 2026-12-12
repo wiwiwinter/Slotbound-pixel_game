@@ -2,6 +2,7 @@ class_name RunProgressionController
 extends Node
 
 signal run_started(floor_num: int, stage_idx: int, total_stages: int)
+signal map_updated(map_data: DungeonMapData)
 signal encounter_activated(encounter: EncounterNodeData)
 signal merchant_shop_opened(encounter: EncounterNodeData)
 signal modal_choices_ready(step: int, title: String, body: String, button_entries: Array)
@@ -22,6 +23,7 @@ var heat_level: int = 0
 var active_class_id: String = "ironclad"
 var is_daily_run: bool = false
 var current_encounter: EncounterNodeData = null
+var current_map: DungeonMapData = null
 
 var _pending_options: Array = []
 var _pending_path_nodes: Array[EncounterNodeData] = []
@@ -88,7 +90,12 @@ func start_new_run(
 		_save_manager.apply_meta_bonuses_to_new_run(player, prob_config)
 
 	run_started.emit(floor_number, stage_index, stages_per_floor)
-	var opening := generator.create_opening_encounter(
+	current_map = DungeonMapManager.generate_floor_map(
+		floor_number, stages_per_floor, rng, generator, use_default_vanguard
+	)
+	map_updated.emit(current_map)
+	var start_node := current_map.get_current_node()
+	var opening := start_node.encounter_data if (start_node != null and start_node.encounter_data != null) else generator.create_opening_encounter(
 		floor_number, stages_per_floor, rng, use_default_vanguard
 	)
 	_enter_encounter(opening, player)
@@ -171,10 +178,32 @@ func choose_modal_option(
 		if option_index < 0 or option_index >= _pending_path_nodes.size():
 			return ""
 		var target_node := _pending_path_nodes[option_index]
+		if current_map != null and target_node.stage_index > 1:
+			var avail := current_map.get_available_nodes()
+			if option_index < avail.size():
+				var adv := DungeonMapManager.advance_to_node(current_map, avail[option_index].node_id)
+				if adv != null:
+					map_updated.emit(current_map)
+					if adv.encounter_data != null:
+						target_node = adv.encounter_data
 		_enter_encounter(target_node, player)
 		return target_node.title
 
 	return ""
+
+
+func select_map_node(node_id: String, player: CombatantState) -> String:
+	if current_map == null or not current_map.can_select_node(node_id):
+		return ""
+	var adv := DungeonMapManager.advance_to_node(current_map, node_id)
+	if adv == null:
+		return ""
+	DungeonMapManager.rebuild_missing_encounters(current_map, rng, generator)
+	map_updated.emit(current_map)
+	if adv.encounter_data != null:
+		_enter_encounter(adv.encounter_data, player)
+		return adv.encounter_data.title
+	return adv.title
 
 
 func finish_merchant_visit(summary_note: String, player: CombatantState) -> void:
@@ -195,12 +224,26 @@ func _advance_to_path_selection(last_effect_note: String, player: CombatantState
 		if player != null:
 			# Grant a modest floor-clear recovery before entering the deeper floor.
 			player.heal(maxi(8, roundi(float(player.max_hp) * 0.20)))
+		current_map = DungeonMapManager.generate_floor_map(
+			floor_number, stages_per_floor, rng, generator, false
+		)
+		map_updated.emit(current_map)
+		var opening_node := current_map.get_current_node()
+		if opening_node != null and opening_node.encounter_data != null:
+			_pending_path_nodes = [opening_node.encounter_data]
+		else:
+			_pending_path_nodes = generator.generate_stage_choices(floor_number, stage_index, stages_per_floor, rng, 2)
 	else:
 		stage_index = mini(stages_per_floor, stage_index + 1)
-
-	_pending_path_nodes = generator.generate_stage_choices(
-		floor_number, stage_index, stages_per_floor, rng, 2
-	)
+		_pending_path_nodes.clear()
+		if current_map != null:
+			for mnode in current_map.get_available_nodes():
+				if mnode.encounter_data != null:
+					_pending_path_nodes.append(mnode.encounter_data)
+		if _pending_path_nodes.is_empty():
+			_pending_path_nodes = generator.generate_stage_choices(
+				floor_number, stage_index, stages_per_floor, rng, 2
+			)
 	step = RunStep.PATH_SELECTION
 
 	var title := "Floor %d - Stage %d/%d" % [floor_number, stage_index, stages_per_floor]

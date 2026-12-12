@@ -34,7 +34,7 @@ func _run_all_tests() -> void:
 func _test_item_catalog_and_rarities() -> void:
 	var catalog := ItemCatalog.new()
 	var all := catalog.get_all_items()
-	_assert_cond(all.size() == 13, "Expected 13 catalog items, got %d" % all.size())
+	_assert_cond(all.size() == 30, "Expected 30 catalog items, got %d" % all.size())
 
 	var seen_cats: Dictionary = {}
 	var seen_rarities: Dictionary = {}
@@ -58,6 +58,7 @@ func _test_item_catalog_and_rarities() -> void:
 		ItemData.Rarity.UNCOMMON,
 		ItemData.Rarity.RARE,
 		ItemData.Rarity.EPIC,
+		ItemData.Rarity.LEGENDARY,
 	]:
 		_assert_cond(seen_rarities.has(rar), "Catalog missing Rarity %d" % rar)
 
@@ -67,7 +68,7 @@ func _test_item_catalog_and_rarities() -> void:
 		var boss_drop := catalog.roll_loot_item(rng, ItemData.Rarity.RARE, true)
 		_assert_cond(boss_drop != null and boss_drop.rarity >= ItemData.Rarity.RARE, "Boss loot roll must respect RARE minimum")
 
-	evidence.append("ItemCatalog -> verified 13 items across all 4 categories, all 4 rarity tiers, icons, descriptions, and rarity-filtered drops")
+	evidence.append("ItemCatalog -> verified 30 items across all 4 categories, all 5 rarity tiers (incl. Legendary), icons, descriptions, and rarity-filtered drops")
 
 
 func _test_equipment_stats_probabilities_and_consumables() -> void:
@@ -154,12 +155,13 @@ func _test_live_inventory_ui_and_loot_drops() -> void:
 	var modal := bs.inventory_modal
 	var cfg := bs.slot_machine_panel.probability_config
 
-	_assert_cond(bs.top_hud.bag_button.size.x >= 44.0 and bs.top_hud.bag_button.size.y >= 44.0, "TopHud BagButton must be >=44x44")
+	var bag_btn := bs.bottom_equipment_bar.slot_buttons[5]
+	_assert_cond(bag_btn.size.x >= 44.0 and bag_btn.size.y >= 44.0, "Bottom Bag button must be >=44x44")
 
-	# 1. Open InventoryModal via TopHud BagButton
-	bs.top_hud.bag_button.pressed.emit()
+	# 1. Open InventoryModal via Bottom Equipment Bar Bag button
+	bag_btn.pressed.emit()
 	await process_frame
-	_assert_cond(modal.visible, "BagButton must open InventoryModal")
+	_assert_cond(modal.visible, "Bottom Bag button must open InventoryModal")
 	_check_inventory_modal_bounds(modal)
 
 	# 2. Starter Copper Coin Charm is in Backpack index 0; verify tooltip and click Equip!
@@ -182,6 +184,29 @@ func _test_live_inventory_ui_and_loot_drops() -> void:
 	await process_frame
 	_assert_cond(bs.combat_controller.player_state.current_hp == 50 and bs.top_hud.hp_label.text == "50/50", "Using Crimson Vial in UI must heal player back to 50/50 on TopHud")
 	evidence.append("Live Consumable Use -> used Crimson Vial from InventoryModal and synced TopHud to 50/50 HP")
+
+	# 3b. Verify new tactical consumables (Purifying Herbs cleanse + Loaded Casino Token Hold/Reroll)
+	bs.combat_controller.player_state.add_status(&"poison", 2)
+	bs.combat_controller.player_state.add_status(&"bleed", 1)
+	var herbs := inv.catalog.get_item(&"purifying_herbs")
+	inv.add_item(herbs)
+	inv.use_backpack_consumable(inv.backpack.size() - 1)
+	await process_frame
+	_assert_cond(
+		bs.combat_controller.player_state.get_status(&"poison") == 0 and bs.combat_controller.player_state.get_status(&"bleed") == 0,
+		"Purifying Herbs must cleanse up to 2 negative statuses"
+	)
+	var holds_before := bs.slot_machine_panel.hold_charges
+	var rerolls_before := bs.slot_machine_panel.reroll_charges
+	var token := inv.catalog.get_item(&"loaded_token")
+	inv.add_item(token)
+	inv.use_backpack_consumable(inv.backpack.size() - 1)
+	await process_frame
+	_assert_cond(
+		bs.slot_machine_panel.hold_charges == holds_before + 1 and bs.slot_machine_panel.reroll_charges == rerolls_before + 2,
+		"Loaded Casino Token must grant +1 Hold and +2 Rerolls live in battle"
+	)
+	evidence.append("Tactical Consumables -> verified Purifying Herbs cleanse (Poison+Bleed) and Loaded Casino Token (+1 Hold, +2 Rerolls)")
 
 	# 4. Close InventoryModal with Escape (ui_cancel)
 	var esc := InputEventAction.new()

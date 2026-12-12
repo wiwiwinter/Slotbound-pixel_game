@@ -37,7 +37,9 @@ func _connect_menu_and_settings() -> void:
 
 	settings_modal.music_toggle_requested.connect(_on_settings_toggle_music)
 	settings_modal.sfx_toggle_requested.connect(_on_settings_toggle_sfx)
+	settings_modal.master_vol_cycle_requested.connect(_on_settings_cycle_master_vol)
 	settings_modal.speed_cycle_requested.connect(_on_settings_cycle_speed)
+	settings_modal.damage_numbers_toggle_requested.connect(_on_settings_toggle_dmg_nums)
 	settings_modal.shake_toggle_requested.connect(_on_settings_toggle_shake)
 	settings_modal.haptics_toggle_requested.connect(_on_settings_toggle_haptics)
 	settings_modal.clear_run_save_requested.connect(_on_settings_clear_save)
@@ -185,6 +187,16 @@ func _on_settings_cycle_speed() -> void:
 	settings_modal.sync_labels(battle_screen.get_settings_state())
 
 
+func _on_settings_cycle_master_vol() -> void:
+	battle_screen.cycle_master_volume()
+	settings_modal.sync_labels(battle_screen.get_settings_state())
+
+
+func _on_settings_toggle_dmg_nums() -> void:
+	battle_screen.toggle_damage_numbers()
+	settings_modal.sync_labels(battle_screen.get_settings_state())
+
+
 func _on_settings_toggle_shake() -> void:
 	battle_screen._on_toggle_screen_shake()
 	settings_modal.sync_labels(battle_screen.get_settings_state())
@@ -244,6 +256,8 @@ func _handle_android_back() -> void:
 	elif character_select_modal.visible:
 		character_select_modal.close_modal()
 		open_main_menu()
+	elif battle_screen.dungeon_map_view.visible and battle_screen.dungeon_map_view.close_map_button.visible:
+		battle_screen.dungeon_map_view.close_map()
 	elif battle_screen.hub_modal.visible:
 		battle_screen.hub_modal.close_hub()
 	elif battle_screen.shop_modal.visible:

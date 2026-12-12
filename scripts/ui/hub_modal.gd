@@ -120,6 +120,21 @@ func refresh_view() -> void:
 	if sheet != null and _hall_animator != null:
 		_hall_animator.set_sprite_sheet(sheet, 4)
 
+	# Show live affordable upgrade/unlock indicators on Sanctuary facility tabs.
+	var avail_upgs := 0
+	var avail_unlocks := 0
+	if _save_manager != null:
+		for def in SaveManager.UPGRADE_DEFS:
+			var uid := String(def["id"])
+			if not _save_manager.is_upgrade_maxed(uid) and _save_manager.soul_shards >= _save_manager.get_upgrade_cost(uid):
+				avail_upgs += 1
+		for def in SaveManager.UNLOCKABLE_EQUIPMENT:
+			var iid := String(def["item_id"])
+			if not _save_manager.is_equipment_unlocked(iid) and _save_manager.soul_shards >= int(def["cost"]):
+				avail_unlocks += 1
+	upgrades_tab_button.text = ("Altar (%d!)" % avail_upgs) if avail_upgs > 0 else "Altar"
+	unlocks_tab_button.text = ("Smith (%d!)" % avail_unlocks) if avail_unlocks > 0 else "Smith"
+
 	match active_tab:
 		HubTab.UPGRADES:
 			facility_hint_label.text = "Fortune Altar: Permanent stat & reel blessings."
@@ -201,13 +216,21 @@ func _rebuild_list() -> void:
 			btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			btn.icon = item_res.icon if (item_res != null and item_res.icon != null) else UIDesignSystem.get_ui_icon(&"forge")
 			btn.add_theme_font_size_override("font_size", 10)
-			btn.text = "%s - %s\n%s" % [
+			var rarity_tag := ("[%s] " % item_res.get_rarity_name()) if item_res != null else ""
+			var stats_line := item_res.format_stat_summary() if item_res != null else String(def["desc"])
+			btn.text = "%s%s - %s\n%s" % [
+				rarity_tag,
 				String(def["title"]),
 				"UNLOCKED" if unlocked else ("%d Shards" % cost),
-				String(def["desc"]),
+				stats_line,
 			]
+			btn.tooltip_text = item_res.format_full_tooltip() if item_res != null else String(def["desc"])
 			btn.disabled = unlocked or _save_manager.soul_shards < cost
-			UIDesignSystem.style_button(btn, &"selected" if unlocked else &"stone")
+			var is_legendary := item_res != null and item_res.rarity == ItemData.Rarity.LEGENDARY
+			UIDesignSystem.style_button(btn, &"selected" if unlocked else (&"amber" if is_legendary and not btn.disabled else &"stone"))
+			if is_legendary and not unlocked:
+				btn.add_theme_color_override("font_color", Color("#FFAE38"))
+				btn.add_theme_color_override("font_disabled_color", Color("#B5844A"))
 			btn.pressed.connect(func() -> void: _on_unlock_item(iid))
 			content_list.add_child(btn)
 			_item_buttons.append(btn)

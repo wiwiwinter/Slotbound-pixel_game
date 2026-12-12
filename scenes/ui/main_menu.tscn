@@ -16,14 +16,43 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_script")
 
-[node name="BackdropColor" type="ColorRect" parent="."]
+[node name="FullBackdrop" type="TextureRect" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.0862745, 0.0666667, 0.105882, 1)
+texture_filter = 1
+texture = ExtResource("2_bg")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="AtmosphereVignette" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.07, 0.05, 0.11, 0.62)
+
+[node name="EmberParticles" type="CPUParticles2D" parent="."]
+unique_name_in_owner = true
+position = Vector2(180, 560)
+amount = 20
+lifetime = 4.2
+preprocess = 1.5
+emission_shape = 3
+emission_rect_extents = Vector2(170, 60)
+direction = Vector2(0, -1)
+spread = 22.0
+gravity = Vector2(0, -14)
+initial_velocity_min = 12.0
+initial_velocity_max = 30.0
+scale_amount_min = 2.0
+scale_amount_max = 4.0
+color = Color(0.960784, 0.72549, 0.258824, 0.78)
 
 [node name="Center" type="CenterContainer" parent="."]
 layout_mode = 1
@@ -40,11 +69,11 @@ layout_mode = 2
 
 [node name="MenuVBox" type="VBoxContainer" parent="Center/MenuCard"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 9
 
 [node name="HeroBanner" type="PanelContainer" parent="Center/MenuCard/MenuVBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 140)
+custom_minimum_size = Vector2(0, 146)
 clip_contents = true
 layout_mode = 2
 
@@ -57,7 +86,7 @@ stretch_mode = 6
 
 [node name="BannerTint" type="ColorRect" parent="Center/MenuCard/MenuVBox/HeroBanner"]
 layout_mode = 2
-color = Color(0.06, 0.04, 0.10, 0.16)
+color = Color(0.06, 0.04, 0.10, 0.18)
 
 [node name="BannerVBox" type="VBoxContainer" parent="Center/MenuCard/MenuVBox/HeroBanner"]
 layout_mode = 2
@@ -67,7 +96,7 @@ alignment = 2
 [node name="TitleLabel" type="Label" parent="Center/MenuCard/MenuVBox/HeroBanner/BannerVBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 26
+theme_override_font_sizes/font_size = 28
 text = "SLOTBOUND"
 horizontal_alignment = 1
 
@@ -80,7 +109,7 @@ horizontal_alignment = 1
 
 [node name="CrestRow" type="HBoxContainer" parent="Center/MenuCard/MenuVBox/HeroBanner/BannerVBox"]
 layout_mode = 2
-theme_override_constants/separation = 26
+theme_override_constants/separation = 28
 alignment = 1
 
 [node name="HeroPreview" type="TextureRect" parent="Center/MenuCard/MenuVBox/HeroBanner/BannerVBox/CrestRow"]
@@ -125,11 +154,11 @@ text = "Continue Run"
 
 [node name="PlayButton" type="Button" parent="Center/MenuCard/MenuVBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(280, 52)
+custom_minimum_size = Vector2(280, 50)
 layout_mode = 2
 focus_mode = 2
 theme_override_font_sizes/font_size = 15
-text = "PLAY NEW RUN"
+text = "NEW RUN"
 
 [node name="FeatureRow" type="HBoxContainer" parent="Center/MenuCard/MenuVBox"]
 layout_mode = 2
@@ -137,7 +166,7 @@ theme_override_constants/separation = 8
 
 [node name="SelectHeroButton" type="Button" parent="Center/MenuCard/MenuVBox/FeatureRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(130, 48)
+custom_minimum_size = Vector2(130, 46)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 2
@@ -146,7 +175,7 @@ text = "Heroes"
 
 [node name="HubButton" type="Button" parent="Center/MenuCard/MenuVBox/FeatureRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(130, 48)
+custom_minimum_size = Vector2(130, 46)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 2
@@ -159,7 +188,7 @@ layout_mode = 2
 
 [node name="ModeVBox" type="VBoxContainer" parent="Center/MenuCard/MenuVBox/MetaSummaryPanel"]
 layout_mode = 2
-theme_override_constants/separation = 5
+theme_override_constants/separation = 4
 
 [node name="ClassModeRow" type="HBoxContainer" parent="Center/MenuCard/MenuVBox/MetaSummaryPanel/ModeVBox"]
 layout_mode = 2
@@ -233,11 +262,11 @@ layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 2
 theme_override_font_sizes/font_size = 11
-text = "Quit"
+text = "Exit"
 
 [node name="VersionLabel" type="Label" parent="Center/MenuCard/MenuVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 9
-text = "v1.1.0  |  Portrait Mobile"
+text = "v1.3.0  |  Portrait Mobile"
 horizontal_alignment = 1

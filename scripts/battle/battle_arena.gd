@@ -40,6 +40,7 @@ const SPRITE_SCALE := 2
 
 var current_state: ViewState = ViewState.READY
 var reduced_screen_shake: bool = false
+var show_damage_numbers: bool = true
 var animation_speed_scale: float = 1.0
 var player_animator: CombatantAnimator
 var enemy_animator: CombatantAnimator
@@ -327,7 +328,7 @@ func spawn_damage_number(
 	style: DamageNumber.Style = DamageNumber.Style.NORMAL,
 	lane_index: int = 0
 ) -> DamageNumber:
-	if vfx_layer == null or not is_inside_tree():
+	if not show_damage_numbers or vfx_layer == null or not is_inside_tree():
 		return null
 	var num := DAMAGE_NUMBER_SCENE.instantiate() as DamageNumber
 	vfx_layer.add_child(num)

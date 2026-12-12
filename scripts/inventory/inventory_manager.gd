@@ -167,6 +167,13 @@ func _apply_consumable_effects(item: ItemData) -> String:
 	if item.use_bonus_crit > 0.0:
 		_player.add_bonus_crit(item.use_bonus_crit)
 		parts.append("+%d%% Next Crit" % roundi(item.use_bonus_crit * 100.0))
+	if item.use_cleanse_debuffs > 0:
+		var cleared := _player.cleanse_negative_status(item.use_cleanse_debuffs)
+		parts.append("Cleansed %d" % cleared if cleared > 0 else "Purified")
+	if item.use_hold_charges > 0:
+		parts.append("+%d Hold" % item.use_hold_charges)
+	if item.use_reroll_charges > 0:
+		parts.append("+%d Reroll" % item.use_reroll_charges)
 
 	var detail := ", ".join(parts) if not parts.is_empty() else "Activated"
 	return "Used %s (%s)" % [item.display_name, detail]

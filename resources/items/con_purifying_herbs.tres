@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/items/con_purifying_herbs.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_script")
+item_id = &"purifying_herbs"
+display_name = "Purifying Herbs"
+category = 3
+rarity = 0
+icon = ExtResource("2_icon")
+description = "Fragrant apothecary bundle that restores 14 HP and cleanses up to 2 negative statuses."
+bonus_attack = 0
+bonus_defense = 0
+bonus_max_hp = 0
+bonus_heal_power = 0
+bonus_crit_chance = 0.0
+symbol_weight_bonuses = {}
+use_heal = 14
+use_block = 0
+use_bonus_crit = 0.0
+use_cleanse_debuffs = 2
+use_hold_charges = 0
+use_reroll_charges = 0
+gold_value = 16

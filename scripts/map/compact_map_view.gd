@@ -1,0 +1,121 @@
+extends PanelContainer
+class_name CompactMapView
+
+signal expand_map_requested
+
+@onready var floor_tag: Label = %CompactFloorTag
+@onready var nodes_row: HBoxContainer = %CompactNodesRow
+@onready var expand_hint: Label = %CompactExpandHint
+
+var _current_map: DungeonMapData = null
+
+
+func _ready() -> void:
+	UIDesignSystem.style_recessed_box(self, UIPalette.BORDER_IRON_LIGHT, 6, 2)
+	floor_tag.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+	expand_hint.add_theme_color_override("font_color", UIPalette.TEXT_MANA)
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	tooltip_text = "Tap to open the full 2D Dungeon Map"
+
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		HapticsHelper.tap()
+		expand_map_requested.emit()
+		accept_event()
+
+
+func bind_map(map_data: DungeonMapData) -> void:
+	_current_map = map_data
+	_rebuild_strip()
+
+
+func _rebuild_strip() -> void:
+	for child in nodes_row.get_children():
+		nodes_row.remove_child(child)
+		child.queue_free()
+
+	if _current_map == null:
+		floor_tag.text = "F1 Map"
+		return
+
+	floor_tag.text = "F%d" % _current_map.floor_number
+	var cur := _current_map.get_current_node()
+	var cur_row := cur.row if cur != null else 0
+
+	for r in range(_current_map.total_rows):
+		if r > 0:
+			var dash := ColorRect.new()
+			dash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			dash.custom_minimum_size = Vector2(8, 2)
+			dash.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			dash.color = UIPalette.FOCUS_GOLD if r <= cur_row else Color("#54465E")
+			nodes_row.add_child(dash)
+
+		var pill := PanelContainer.new()
+		pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var is_boss := r == _current_map.total_rows - 1
+		var is_cur := r == cur_row
+		var is_done := r < cur_row
+		var is_next := r == cur_row + 1
+
+		var bg := Color("#1E1826")
+		var border := Color("#4B3F57")
+		if is_cur:
+			bg = Color("#593B22")
+			border = UIPalette.FOCUS_GOLD
+		elif is_done:
+			bg = Color("#2C2434")
+			border = Color("#8C7654")
+		elif is_next:
+			bg = Color("#3A2E46")
+			border = UIPalette.TEXT_GOLD
+		elif is_boss:
+			bg = Color("#4D1A20")
+			border = UIPalette.ACCENT_CRIMSON_HOVER
+
+		pill.add_theme_stylebox_override("panel", UIPalette.make_pixel_box(bg, border, 1, 2, 2, 1))
+		var ic := TextureRect.new()
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ic.custom_minimum_size = Vector2(14, 14)
+		ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.texture = _pick_row_icon(r, is_boss, is_cur, cur)
+		if is_done:
+			ic.modulate = Color(0.75, 0.72, 0.68, 0.75)
+		elif not is_cur and not is_next and not is_boss:
+			ic.modulate = Color(0.65, 0.65, 0.70, 0.75)
+		pill.add_child(ic)
+		nodes_row.add_child(pill)
+
+
+func _pick_row_icon(row_idx: int, is_boss: bool, is_cur: bool, cur_node: DungeonMapNode) -> Texture2D:
+	if is_boss:
+		return UIDesignSystem.get_ui_icon(&"boss")
+	if is_cur and cur_node != null:
+		return _icon_for_type(cur_node.encounter_type)
+	if row_idx < _current_map.rows.size():
+		var row_ids: Array = _current_map.rows[row_idx]
+		# Prefer visited node icon for completed rows, otherwise first node in row
+		for nid in row_ids:
+			if _current_map.visited_node_ids.has(String(nid)):
+				var vn := _current_map.get_node(String(nid))
+				if vn != null:
+					return _icon_for_type(vn.encounter_type)
+		if not row_ids.is_empty():
+			var fn := _current_map.get_node(String(row_ids[0]))
+			if fn != null:
+				return _icon_for_type(fn.encounter_type)
+	return UIDesignSystem.get_ui_icon(&"normal")
+
+
+func _icon_for_type(et: EncounterNodeData.EncounterType) -> Texture2D:
+	match et:
+		EncounterNodeData.EncounterType.ELITE: return UIDesignSystem.get_ui_icon(&"elite")
+		EncounterNodeData.EncounterType.BOSS: return UIDesignSystem.get_ui_icon(&"boss")
+		EncounterNodeData.EncounterType.TREASURE: return UIDesignSystem.get_ui_icon(&"treasure")
+		EncounterNodeData.EncounterType.MERCHANT: return UIDesignSystem.get_ui_icon(&"merchant")
+		EncounterNodeData.EncounterType.REST: return UIDesignSystem.get_ui_icon(&"rest")
+		EncounterNodeData.EncounterType.MYSTERY: return UIDesignSystem.get_ui_icon(&"prism")
+		_: return UIDesignSystem.get_ui_icon(&"normal")

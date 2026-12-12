@@ -7,7 +7,8 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_skull_small.png" id="6_skull"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_swords.png" id="7_swords"]
 [ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_book.png" id="8_book"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_bag.png" id="9_bag"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_sanctuary.png" id="9_sanctuary"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/icon_settings_gear.png" id="10_gear"]
 
 [node name="TopHud" type="PanelContainer"]
 custom_minimum_size = Vector2(0, 50)
@@ -18,18 +19,18 @@ script = ExtResource("1_script")
 
 [node name="Row" type="HBoxContainer" parent="."]
 layout_mode = 2
-theme_override_constants/separation = 4
+theme_override_constants/separation = 3
 
 [node name="ScrollBadge" type="PanelContainer" parent="Row"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(44, 48)
+custom_minimum_size = Vector2(36, 48)
 layout_mode = 2
 tooltip_text = "Current dungeon floor"
 
 [node name="FloorLabel" type="Label" parent="Row/ScrollBadge"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 10
+theme_override_font_sizes/font_size = 9
 text = "FLOOR
 1"
 horizontal_alignment = 1
@@ -76,7 +77,7 @@ text = "HP"
 
 [node name="HudHpBar" type="ProgressBar" parent="Row/StripPanel/StatsBox/HpRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(40, 8)
+custom_minimum_size = Vector2(28, 8)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
@@ -92,7 +93,7 @@ text = "50/50"
 
 [node name="TopStats" type="HBoxContainer" parent="Row/StripPanel/StatsBox"]
 layout_mode = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 4
 
 [node name="GoldGroup" type="HBoxContainer" parent="Row/StripPanel/StatsBox/TopStats"]
 layout_mode = 2
@@ -152,7 +153,7 @@ clip_text = true
 
 [node name="BottomStats" type="HBoxContainer" parent="Row/StripPanel/StatsBox"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 4
 
 [node name="WaveGroup" type="HBoxContainer" parent="Row/StripPanel/StatsBox/BottomStats"]
 layout_mode = 2
@@ -197,26 +198,43 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 10
 text = "Boss in 7"
 
-[node name="BagButton" type="Button" parent="Row"]
+[node name="NavRow" type="HBoxContainer" parent="Row"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(44, 48)
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="SanctuaryButton" type="Button" parent="Row/NavRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(62, 48)
 layout_mode = 2
 focus_mode = 2
-tooltip_text = "Open Inventory, Equipment and Relics"
-theme_override_font_sizes/font_size = 9
-text = "Bag"
-icon = ExtResource("9_bag")
+tooltip_text = "Sanctuary: Blacksmith, Relic Shrine, Fortune Altar & Character Hall"
+theme_override_font_sizes/font_size = 8
+text = "Sanctuary"
+icon = ExtResource("9_sanctuary")
 icon_alignment = 1
 vertical_icon_alignment = 0
 
-[node name="GuideButton" type="Button" parent="Row"]
+[node name="GuideButton" type="Button" parent="Row/NavRow"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(44, 48)
 layout_mode = 2
 focus_mode = 2
-tooltip_text = "Open Symbol Guide and rules"
-theme_override_font_sizes/font_size = 9
-text = "Help"
+tooltip_text = "Guide: Open Codex, Symbol Guide & Combat Rules"
+theme_override_font_sizes/font_size = 8
+text = "Guide"
 icon = ExtResource("8_book")
+icon_alignment = 1
+vertical_icon_alignment = 0
+
+[node name="SettingsButton" type="Button" parent="Row/NavRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(44, 48)
+layout_mode = 2
+focus_mode = 2
+tooltip_text = "Settings: Audio, Speed, Accessibility & Pause"
+theme_override_font_sizes/font_size = 8
+text = "Set"
+icon = ExtResource("10_gear")
 icon_alignment = 1
 vertical_icon_alignment = 0

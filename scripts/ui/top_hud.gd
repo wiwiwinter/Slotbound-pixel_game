@@ -2,7 +2,8 @@ extends PanelContainer
 class_name TopHud
 
 signal guide_requested
-signal inventory_requested
+signal sanctuary_requested
+signal settings_requested
 
 enum ViewState { LOADING, READY, EMPTY, ERROR }
 
@@ -22,8 +23,9 @@ const HP_FILL_LOW := Color("#B83535")
 @onready var stats_box: VBoxContainer = %StatsBox
 @onready var scroll_badge: PanelContainer = %ScrollBadge
 @onready var strip_panel: PanelContainer = %StripPanel
-@onready var bag_button: Button = %BagButton
+@onready var sanctuary_button: Button = %SanctuaryButton
 @onready var guide_button: Button = %GuideButton
+@onready var settings_button: Button = %SettingsButton
 
 var current_state: ViewState = ViewState.READY
 var luck_points: int = 3
@@ -31,14 +33,23 @@ var _hp_low_style: bool = false
 var _last_gold: int = -1
 var _hp_bar_tween: Tween
 var _gold_pop_tween: Tween
+var _sanctuary_glow_tween: Tween
 
 
 func _ready() -> void:
 	_apply_styles()
-	bag_button.pressed.connect(func() -> void: inventory_requested.emit())
+	sanctuary_button.pressed.connect(func() -> void: sanctuary_requested.emit())
 	guide_button.pressed.connect(_on_guide_pressed)
+	settings_button.pressed.connect(func() -> void: settings_requested.emit())
+	_start_sanctuary_idle_glow()
 	set_prototype_values(1, 0, 50, 50, 0, 3, 1, 8, 7)
 	set_view_state(ViewState.READY)
+
+
+func _exit_tree() -> void:
+	if _sanctuary_glow_tween != null and _sanctuary_glow_tween.is_valid():
+		_sanctuary_glow_tween.kill()
+		_sanctuary_glow_tween = null
 
 
 func _apply_styles() -> void:
@@ -50,12 +61,13 @@ func _apply_styles() -> void:
 	floor_label.add_theme_color_override("font_color", UIPalette.PARCHMENT_INK)
 	strip_panel.add_theme_stylebox_override(
 		"panel",
-		UIDesignSystem.make_3d_pixel_box(UIPalette.BG_HUD, UIPalette.BORDER_IRON_DARK, 6, 3, false)
+		UIDesignSystem.make_3d_pixel_box(UIPalette.BG_HUD, UIPalette.BORDER_IRON_DARK, 4, 3, false)
 	)
-	UIDesignSystem.style_button(bag_button, &"stone")
-	UIDesignSystem.style_button(guide_button, &"stone")
-	UIDesignSystem.attach_press_feedback(bag_button)
-	UIDesignSystem.attach_press_feedback(guide_button)
+	_style_primary_sanctuary_button(sanctuary_button)
+	_style_secondary_nav_button(guide_button, Color("#2E343D"), Color("#8A7F6E"), Color("#D2CBBF"))
+	_style_secondary_nav_button(settings_button, Color("#292434"), Color("#6B7282"), Color("#C6CBD6"))
+	for nav_btn in [sanctuary_button, guide_button, settings_button]:
+		UIDesignSystem.attach_press_feedback(nav_btn)
 	hp_caption.add_theme_color_override("font_color", UIPalette.TEXT_HP)
 	hp_label.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
 	gold_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
@@ -67,6 +79,51 @@ func _apply_styles() -> void:
 		"Row/StripPanel/StatsBox/BottomStats/WaveGroup/WaveCaption",
 	]:
 		(get_node(caption_path) as Label).add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
+
+
+func _style_primary_sanctuary_button(btn: Button) -> void:
+	if btn == null:
+		return
+	var bg := Color("#234D3C")
+	var border := Color("#F5C14B")
+	var norm := UIDesignSystem.make_3d_pixel_box(bg, border, 3, 4, false)
+	var hov := UIDesignSystem.make_3d_pixel_box(bg.lightened(0.16), border.lightened(0.14), 3, 4, false)
+	var prs := UIDesignSystem.make_3d_pixel_box(bg.darkened(0.16), UIPalette.BORDER_IRON_DARK, 3, 4, true)
+	var foc := UIDesignSystem.make_3d_pixel_box(bg.lightened(0.16), UIPalette.FOCUS_GOLD, 3, 4, false)
+	btn.add_theme_stylebox_override("normal", norm)
+	btn.add_theme_stylebox_override("hover", hov)
+	btn.add_theme_stylebox_override("pressed", prs)
+	btn.add_theme_stylebox_override("focus", foc)
+	btn.add_theme_color_override("font_color", Color("#FFF0C2"))
+	btn.add_theme_color_override("font_hover_color", Color.WHITE)
+	btn.add_theme_color_override("font_focus_color", UIPalette.TEXT_GOLD)
+
+
+func _style_secondary_nav_button(btn: Button, bg: Color, border: Color, font_col: Color) -> void:
+	if btn == null:
+		return
+	var norm := UIDesignSystem.make_3d_pixel_box(bg, border, 2, 2, false)
+	var hov := UIDesignSystem.make_3d_pixel_box(bg.lightened(0.12), border.lightened(0.16), 2, 2, false)
+	var prs := UIDesignSystem.make_3d_pixel_box(bg.darkened(0.16), UIPalette.BORDER_IRON_DARK, 2, 2, true)
+	var foc := UIDesignSystem.make_3d_pixel_box(bg.lightened(0.12), UIPalette.FOCUS_GOLD, 2, 2, false)
+	btn.add_theme_stylebox_override("normal", norm)
+	btn.add_theme_stylebox_override("hover", hov)
+	btn.add_theme_stylebox_override("pressed", prs)
+	btn.add_theme_stylebox_override("focus", foc)
+	btn.add_theme_color_override("font_color", font_col)
+	btn.add_theme_color_override("font_hover_color", Color.WHITE)
+	btn.add_theme_color_override("font_focus_color", UIPalette.TEXT_GOLD)
+
+
+func _start_sanctuary_idle_glow() -> void:
+	if sanctuary_button == null or not is_inside_tree():
+		return
+	if _sanctuary_glow_tween != null and _sanctuary_glow_tween.is_valid():
+		_sanctuary_glow_tween.kill()
+	_sanctuary_glow_tween = sanctuary_button.create_tween().set_loops()
+	_sanctuary_glow_tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_sanctuary_glow_tween.tween_property(sanctuary_button, "modulate", Color(1.10, 1.07, 0.94, 1.0), 1.35)
+	_sanctuary_glow_tween.tween_property(sanctuary_button, "modulate", Color.WHITE, 1.35)
 
 
 func _set_hp_fill(is_low: bool) -> void:

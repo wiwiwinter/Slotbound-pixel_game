@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/items/arm_thornmail_hauberk.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_script")
+item_id = &"thornmail_hauberk"
+display_name = "Thornmail Hauberk"
+category = 1
+rarity = 2
+icon = ExtResource("2_icon")
+description = "Barbed plate armor that fortifies Shield spins while adding brutal offensive weight."
+bonus_attack = 2
+bonus_defense = 3
+bonus_max_hp = 10
+bonus_heal_power = 0
+bonus_crit_chance = 0.0
+symbol_weight_bonuses = {
+"shield": 6.0
+}
+use_heal = 0
+use_block = 0
+use_bonus_crit = 0.0
+gold_value = 38

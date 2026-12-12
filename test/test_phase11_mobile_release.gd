@@ -61,8 +61,9 @@ func _run_all_tests() -> void:
 		await process_frame
 		var vp := bs.get_viewport_rect().size
 		var controls: Array[Control] = [
-			bs.top_hud.bag_button,
+			bs.top_hud.sanctuary_button,
 			bs.top_hud.guide_button,
+			bs.top_hud.settings_button,
 			bs.slot_machine_panel.lever_button,
 			bs.slot_machine_panel.spin_button,
 			bs.slot_machine_panel.reroll_button,

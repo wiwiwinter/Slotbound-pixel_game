@@ -23,7 +23,7 @@ grow_vertical = 2
 
 [node name="SettingsCard" type="PanelContainer" parent="Center"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(326, 0)
+custom_minimum_size = Vector2(328, 0)
 layout_mode = 2
 
 [node name="CardVBox" type="VBoxContainer" parent="Center/SettingsCard"]
@@ -31,9 +31,10 @@ layout_mode = 2
 theme_override_constants/separation = 7
 
 [node name="TitleLabel" type="Label" parent="Center/SettingsCard/CardVBox"]
+unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 13
-text = "Settings & Pause Menu"
+theme_override_font_sizes/font_size = 14
+text = "Settings"
 horizontal_alignment = 1
 
 [node name="AudioSectionLabel" type="Label" parent="Center/SettingsCard/CardVBox"]
@@ -44,23 +45,34 @@ text = "Audio"
 
 [node name="AudioRow" type="HBoxContainer" parent="Center/SettingsCard/CardVBox"]
 layout_mode = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 5
 
 [node name="MusicBtn" type="Button" parent="Center/SettingsCard/CardVBox/AudioRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(120, 44)
+custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 2
+theme_override_font_sizes/font_size = 10
 text = "Music: On"
 
 [node name="SfxBtn" type="Button" parent="Center/SettingsCard/CardVBox/AudioRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(120, 44)
+custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 2
+theme_override_font_sizes/font_size = 10
 text = "SFX: On"
+
+[node name="MasterVolBtn" type="Button" parent="Center/SettingsCard/CardVBox/AudioRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "Vol: 100%"
 
 [node name="GameplaySectionLabel" type="Label" parent="Center/SettingsCard/CardVBox"]
 unique_name_in_owner = true
@@ -70,29 +82,42 @@ text = "Gameplay & Accessibility"
 
 [node name="GameplayRow" type="HBoxContainer" parent="Center/SettingsCard/CardVBox"]
 layout_mode = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 5
 
 [node name="SpeedBtn" type="Button" parent="Center/SettingsCard/CardVBox/GameplayRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(90, 44)
+custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 2
 theme_override_font_sizes/font_size = 10
 text = "Speed: 1x"
 
-[node name="ShakeBtn" type="Button" parent="Center/SettingsCard/CardVBox/GameplayRow"]
+[node name="DmgNumBtn" type="Button" parent="Center/SettingsCard/CardVBox/GameplayRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(90, 44)
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "Dmg: On"
+
+[node name="AccessRow" type="HBoxContainer" parent="Center/SettingsCard/CardVBox"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="ShakeBtn" type="Button" parent="Center/SettingsCard/CardVBox/AccessRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 2
 theme_override_font_sizes/font_size = 10
 text = "Shake: On"
 
-[node name="HapticsBtn" type="Button" parent="Center/SettingsCard/CardVBox/GameplayRow"]
+[node name="HapticsBtn" type="Button" parent="Center/SettingsCard/CardVBox/AccessRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(90, 44)
+custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 2
@@ -132,4 +157,4 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(280, 44)
 layout_mode = 2
 focus_mode = 2
-text = "Close Settings (Esc)"
+text = "Close (Back / Esc)"

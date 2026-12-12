@@ -2,7 +2,7 @@
 
 **SLOTBOUND** is a portrait mobile dark-fantasy pixel-art roguelike RPG built in **Godot Engine 4.x** (GDScript), where turn-based dungeon combat is driven by a three-reel mechanical slot machine.
 
-Version: `1.2.0` (Android Portrait Ready)
+Version: `1.4.0` (Android Portrait Ready)
 
 ---
 
@@ -69,7 +69,7 @@ When launched interactively, SLOTBOUND opens directly on the **Main Menu** (`Con
 
 ### Roguelike Systems
 - **Playable Hero Classes & Character Selection:** Choose from **5 distinct classes** on the dedicated animated **Choose Hero** screen: **Ironclad** (Knight), **Stormcaller** (Mage), **Gilded Rogue** (Rogue), **Paladin** (Holy Ward `+3` Block), and **Warlock** (Blood Pact Skull retaliation & HP drain), each with unique 4-frame pixel-art idle sheets and signature attack animations.
-- **Casino Depth, Fever Mode & Mystery Events:** Build a 3-win streak for **Fever Mode** (`x1.25` damage + `+5G` for 2 turns), feel **Near-Miss Jackpot Tension** on Reel 3, toggle **Bet 10G** for `1.5x` power, unlock **Tri-Line Prism** multi-paylines, purge **Skull** weight at the **[Forge]**, or gamble at **Mystery (`?`) Bone Dealer** and **Blood Altar** encounters.
+- **2D Branching Dungeon World Map:** Navigate an illustrated 8-row branching pixel-art parchment map (`CompactMapView` below the HUD + expandable `DungeonMapView` with `EncounterPreviewPanel` and full save/load persistence).
 - **Ascension Heat, Daily Runs & Floor Themes:** Push **Heat 0..5** for tougher enemies and `+25%` Soul Shards per Heat, compete on deterministic date-seeded **Daily** runs, and battle across themed Floor 1 (Ochre Badlands), Floor 2 (Ashen Crypt), and Floor 3+ (Gilded Vault) arenas.
 - **Inventory & Equipment (`Bag`):** 5 active loadout slots (Weapon, Armor, Accessory 1, Accessory 2, Consumable) plus a 12-slot backpack across 4 rarity tiers (`Common`, `Uncommon`, `Rare`, `Epic`). Equipped gear modifies both combat stats and live reel probabilities.
 - **Relics & Build Synergies:** 12 passive relics (`Double-Down Token`, `Fever Chalice`, `Croupier's Magnet`, `Vampire Fang`, plus the 8 core relics) and 4 build synergies (`Storm Executioner`, `Iron Bastion`, `Golden Highroller`, `Crimson Alchemist`).
@@ -132,7 +132,7 @@ When launched interactively, SLOTBOUND opens directly on the **Main Menu** (`Con
 │   ├── save/                  # Separated JSON SaveManager (meta_profile.json + active_run.json)
 │   ├── slot/                  # Symbols, probability config, ReelColumnController, combo evaluator
 │   └── ui/                    # HUD, cabinet, modals, SymbolGuide, and UIMotion
-└── test/                      # 20 headless Godot automated test suites (Phases 1-11 + UI/VFX + Redesign + v1.2.0 Juice)
+└── test/                      # 22 headless Godot automated test suites (Phases 1-11 + UI/VFX + World Map & Redesign)
 ```
 
 ---
@@ -165,6 +165,8 @@ godot_console --path . --headless -s res://test/test_expansion_gameplay_depth.gd
 godot_console --path . --headless -s res://test/test_redesign_stages1_3.gd
 godot_console --path . --headless -s res://test/test_redesign_stages4_6.gd
 godot_console --path . --headless -s res://test/test_v120_gameplay_juice.gd
+godot_console --path . --headless -s res://test/test_worldmap_stages2_4.gd
+godot_console --path . --headless -s res://test/test_worldmap_stages5_8.gd
 ```
 
 ---

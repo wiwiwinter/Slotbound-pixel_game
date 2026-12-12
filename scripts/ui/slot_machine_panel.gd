@@ -292,6 +292,12 @@ func grant_bonus_holds(amount: int) -> void:
 		_refresh_manipulation_controls()
 
 
+func grant_bonus_rerolls(amount: int) -> void:
+	if amount > 0:
+		reroll_charges += amount
+		_refresh_manipulation_controls()
+
+
 func drain_hold_charges(amount: int) -> int:
 	if amount <= 0 or hold_charges <= 0:
 		return 0

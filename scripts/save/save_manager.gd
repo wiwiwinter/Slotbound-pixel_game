@@ -41,32 +41,176 @@ const UPGRADE_DEFS := [
 		"base_cost": 18,
 		"cost_step": 12,
 	},
+	{
+		"id": "bastion_ward",
+		"title": "Bastion Ward",
+		"desc": "+1 Starting Defense per rank.",
+		"max_level": 4,
+		"base_cost": 14,
+		"cost_step": 10,
+	},
+	{
+		"id": "mending_grace",
+		"title": "Mending Grace",
+		"desc": "+2 Starting Heal Power per rank.",
+		"max_level": 3,
+		"base_cost": 14,
+		"cost_step": 10,
+	},
+	{
+		"id": "keen_instinct",
+		"title": "Keen Instinct",
+		"desc": "+3% Starting Crit Chance per rank.",
+		"max_level": 4,
+		"base_cost": 16,
+		"cost_step": 12,
+	},
+	{
+		"id": "golden_touch",
+		"title": "Golden Touch",
+		"desc": "+3 Wild Symbol Weight per rank.",
+		"max_level": 3,
+		"base_cost": 20,
+		"cost_step": 14,
+	},
+	{
+		"id": "jackpot_favor",
+		"title": "Jackpot Favor",
+		"desc": "+4 Diamond Symbol Weight per rank.",
+		"max_level": 3,
+		"base_cost": 18,
+		"cost_step": 12,
+	},
+	{
+		"id": "soul_harvester",
+		"title": "Soul Harvester",
+		"desc": "+15% Soul Shards earned from runs per rank.",
+		"max_level": 3,
+		"base_cost": 22,
+		"cost_step": 16,
+	},
 ]
 
 const UNLOCKABLE_EQUIPMENT := [
 	{
-		"item_id": "stormblade",
-		"title": "Stormblade Rapier",
-		"desc": "Unlock Rare Lightning weapon into your permanent Sanctuary Vault.",
-		"cost": 14,
+		"item_id": "twin_fangs",
+		"title": "Twin Fang Daggers",
+		"desc": "Uncommon Rogue blades with high Crit and Sword reel weight.",
+		"cost": 10,
 	},
 	{
-		"item_id": "aegis_plate",
-		"title": "Aegis Bastion Plate",
-		"desc": "Unlock Rare Shield armor into your permanent Sanctuary Vault.",
-		"cost": 16,
+		"item_id": "gamblers_vest",
+		"title": "Gambler's Coat",
+		"desc": "Uncommon velvet coat boosting Gold and Wild reel odds.",
+		"cost": 10,
+	},
+	{
+		"item_id": "lucky_horseshoe",
+		"title": "Lucky Horseshoe",
+		"desc": "Uncommon charm raising Crit chance and Wild symbol weight.",
+		"cost": 10,
+	},
+	{
+		"item_id": "loaded_token",
+		"title": "Loaded Casino Token",
+		"desc": "Uncommon battle chip granting +1 Hold and +2 Rerolls.",
+		"cost": 10,
 	},
 	{
 		"item_id": "phoenix_elixir",
 		"title": "Sunfire Elixir",
-		"desc": "Unlock Rare healing + block consumable into your permanent Vault.",
+		"desc": "Rare brew restoring 32 HP and +10 defensive Block.",
 		"cost": 12,
+	},
+	{
+		"item_id": "stormblade",
+		"title": "Stormblade Rapier",
+		"desc": "Rare Lightning rapier with Crit and heavy Lightning weight.",
+		"cost": 14,
+	},
+	{
+		"item_id": "gamblers_brew",
+		"title": "Gambler's Surge Brew",
+		"desc": "Rare tonic granting +12 Block, +45% Next Crit, and +1 Reroll.",
+		"cost": 14,
+	},
+	{
+		"item_id": "sunforged_mace",
+		"title": "Sunforged Mace",
+		"desc": "Rare Paladin mace empowering Healing, Heart, and Shield reels.",
+		"cost": 15,
+	},
+	{
+		"item_id": "aegis_plate",
+		"title": "Aegis Bastion Plate",
+		"desc": "Rare heavy armor with +12 Max HP and Shield reel focus.",
+		"cost": 16,
+	},
+	{
+		"item_id": "thornmail_hauberk",
+		"title": "Thornmail Hauberk",
+		"desc": "Rare spiked armor pairing Attack, Defense, and Shield weight.",
+		"cost": 16,
+	},
+	{
+		"item_id": "vampiric_fang",
+		"title": "Vampiric Fang",
+		"desc": "Rare crimson trinket boosting Attack, Healing, Heart, and Potion.",
+		"cost": 16,
 	},
 	{
 		"item_id": "reaver_axe",
 		"title": "Bloodiron Greataxe",
-		"desc": "Unlock Epic high-damage axe into your permanent Sanctuary Vault.",
+		"desc": "Epic high-damage greataxe with Crit and Sword reel weight.",
 		"cost": 24,
+	},
+	{
+		"item_id": "cursed_grimoire",
+		"title": "Cursed Grimoire",
+		"desc": "Epic arcane tome stacking +6 Atk, Lightning, and Wild reels.",
+		"cost": 26,
+	},
+	{
+		"item_id": "astral_mantle",
+		"title": "Astral Mantle",
+		"desc": "Epic starwoven cloak boosting Crit, Lightning, and Diamond.",
+		"cost": 28,
+	},
+	{
+		"item_id": "croupiers_ring",
+		"title": "Croupier's Signet",
+		"desc": "Epic casino signet stacking Wild and Diamond jackpot odds.",
+		"cost": 30,
+	},
+	{
+		"item_id": "elixir_of_destiny",
+		"title": "Elixir of Destiny",
+		"desc": "Legendary golden chalice: +45 HP, +20 Blk, +60% Crit, Cleanse 3, +2 Hold & Reroll.",
+		"cost": 36,
+	},
+	{
+		"item_id": "sovereign_aegis",
+		"title": "Sovereign's Golden Aegis",
+		"desc": "Legendary sanctuary plate turning Shield & Heart spins into an immortal wall.",
+		"cost": 44,
+	},
+	{
+		"item_id": "excalibur_seven",
+		"title": "Excalibur of Sevens",
+		"desc": "Legendary runeblade with +9 Atk, +12% Crit, Sword & Wild jackpot weight.",
+		"cost": 45,
+	},
+	{
+		"item_id": "thunderlord_scepter",
+		"title": "Thunderlord's Scepter",
+		"desc": "Legendary storm scepter stacking +8 Atk, Lightning & Diamond jackpots.",
+		"cost": 45,
+	},
+	{
+		"item_id": "crown_of_fortune",
+		"title": "Crown of Infinite Fortune",
+		"desc": "Legendary casino diadem warping reels toward Wild, Diamond & Gold.",
+		"cost": 48,
 	},
 ]
 
@@ -89,6 +233,12 @@ var permanent_upgrades: Dictionary = {
 	"sharpened_edge": 0,
 	"starting_purse": 0,
 	"lucky_coin": 0,
+	"bastion_ward": 0,
+	"mending_grace": 0,
+	"keen_instinct": 0,
+	"golden_touch": 0,
+	"jackpot_favor": 0,
+	"soul_harvester": 0,
 }
 var unlocked_equipment: Array[String] = [
 	"rusted_broadsword",
@@ -101,6 +251,8 @@ var saved_reduced_shake: bool = false
 var saved_music_muted: bool = false
 var saved_sfx_muted: bool = false
 var saved_haptics_enabled: bool = true
+var saved_master_volume_pct: int = 100
+var saved_show_damage_numbers: bool = true
 var selected_class_id: String = "ironclad"
 var selected_heat_level: int = 0
 var unlocked_achievements: Array[String] = []
@@ -153,6 +305,12 @@ func reset_meta_profile_in_memory() -> void:
 		"sharpened_edge": 0,
 		"starting_purse": 0,
 		"lucky_coin": 0,
+		"bastion_ward": 0,
+		"mending_grace": 0,
+		"keen_instinct": 0,
+		"golden_touch": 0,
+		"jackpot_favor": 0,
+		"soul_harvester": 0,
 	}
 	unlocked_equipment = [
 		"rusted_broadsword",
@@ -165,6 +323,8 @@ func reset_meta_profile_in_memory() -> void:
 	saved_music_muted = false
 	saved_sfx_muted = false
 	saved_haptics_enabled = true
+	saved_master_volume_pct = 100
+	saved_show_damage_numbers = true
 	selected_class_id = "ironclad"
 	selected_heat_level = 0
 	unlocked_achievements.clear()
@@ -187,6 +347,8 @@ func save_meta_profile() -> bool:
 			"music_muted": saved_music_muted,
 			"sfx_muted": saved_sfx_muted,
 			"haptics_enabled": saved_haptics_enabled,
+			"master_volume_pct": saved_master_volume_pct,
+			"show_damage_numbers": saved_show_damage_numbers,
 			"class_id": selected_class_id,
 			"heat_level": selected_heat_level,
 		},
@@ -247,6 +409,8 @@ func load_meta_profile() -> bool:
 	if raw_settings is Dictionary:
 		saved_speed_index = clampi(int(raw_settings.get("speed_index", 0)), 0, 2)
 		saved_reduced_shake = bool(raw_settings.get("reduced_shake", false))
+		saved_master_volume_pct = clampi(int(raw_settings.get("master_volume_pct", 100)), 25, 100)
+		saved_show_damage_numbers = bool(raw_settings.get("show_damage_numbers", true))
 		saved_music_muted = bool(raw_settings.get("music_muted", false))
 		saved_sfx_muted = bool(raw_settings.get("sfx_muted", false))
 		saved_haptics_enabled = bool(raw_settings.get("haptics_enabled", true))
@@ -335,6 +499,11 @@ func apply_meta_bonuses_to_new_run(player: CombatantState, prob_config: SlotProb
 	var atk_bonus := get_upgrade_level("sharpened_edge")
 	var gold_bonus := get_upgrade_level("starting_purse") * 15
 	var luck_bonus := get_upgrade_level("lucky_coin")
+	var def_bonus := get_upgrade_level("bastion_ward")
+	var heal_bonus := get_upgrade_level("mending_grace") * 2
+	var crit_bonus := float(get_upgrade_level("keen_instinct")) * 0.03
+	var wild_wt := float(get_upgrade_level("golden_touch")) * 3.0
+	var diamond_wt := float(get_upgrade_level("jackpot_favor")) * 4.0
 
 	if hp_bonus > 0:
 		player.max_hp += hp_bonus
@@ -342,12 +511,23 @@ func apply_meta_bonuses_to_new_run(player: CombatantState, prob_config: SlotProb
 		player.hp_changed.emit(player.current_hp, player.max_hp)
 	if atk_bonus > 0:
 		player.attack += atk_bonus
+	if def_bonus > 0:
+		player.defense += def_bonus
+	if heal_bonus > 0:
+		player.heal_power += heal_bonus
+	if crit_bonus > 0.0:
+		player.crit_chance = clampf(player.crit_chance + crit_bonus, 0.0, 0.95)
 	if gold_bonus > 0:
 		player.add_gold(gold_bonus)
 	if luck_bonus > 0:
 		player.luck += luck_bonus
 		if prob_config != null:
 			prob_config.set_luck_points(player.luck)
+	if prob_config != null:
+		if wild_wt > 0.0:
+			prob_config.add_weight_modifier(&"wild", wild_wt)
+		if diamond_wt > 0.0:
+			prob_config.add_weight_modifier(&"diamond", diamond_wt)
 
 
 func record_run_result(summary: Dictionary) -> int:
@@ -357,7 +537,8 @@ func record_run_result(summary: Dictionary) -> int:
 	var clears := maxi(0, int(summary.get("encounters_cleared", 0)))
 	var gold_end := maxi(0, int(summary.get("gold", 0)))
 	var heat_mult := 1.0 + float(selected_heat_level) * 0.25
-	var shards_earned := maxi(4, roundi(float(clears * 3 + (floor_num - 1) * 10) * heat_mult))
+	var harvest_mult := 1.0 + float(get_upgrade_level("soul_harvester")) * 0.15
+	var shards_earned := maxi(4, roundi(float(clears * 3 + (floor_num - 1) * 10) * heat_mult * harvest_mult))
 
 	soul_shards += shards_earned
 	run_history.push_front({
@@ -450,6 +631,7 @@ func save_active_run(
 			"discount_level": sm.discount_level if sm != null else 0,
 			"extra_stock_slots": sm.extra_stock_slots if sm != null else 0,
 		},
+		"dungeon_map": pc.current_map.to_dict() if pc.current_map != null else {},
 	}
 
 	var file := FileAccess.open(get_run_path(), FileAccess.WRITE)
@@ -562,4 +744,9 @@ func apply_active_run(
 		pc.rng
 	)
 	pc._enter_encounter(resume_node, player)
+	var raw_map: Variant = data.get("dungeon_map", {})
+	if raw_map is Dictionary and not (raw_map as Dictionary).is_empty():
+		pc.current_map = DungeonMapData.from_dict(raw_map as Dictionary)
+		DungeonMapManager.rebuild_missing_encounters(pc.current_map, pc.rng, pc.generator)
+		pc.map_updated.emit(pc.current_map)
 	return true

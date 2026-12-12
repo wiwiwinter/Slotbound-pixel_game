@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/items/wpn_sunforged_mace.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_script")
+item_id = &"sunforged_mace"
+display_name = "Sunforged Mace"
+category = 0
+rarity = 2
+icon = ExtResource("2_icon")
+description = "Sacred morningstar that empowers healing and calls Heart and Shield symbols to the reels."
+bonus_attack = 3
+bonus_defense = 0
+bonus_max_hp = 0
+bonus_heal_power = 2
+bonus_crit_chance = 0.03
+symbol_weight_bonuses = {
+"heart": 6.0,
+"shield": 4.0
+}
+use_heal = 0
+use_block = 0
+use_bonus_crit = 0.0
+gold_value = 36

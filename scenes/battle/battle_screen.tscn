@@ -15,6 +15,8 @@
 [ext_resource type="Script" path="res://scripts/save/save_manager.gd" id="13_save_mgr"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hub_modal.tscn" id="14_hub_modal"]
 [ext_resource type="Script" path="res://scripts/audio/bgm_player.gd" id="15_bgm"]
+[ext_resource type="PackedScene" path="res://scenes/map/compact_map.tscn" id="16_compact_map"]
+[ext_resource type="PackedScene" path="res://scenes/map/dungeon_map.tscn" id="17_full_map"]
 
 [node name="BattleScreen" type="Control"]
 layout_mode = 3
@@ -78,9 +80,13 @@ theme_override_constants/margin_bottom = 6
 [node name="PortraitStack" type="VBoxContainer" parent="OuterMargin"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 4
 
 [node name="TopHud" parent="OuterMargin/PortraitStack" instance=ExtResource("2_hud")]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="CompactMapView" parent="OuterMargin/PortraitStack" instance=ExtResource("16_compact_map")]
 unique_name_in_owner = true
 layout_mode = 2
 
@@ -195,6 +201,7 @@ tooltip_text = "Toggle background dungeon music on or off"
 text = "Music: On"
 
 [node name="MenuNavRow" type="HBoxContainer" parent="GuideOverlay/GuideCenter/GuideCard/CardVBox"]
+visible = false
 layout_mode = 2
 theme_override_constants/separation = 6
 
@@ -317,6 +324,11 @@ visible = false
 layout_mode = 1
 
 [node name="HubModal" parent="." instance=ExtResource("14_hub_modal")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+
+[node name="DungeonMapView" parent="." instance=ExtResource("17_full_map")]
 unique_name_in_owner = true
 visible = false
 layout_mode = 1

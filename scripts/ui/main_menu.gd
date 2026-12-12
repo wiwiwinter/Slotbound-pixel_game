@@ -63,7 +63,7 @@ func _ready() -> void:
 
 
 func _apply_styles() -> void:
-	UIDesignSystem.style_card(menu_card, UIPalette.FOCUS_GOLD, UIPalette.BG_HUD, 12, 10)
+	UIDesignSystem.style_card(menu_card, UIPalette.FOCUS_GOLD, Color(0.149, 0.118, 0.173, 0.90), 12, 10)
 	UIDesignSystem.style_card(hero_banner, UIPalette.BORDER_IRON_DARK, UIPalette.PARCHMENT_LIGHT, 0, 0)
 	UIDesignSystem.style_recessed_box(meta_summary_panel, UIPalette.BORDER_IRON_DARK, 8, 4)
 

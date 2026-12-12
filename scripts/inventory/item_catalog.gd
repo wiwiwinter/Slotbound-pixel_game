@@ -3,18 +3,35 @@ extends RefCounted
 
 const ALL_ITEM_PATHS := [
 	"res://resources/items/wpn_rusted_broadsword.tres",
+	"res://resources/items/wpn_twin_fangs.tres",
 	"res://resources/items/wpn_stormblade.tres",
+	"res://resources/items/wpn_sunforged_mace.tres",
 	"res://resources/items/wpn_reaver_axe.tres",
+	"res://resources/items/wpn_cursed_grimoire.tres",
+	"res://resources/items/wpn_excalibur_seven.tres",
+	"res://resources/items/wpn_thunderlord_scepter.tres",
 	"res://resources/items/arm_brigandine_coat.tres",
 	"res://resources/items/arm_shadow_cloak.tres",
+	"res://resources/items/arm_gamblers_vest.tres",
+	"res://resources/items/arm_thornmail_hauberk.tres",
 	"res://resources/items/arm_aegis_plate.tres",
+	"res://resources/items/arm_astral_mantle.tres",
+	"res://resources/items/arm_sovereign_aegis.tres",
 	"res://resources/items/acc_coin_charm.tres",
 	"res://resources/items/acc_ward_signet.tres",
+	"res://resources/items/acc_lucky_horseshoe.tres",
 	"res://resources/items/acc_crimson_talisman.tres",
+	"res://resources/items/acc_vampiric_fang.tres",
 	"res://resources/items/acc_diamond_loupe.tres",
+	"res://resources/items/acc_croupiers_ring.tres",
+	"res://resources/items/acc_crown_of_fortune.tres",
 	"res://resources/items/con_crimson_vial.tres",
+	"res://resources/items/con_purifying_herbs.tres",
 	"res://resources/items/con_iron_tonic.tres",
+	"res://resources/items/con_loaded_token.tres",
 	"res://resources/items/con_phoenix_elixir.tres",
+	"res://resources/items/con_gamblers_brew.tres",
+	"res://resources/items/con_elixir_of_destiny.tres",
 ]
 
 const RARITY_ROLL_WEIGHTS := {
@@ -22,6 +39,7 @@ const RARITY_ROLL_WEIGHTS := {
 	ItemData.Rarity.UNCOMMON: 32.0,
 	ItemData.Rarity.RARE: 19.0,
 	ItemData.Rarity.EPIC: 7.0,
+	ItemData.Rarity.LEGENDARY: 2.5,
 }
 
 var _items_by_id: Dictionary = {}

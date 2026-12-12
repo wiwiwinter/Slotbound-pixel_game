@@ -1,0 +1,96 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/map/dungeon_map_view.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/map/encounter_preview.tscn" id="2_preview"]
+
+[node name="DungeonMapView" type="Control"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+script = ExtResource("1_script")
+
+[node name="Dimmer" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.05, 0.04, 0.07, 0.88)
+
+[node name="CenterWrap" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="MapCard" type="PanelContainer" parent="CenterWrap"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(336, 0)
+layout_mode = 2
+
+[node name="CardVBox" type="VBoxContainer" parent="CenterWrap/MapCard"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="HeaderRow" type="HBoxContainer" parent="CenterWrap/MapCard/CardVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="FloorTitleLabel" type="Label" parent="CenterWrap/MapCard/CardVBox/HeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 13
+text = "Floor 1 Map: Ochre Badlands"
+vertical_alignment = 1
+
+[node name="CloseMapButton" type="Button" parent="CenterWrap/MapCard/CardVBox/HeaderRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(58, 44)
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Close"
+
+[node name="MapScroll" type="ScrollContainer" parent="CenterWrap/MapCard/CardVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(312, 420)
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="MapCanvas" type="Control" parent="CenterWrap/MapCard/CardVBox/MapScroll"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(304, 520)
+layout_mode = 2
+mouse_filter = 1
+
+[node name="LegendLabel" type="Label" parent="CenterWrap/MapCard/CardVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+text = "Tap a glowing NEXT node to inspect & enter. Boss awaits at the summit."
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="PreviewCenter" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="EncounterPreviewPanel" parent="PreviewCenter" instance=ExtResource("2_preview")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2

@@ -40,6 +40,8 @@ func get_rarity_name() -> String:
 			return "Rare"
 		ItemData.Rarity.EPIC:
 			return "Epic"
+		ItemData.Rarity.LEGENDARY:
+			return "Legendary"
 	return "Relic"
 
 
@@ -50,7 +52,9 @@ func get_rarity_color() -> Color:
 		ItemData.Rarity.RARE:
 			return UIPalette.TEXT_MANA
 		ItemData.Rarity.EPIC:
-			return UIPalette.TEXT_GOLD
+			return Color("#C278FF")
+		ItemData.Rarity.LEGENDARY:
+			return Color("#FFAE38")
 	return UIPalette.TEXT_PRIMARY
 
 

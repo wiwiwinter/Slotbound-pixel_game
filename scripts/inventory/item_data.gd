@@ -2,7 +2,7 @@ class_name ItemData
 extends Resource
 
 enum ItemCategory { WEAPON, ARMOR, ACCESSORY, CONSUMABLE }
-enum Rarity { COMMON, UNCOMMON, RARE, EPIC }
+enum Rarity { COMMON, UNCOMMON, RARE, EPIC, LEGENDARY }
 
 @export var item_id: StringName = &""
 @export var display_name: String = ""
@@ -25,6 +25,9 @@ enum Rarity { COMMON, UNCOMMON, RARE, EPIC }
 @export var use_heal: int = 0
 @export var use_block: int = 0
 @export_range(0.0, 1.0, 0.01) var use_bonus_crit: float = 0.0
+@export var use_cleanse_debuffs: int = 0
+@export var use_hold_charges: int = 0
+@export var use_reroll_charges: int = 0
 
 @export_group("Economy")
 @export var gold_value: int = 15
@@ -44,6 +47,8 @@ func get_rarity_name() -> String:
 			return "Rare"
 		Rarity.EPIC:
 			return "Epic"
+		Rarity.LEGENDARY:
+			return "Legendary"
 	return "Common"
 
 
@@ -67,7 +72,9 @@ func get_rarity_color() -> Color:
 		Rarity.RARE:
 			return UIPalette.TEXT_MANA
 		Rarity.EPIC:
-			return UIPalette.TEXT_GOLD
+			return Color("#C278FF")
+		Rarity.LEGENDARY:
+			return Color("#FFAE38")
 	return UIPalette.TEXT_PRIMARY
 
 
@@ -80,6 +87,12 @@ func format_stat_summary() -> String:
 			parts.append("+%d Blk" % use_block)
 		if use_bonus_crit > 0.0:
 			parts.append("+%d%% Next Crit" % roundi(use_bonus_crit * 100.0))
+		if use_cleanse_debuffs > 0:
+			parts.append("Cleanse %d" % use_cleanse_debuffs)
+		if use_hold_charges > 0:
+			parts.append("+%d Hold" % use_hold_charges)
+		if use_reroll_charges > 0:
+			parts.append("+%d Reroll" % use_reroll_charges)
 		return "Use: " + (", ".join(parts) if not parts.is_empty() else "Consumable")
 
 	if bonus_attack != 0:

@@ -268,9 +268,9 @@ func _test_live_hold_reroll_and_relic_ui() -> void:
 	evidence.append("Live Tactical Reroll -> consumed 1 Reroll charge, granted +4 Block via Loaded Die, and resolved payline without enemy retaliation")
 
 	# 4. Test Relics & Synergies UI Tab inside InventoryModal
-	bs.top_hud.bag_button.pressed.emit()
+	bs.bottom_equipment_bar.slot_buttons[5].pressed.emit()
 	await process_frame
-	_assert_cond(bs.inventory_modal.visible, "BagButton must open InventoryModal")
+	_assert_cond(bs.inventory_modal.visible, "Bottom Bag button must open InventoryModal")
 	_assert_cond(bs.inventory_modal.toggle_relics_button.size.x >= 44.0 and bs.inventory_modal.toggle_relics_button.size.y >= 44.0, "ToggleRelicsButton must meet >=44x44")
 	bs.inventory_modal.toggle_relics_button.pressed.emit()
 	await process_frame

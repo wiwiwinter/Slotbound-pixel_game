@@ -1,5 +1,17 @@
 # SLOTBOUND Development Log
 
+## 2D World Map Progression, Atmospheric Main Menu & Navigation Redesign (v1.4.0, Stages 1 to 8, Completed: 2026-12-12)
+
+### Completed Features
+- **Full-Screen Atmospheric Main Menu (`scenes/ui/main_menu.tscn`, `scripts/ui/main_menu.gd`):** Upgraded Main Menu to a full-bleed twilight sanctuary archway scene with drifting pixel `EmberParticles`, animated Hero vs Boss banner, translucent dark-plum glass card framing, and streamlined primary/secondary navigation.
+- **Standalone Settings Modal (`scenes/ui/settings_modal.tscn`, `scripts/ui/settings_modal.gd`, `save_manager.gd`):** Expanded standalone Settings with `Master Vol (100/75/50/25%)`, `Dmg: On/Off`, `Speed`, `Shake`, `Vibe`, `Music`, `SFX`, tap-outside-to-dismiss, and full persistence in `meta_profile.json`, completely separate from Sanctuary.
+- **2D Branching Dungeon Map System (`scripts/map/`, `scenes/map/`):** Built decoupled `DungeonMapNode`, `DungeonMapData`, and `DungeonMapManager` generating connected 8-row branching DAGs (Row 0 vanguard -> 2-3 lane routes -> Row 6 prep -> Row 7 Floor Boss apex) persisted in `active_run.json`, rendered via touch-scrollable `DungeonMapView` and `MapNodeView` with all 5 visual node states (`COMPLETED`, `CURRENT`, `AVAILABLE`, `LOCKED`, `SPECIAL`) and pixel-stepped connecting paths.
+- **Compact In-Game Map & Post-Battle Encounter Preview (`compact_map.tscn`, `encounter_preview.tscn`, `battle_screen.gd`):** Embedded `CompactMapView` below `TopHud` (tappable to inspect the full 2D map mid-battle) and wired post-battle `PATH_SELECTION` into `DungeonMapView` + `EncounterPreviewPanel` (`Enter Encounter` / `Back to Map`).
+- **Sanctuary Hub Upgrade Indicators (`hub_modal.gd`):** Added live affordable-upgrade badges (`Altar (N!)`, `Smith (N!)`) while keeping Sanctuary strictly independent of Settings.
+- **Automated Verification:** Added `test/test_worldmap_stages2_4.gd` and `test/test_worldmap_stages5_8.gd`; all 22/22 automated test suites pass with 0 failures across 4 mobile/tablet resolutions.
+
+---
+
 ## Gameplay Juice, Floor 3 Boss & Milestones Expansion (v1.2.0, Completed: 2026-12-12)
 
 ### Completed Features

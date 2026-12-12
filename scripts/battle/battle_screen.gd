@@ -742,9 +742,12 @@ func _update_responsive_layout() -> void:
 
 func _apply_layout_mode(mode: LayoutMode, viewport_w: float) -> void:
 	current_layout_mode = mode
+	var safe_pads := _compute_mobile_safe_insets()
+	var top_pad := maxi(6, int(safe_pads.x))
+	var bottom_pad := maxi(6, int(safe_pads.y))
 	if mode == LayoutMode.WIDE_SPLIT:
 		var side_pad := maxi(12, int((viewport_w - 860.0) * 0.5))
-		_set_margins(side_pad, 10, side_pad, 10)
+		_set_margins(side_pad, maxi(10, top_pad), side_pad, maxi(10, bottom_pad))
 		if slot_machine_panel.get_parent() != split_left_col:
 			_reparent_control(slot_machine_panel, split_left_col)
 			_reparent_control(bottom_equipment_bar, split_left_col)
@@ -756,7 +759,7 @@ func _apply_layout_mode(mode: LayoutMode, viewport_w: float) -> void:
 		var side_pad := 6
 		if mode == LayoutMode.PORTRAIT_TABLET:
 			side_pad = maxi(16, int((viewport_w - 410.0) * 0.5))
-		_set_margins(side_pad, 6, side_pad, 6)
+		_set_margins(side_pad, top_pad, side_pad, bottom_pad)
 		if top_hud.get_parent() != portrait_stack:
 			_reparent_control(top_hud, portrait_stack)
 			_reparent_control(battle_arena, portrait_stack)
@@ -764,6 +767,20 @@ func _apply_layout_mode(mode: LayoutMode, viewport_w: float) -> void:
 			_reparent_control(bottom_equipment_bar, portrait_stack)
 		split_row.visible = false
 		portrait_stack.visible = true
+
+
+func _compute_mobile_safe_insets() -> Vector2:
+	# Respect Android display cutouts and gesture navigation bars on mobile devices.
+	if not OS.has_feature("mobile"):
+		return Vector2.ZERO
+	var win_size := DisplayServer.window_get_size()
+	if win_size.y <= 0:
+		return Vector2.ZERO
+	var safe := DisplayServer.get_display_safe_area()
+	var scale_y := size.y / float(win_size.y) if size.y > 0.0 else 1.0
+	var top_inset := maxf(0.0, float(safe.position.y) * scale_y)
+	var bottom_inset := maxf(0.0, float(win_size.y - (safe.position.y + safe.size.y)) * scale_y)
+	return Vector2(clampf(top_inset, 0.0, 48.0), clampf(bottom_inset, 0.0, 36.0))
 
 
 func _reparent_control(ctrl: Control, target_parent: Node) -> void:

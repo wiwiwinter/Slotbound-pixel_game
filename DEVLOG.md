@@ -1,5 +1,18 @@
 # SLOTBOUND Development Log
 
+## Phase 11: Mobile Optimization and Release Preparation (Completed: 2026-12-12)
+
+### Completed Features
+- **Mobile App Shell (Main Menu, Settings & Pause Menu):** Added full-screen dark-fantasy `MainMenu` (`scenes/ui/main_menu.tscn`, `scripts/ui/main_menu.gd`) with `Continue Run`, `Play New Run`, `Sanctuary Hub`, `Settings`, `How to Play`, and `Quit Game`, plus a dedicated `SettingsModal` (`scenes/ui/settings_modal.tscn`, `scripts/ui/settings_modal.gd`) with persisted `Music`, `SFX`, `Animation Speed`, `Screen Shake`, 2-tap `Clear Active Run Save`, and `Save & Return to Main Menu`.
+- **Android Rendering, Safe-Area, & Lifecycle Optimization:** Updated `project.godot` to `v1.0.0` with `max_fps = 60`, `import_etc2_astc = true`, `fallback_to_opengl3 = true`, and `emulate_mouse_from_touch = true`; added `DisplayServer.get_display_safe_area()` notch/cutout margin padding in `BattleScreen`; wired `NOTIFICATION_APPLICATION_PAUSED`, `NOTIFICATION_APPLICATION_FOCUS_OUT`, `NOTIFICATION_WM_CLOSE_REQUEST` auto-saving and `NOTIFICATION_WM_GO_BACK_REQUEST` hardware Back navigation in `MainGame`.
+- **Android Export & Release Preparation:** Added `export_presets.cfg` (`Android Debug APK` and `Android Release AAB (Google Play)` targeting `com.slotbound.roguelike`, `arm64-v8a` + `armeabi-v7a`, SDK 24-34, excluding `test/*` and `*.md`) and authored `RELEASE_CHECKLIST.md`.
+- **Full Release Verification:** Added `test/test_phase11_mobile_release.gd` and `test/test_mobile_app_menu_settings.gd`; verified all 16 automated test suites pass with 0 failures and 0 leaked instances across 5 screen aspect ratios.
+
+### Known Issues
+- None. All 11 roadmap phases and all 5 UI/animation improvement stages are complete and verified.
+
+---
+
 ## Phase 10: Art, Audio, and Polish (Completed: 2026-12-12)
 
 ### Completed Features

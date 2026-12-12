@@ -1,77 +1,32 @@
 # SLOTBOUND
 
-SLOTBOUND is a portrait mobile dark-fantasy pixel-art roguelike RPG built in Godot Engine 4.x where turn-based dungeon combat is driven by a three-reel mechanical slot machine.
+**SLOTBOUND** is a portrait mobile dark-fantasy pixel-art roguelike RPG built in **Godot Engine 4.x** (GDScript), where turn-based dungeon combat is driven by a three-reel mechanical slot machine.
 
-## Current Development Status
+Version: `1.0.0` (Android Portrait Ready)
 
-The project follows an incremental 11-phase roadmap:
+---
 
-- **Phase 1 (Completed):** Project foundation, `360x640` Android-ready portrait configuration, nearest-neighbor pixel rendering, dark-fantasy UI theme, responsive three-tier layout, and replaceable placeholder sprites.
-- **Phase 2 (Completed):** Independent three-reel slot machine, data-driven symbol resources, configurable weighted RNG probabilities, causal sequential reel stopping, payline combination evaluator, dynamic paytable guide, and SFX hooks.
-- **Phase 3 (Completed):** Turn-based RPG combat connecting slot outcomes to damage, critical hits, defensive block, healing, gold plunder, Skull curse hazards, telegraphed enemy turns, and Victory/Defeat flows.
-- **Phase 4 (Completed):** Roguelike dungeon progression, randomized encounter generation (Normal, Elite, Treasure, Merchant, Rest, Boss), progressive difficulty scaling, and post-encounter reward selection.
-- **Phase 5 (Completed):** Inventory and equipment builds, weapons/armor/accessories/consumables across four rarity tiers, live stat and slot-machine probability modifiers, and touch-friendly item tooltips.
-- **Phase 6 (Completed):** Collectible passive relics, payline symbol manipulation, per-reel Hold and free-action Reroll mechanics, Luck probability modifiers, special 3x Jackpot effects, and four gear-relic build synergies.
-- **Phase 7 (Completed):** Ten enemy and boss archetypes with distinct AI behaviors, two-phase boss fights (`Skullvault Warden` and `Gilded Automaton`), six combat status effects (`Bleed`, `Poison`, `Weakened`, `Vulnerable`, `Regen`, `Cursed Reels`), event-driven enemy animations, and enemy-specific loot tables.
-- **Phase 8 (Completed):** Configurable economy pricing and reward curves (`EconomyConfig`), dedicated Merchant Shop UI (`ShopModal`), randomized shop inventories (equipment, consumables, relics, services), buying and selling backpack items, escalating stock restocks, and run-persistent shop upgrades (`Broker's Charter`, `Expanded Cart`).
-- **Phase 9 (Completed):** Persistent JSON save/load (`SaveManager`) cleanly separating `meta_profile.json` (Soul Shards, permanent upgrades, unlocked equipment, run history, settings) from `active_run.json`, paired with the mobile-first Sanctuary Hub UI (`HubModal`).
-- **Phase 10 (Completed):** Upgraded dark-fantasy hero, enemy, and canyon arena pixel art; grounded combat shadows; looping chiptune/medieval dungeon BGM (`BgmPlayer`) with persisted Music toggle; and expanded combat/shop SFX cues.
-- **Phase 11 (Planned):** Mobile optimization, Android export configuration, lifecycle persistence checks, and release build preparation.
+## Table of Contents
+1. [Quick Start](#quick-start)
+2. [How to Play](#how-to-play)
+3. [Core Gameplay Systems](#core-gameplay-systems)
+4. [Controls & Accessibility](#controls--accessibility)
+5. [Project Structure](#project-structure)
+6. [Running Automated Tests](#running-automated-tests)
+7. [Exporting for Android](#exporting-for-android)
+8. [Development Roadmap](#development-roadmap)
 
-## Core Mechanics
+---
 
-### Slot Symbols (Center Payline)
-- **Sword:** Physical attack scaling with player Attack.
-- **Lightning:** Arcane shock attack with elevated critical affinity (`3x Lightning` guarantees a Critical Hit).
-- **Diamond:** High-tier burst attack that also awards Gold.
-- **Shield:** Grants defensive Block that absorbs incoming enemy strikes for the round.
-- **Heart:** Restores player HP up to Max HP.
-- **Potion:** Restores HP, grants light Block, and adds a `+25%` Critical Hit buff to the next attack.
-- **Gold:** Awards coins and deals a light skirmish poke.
-- **Wild:** Substitutes for any non-hazard symbol to complete Pairs or Three-of-a-Kind matches; `3x Wild` triggers a Wild Jackpot (Critical Strike + Block + Heal + 15 Gold).
-- **Skull:** Cursed hazard (`2x Skull` inflicts 5 piercing self-damage; `3x Skull` breaks active Block and inflicts 10 piercing self-damage). Wild never escalates Skulls.
+## Quick Start
 
-## Project Structure
+### Requirements
+- **Godot Engine 4.3+** (built and verified on **Godot 4.7.2**)
 
-```text
-.
-├── project.godot              # Godot 4.x project config (360x640 portrait, Mobile renderer)
-├── DESIGN.md                  # Visual direction, verified WCAG AA palette tokens, rationale
-├── DEVLOG.md                  # Phase-by-phase engineering changelog
-├── assets/
-│   ├── audio/sfx/             # Replaceable 16-bit PCM WAV sound-effect cues
-│   └── sprites/               # Pixel-art characters, events, environment, symbols, and UI icons
-├── resources/
-│   ├── combat/                # CombatStatsData .tres definitions for player, normal, elite, and boss units
-│   ├── items/                 # ItemData .tres definitions for weapons, armor, accessories, and consumables
-│   ├── relics/                # RelicData .tres definitions for passive relics and slot manipulators
-│   ├── slot/                  # SlotProbabilityConfig default probability table
-│   ├── symbols/               # Nine SlotSymbolData .tres definitions
-│   └── themes/                # Global dark-fantasy pixel UI Theme resource
-├── scenes/
-│   ├── battle/                # BattleScreen and BattleArena scenes
-│   ├── main/                  # Root Main host scene
-│   └── ui/                    # TopHud, SlotMachinePanel, and BottomEquipmentBar scenes
-├── scripts/
-│   ├── audio/                 # Pooled SfxHooks controller
-│   ├── autoload/              # UIPalette color constants and StyleBox builders
-│   ├── battle/                # BattleScreen and BattleArena view controllers
-│   ├── combat/                # Stats, CombatantState, SlotCombatResolver, BattleCombatController
-│   ├── inventory/             # ItemData, ItemCatalog, and InventoryManager
-│   ├── main/                  # Root screen host script
-│   ├── progression/           # EncounterNodeData, DungeonGenerator, RewardGenerator, RunProgressionController
-│   ├── relics/                # RelicData, RelicCatalog, and RelicManager (passives, manipulation, synergies)
-│   ├── slot/                  # Symbol/probability resources, ReelColumnController, evaluator
-│   └── ui/                    # HUD, slot cabinet, and equipment bar scripts
-└── test/                      # Headless Godot automated smoke, slot, combat, and progression suites
-```
-
-## Running the Game
-
-Requires **Godot Engine 4.3+** (tested on Godot 4.7.2).
-
-### Launch Playable Window
+### Play Immediately
 ```powershell
+git clone https://github.com/wiwiwinter/Slotbound-pixel_game.git
+cd Slotbound-pixel_game
 godot --path .
 ```
 
@@ -80,13 +35,111 @@ godot --path .
 godot -e --path .
 ```
 
-### Controls
-- **Touch / Mouse:** Tap **Spin Reels** or the right-side **Pull** lever to spin; tap **`?`** in the top-right HUD to view live symbol probabilities and combat rules; tap bottom stone tabs to inspect gear slots.
-- **Keyboard:** `Tab` / `Shift+Tab` to move focus (highlighted by a high-contrast gold border), `Space` or `Enter` to activate controls, and `Esc` to close overlays.
+When launched interactively, SLOTBOUND opens directly on the **Main Menu** (`Continue Run`, `Play New Run`, `Sanctuary Hub`, `Settings`, `How to Play`, and `Quit`).
+
+---
+
+## How to Play
+
+1. **Spin the Slot Machine:** Tap **Spin Reels** or pull the mechanical **Lever** on the right side of the cabinet to roll three symbols onto the center payline.
+2. **Manipulate the Odds:**
+   - Tap **Hold 1 / 2 / 3** beneath the reels to lock up to two reels before spinning (consumes Hold charges).
+   - Tap **Reroll** for a free-action bonus spin of unheld reels without triggering an enemy attack.
+   - Tap any symbol on the reels while idle to read its effect, role, and live odds. Symbols with a gold `+` badge are boosted by your gear or relics.
+3. **Read Enemy Intents:** Check the `Next:` banner above the enemy to see their upcoming attack, multi-hit, status debuff, or Hold drain, then plan whether to attack, shield, or heal.
+4. **Clear the Floor:** Progress through 8 randomized stages per floor (Normal, Elite, Treasure, Merchant Shop, Rest Brazier, and Floor Boss). Defeating the Stage 8 Boss advances to deeper floors with stronger enemies and higher rewards.
+5. **Grow Permanently:** Runs award **Soul Shards**. Open the **Sanctuary Hub** (from the Main Menu or `Help -> Sanctuary Hub`) to buy permanent upgrades, permanently unlock Rare/Epic vault gear, view Run History, or Save/Resume an active run.
+
+---
+
+## Core Gameplay Systems
+
+### Slot Symbols (Center Payline)
+| Symbol | Role | Effect |
+| :--- | :--- | :--- |
+| **Sword** | Attack | Physical strike scaling with Attack. `3x` triggers *Cleave Jackpot* (+3 Bleed). |
+| **Lightning** | Attack | High-crit electric shock. `3x` guarantees a Critical Hit + 2 Vulnerable. |
+| **Diamond** | Attack | Heavy burst damage that also awards Gold. |
+| **Shield** | Defense | Grants Block that absorbs incoming enemy damage for the round. |
+| **Heart** | Heal | Restores HP. `3x` grants +2 Regen. |
+| **Potion** | Heal | Restores HP, grants light Block, boosts next attack Crit, and cleanses 1 negative status. |
+| **Gold** | Economy | Awards Gold coins and deals a light skirmish poke. |
+| **Wild** | Wild | Substitutes for any non-hazard symbol. `3x Wild` triggers the Grand Jackpot. |
+| **Skull** | Hazard | Piercing self-curse (`2x` = -5 HP, `3x` = -10 HP and breaks Block). Wild never escalates Skulls. |
+
+### Roguelike Systems
+- **Inventory & Equipment (`Bag`):** 5 active loadout slots (Weapon, Armor, Accessory 1, Accessory 2, Consumable) plus a 12-slot backpack across 4 rarity tiers (`Common`, `Uncommon`, `Rare`, `Epic`). Equipped gear modifies both combat stats and live reel probabilities.
+- **Relics & Build Synergies:** 8 passive relics that modify Luck, Hold/Reroll charges, symbol transmutation (`Skull -> Shield`, `Potion -> Wild`), and 4 build synergies (`Storm Executioner`, `Iron Bastion`, `Golden Highroller`, `Crimson Alchemist`).
+- **Enemies, Statuses & Two-Phase Bosses:** 10 distinct enemy archetypes with unique 3-turn AI patterns, 6 status effects (`BLD`, `PSN`, `WKN`, `VLN`, `RGN`, `HEX`), and two multi-phase Bosses (`Skullvault Warden` and `Gilded Automaton`) that shift into Phase 2 at `<= 50%` HP.
+- **Merchant Shop & Economy:** Configurable `EconomyConfig` resource (`resources/economy/default_economy.tres`), randomized shop inventories, buying and selling backpack items, escalating stock restocks, and run-persistent shop upgrades (`Broker's Charter`, `Expanded Cart`).
+- **Separated Save System:** `SaveManager` stores permanent meta progression (`meta_profile.json`) separately from active run state (`active_run.json`), auto-saving on mobile pause/background/exit.
+
+---
+
+## Controls & Accessibility
+
+- **Touch / Mouse:** All interactive buttons meet `>= 44x44 px` mobile touch targets. Tap **Spin Reels**, **Pull**, **Hold 1..3**, **Reroll**, reel symbols, **Bag**, **Help**, or bottom gear tabs.
+- **Keyboard:** `Tab` / `Shift+Tab` to navigate focus (highlighted with a high-contrast `#F5B942` gold border), `Enter` or `Space` to activate, and `Esc` to close overlays.
+- **Android Hardware Back:** Closes the topmost modal or opens the **Settings & Pause Menu** during battle.
+- **Settings (`Main Menu -> Settings` or `Help -> Settings & Menu`):**
+  - `Music: On / Off` and `SFX: On / Off`
+  - `Speed: 1x / 1.5x / 2x` (animation speed scaling)
+  - `Shake: On / Reduced` (reduced screen shake for accessibility)
+  - Two-tap confirmed `Clear Active Run Save`
+
+---
+
+## Project Structure
+
+```text
+.
+├── project.godot              # Godot 4.x config (360x640 portrait, Mobile renderer, v1.0.0)
+├── export_presets.cfg         # Android Debug APK and Google Play Release AAB presets
+├── DESIGN.md                  # Visual direction, verified WCAG AA palette, design rationale
+├── DEVLOG.md                  # Complete phase-by-phase engineering changelog
+├── RELEASE_CHECKLIST.md       # Android signing, export, and on-device QA guide
+├── assets/
+│   ├── audio/                 # Looping dungeon BGM and 16-bit PCM WAV combat/UI SFX
+│   └── sprites/               # Pixel-art characters, enemies, bosses, events, arena, symbols, UI
+├── resources/
+│   ├── combat/                # Player, Normal, Elite, and Boss CombatStatsData .tres files
+│   ├── economy/               # Configurable EconomyConfig pricing and reward table
+│   ├── items/                 # 13 Weapon, Armor, Accessory, and Consumable .tres files
+│   ├── relics/                # 8 passive RelicData .tres files
+│   ├── slot/                  # Default SlotProbabilityConfig weighted table
+│   ├── symbols/               # 9 SlotSymbolData .tres definitions
+│   └── themes/                # Dark-fantasy pixel UI Theme resource
+├── scenes/
+│   ├── battle/                # BattleScreen and BattleArena
+│   ├── effects/               # Reusable SwordSlash, LightningStrike, CriticalHit, Healing, Jackpot, DamageNumber
+│   ├── main/                  # Root Main host scene (BattleScreen + MainMenu + SettingsModal)
+│   ├── slot_machine/          # Reusable mechanical L-bracket LeverAnimation
+│   └── ui/                    # TopHud, SlotMachinePanel, BottomEquipmentBar, InventoryModal, ShopModal, HubModal, MainMenu, SettingsModal
+├── scripts/
+│   ├── animation/             # Reusable combat VFX and mechanical lever controllers
+│   ├── audio/                 # BgmPlayer and pooled SfxHooks
+│   ├── autoload/              # UIPalette color constants and pixel StyleBox builders
+│   ├── battle/                # BattleScreen and BattleArena controllers
+│   ├── combat/                # Stats, statuses, EnemyBehaviorAI, resolver, battle controller
+│   ├── economy/               # EconomyConfig and ShopManager
+│   ├── inventory/             # ItemData, ItemCatalog, and InventoryManager
+│   ├── main/                  # Root MainGame lifecycle, menu, and Android Back controller
+│   ├── progression/           # EncounterNodeData, DungeonGenerator, RewardGenerator, RunProgressionController
+│   ├── relics/                # RelicData, RelicCatalog, and RelicManager
+│   ├── save/                  # Separated JSON SaveManager (meta_profile.json + active_run.json)
+│   ├── slot/                  # Symbols, probability config, ReelColumnController, combo evaluator
+│   └── ui/                    # HUD, cabinet, modals, SymbolGuide, and UIMotion
+└── test/                      # 16 headless Godot automated test suites (Phases 1-11 + UI/VFX Stages)
+```
+
+---
 
 ## Running Automated Tests
 
+Run any individual headless test suite from the project root using `godot_console` (or `godot --headless`):
+
 ```powershell
+# Core Roadmap Suites (Phases 1 to 11)
 godot_console --path . --headless -s res://test/test_phase1_smoke.gd
 godot_console --path . --headless -s res://test/test_phase2_slot_machine.gd
 godot_console --path . --headless -s res://test/test_phase3_combat.gd
@@ -97,8 +150,46 @@ godot_console --path . --headless -s res://test/test_phase7_enemies_bosses.gd
 godot_console --path . --headless -s res://test/test_phase8_shop_economy.gd
 godot_console --path . --headless -s res://test/test_phase9_save_meta.gd
 godot_console --path . --headless -s res://test/test_phase10_art_audio_polish.gd
+godot_console --path . --headless -s res://test/test_phase11_mobile_release.gd
+
+# UI/UX, Animation, and Mobile App Shell Suites
 godot_console --path . --headless -s res://test/test_stage1_ui_clarity.gd
 godot_console --path . --headless -s res://test/test_stage2_slot_animation.gd
 godot_console --path . --headless -s res://test/test_stage3_physical_combat.gd
 godot_console --path . --headless -s res://test/test_stage4_stage5_effects_polish.gd
+godot_console --path . --headless -s res://test/test_mobile_app_menu_settings.gd
 ```
+
+---
+
+## Exporting for Android
+
+Android export presets are pre-configured in `export_presets.cfg` (`com.slotbound.roguelike`, `arm64-v8a` + `armeabi-v7a`, SDK 24-34, portrait immersive mode, excluding `test/*` and `*.md`).
+
+1. Open the project in **Godot Editor** and install the Android Export Templates (`Editor -> Manage Export Templates`).
+2. Configure your Android SDK and JDK paths in `Editor -> Editor Settings -> Export -> Android`.
+3. Export a Debug APK for device testing:
+   ```powershell
+   mkdir build\android -Force
+   godot --headless --path . --export-debug "Android Debug APK" build/android/slotbound-debug.apk
+   adb install -r build/android/slotbound-debug.apk
+   ```
+4. For Google Play release signing and full QA steps, follow [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md).
+
+---
+
+## Development Roadmap
+
+All 11 development phases are complete:
+
+- **Phase 1 (Completed):** Project foundation, `360x640` portrait mobile configuration, pixel-art rendering, and dark-fantasy UI theme.
+- **Phase 2 (Completed):** Three-reel slot machine, 9 symbols, weighted RNG, sequential stopping, combination evaluator, and SFX hooks.
+- **Phase 3 (Completed):** Turn-based RPG combat, damage, critical hits, healing, Block, Skull hazards, and Victory/Defeat flows.
+- **Phase 4 (Completed):** Randomized 8-stage dungeon progression (Normal, Elite, Treasure, Merchant, Rest, Boss) and reward selection.
+- **Phase 5 (Completed):** Inventory, 5 equipment slots, 12-slot backpack, 4 rarities, live stat/probability modifiers, and touch tooltips.
+- **Phase 6 (Completed):** 8 passive relics, symbol transmutation, Hold & free-action Reroll mechanics, Luck scaling, jackpots, and 4 synergies.
+- **Phase 7 (Completed):** 10 enemy/boss archetypes, distinct AI rotations, two-phase bosses, 6 status effects, animations, and loot tables.
+- **Phase 8 (Completed):** Configurable `EconomyConfig`, randomized `ShopModal` (Buy, Sell, Restock, Upgrades), and balanced Gold rewards.
+- **Phase 9 (Completed):** Separated JSON save/load (`meta_profile.json` + `active_run.json`), permanent upgrades, vault unlocks, run history, and Sanctuary Hub.
+- **Phase 10 (Completed):** Upgraded hero/enemy/canyon pixel art, grounded shadows, looping dungeon BGM, expanded SFX, and 5-stage UI/combat VFX polish.
+- **Phase 11 (Completed):** Mobile Main Menu, Settings & Pause modal, Android Back & lifecycle auto-save, display-cutout safe areas, `export_presets.cfg`, and `RELEASE_CHECKLIST.md`.

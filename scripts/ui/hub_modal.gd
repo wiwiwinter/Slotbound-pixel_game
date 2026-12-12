@@ -275,6 +275,27 @@ func _rebuild_list() -> void:
 		var hist := _save_manager.run_history
 		content_scroll.visible = true
 		empty_history_label.visible = false
+		# All-Time Personal Records card at top of Chronicle
+		var rec := _save_manager.personal_records
+		var rec_panel := PanelContainer.new()
+		rec_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		UIDesignSystem.style_recessed_box(rec_panel, UIPalette.TEXT_MANA, 6, 4)
+		var rec_lbl := Label.new()
+		rec_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		rec_lbl.custom_minimum_size = Vector2(250, 0)
+		rec_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		rec_lbl.add_theme_font_size_override("font_size", 9)
+		rec_lbl.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
+		rec_lbl.text = "All-Time Records:\nBest Floor: F%d  |  Victories: %d  |  Best Heat: %d\nBiggest Single Hit: %d  |  Total Jackpots: %d" % [
+			int(rec.get("best_floor", 0)),
+			int(rec.get("total_victories", 0)),
+			int(rec.get("best_heat_cleared", 0)),
+			int(rec.get("biggest_hit", 0)),
+			int(rec.get("total_jackpots", 0)),
+		]
+		rec_panel.add_child(rec_lbl)
+		content_list.add_child(rec_panel)
+
 		# Milestones banner card at top of Chronicle
 		var ms_panel := PanelContainer.new()
 		ms_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE

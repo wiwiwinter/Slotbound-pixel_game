@@ -27,6 +27,7 @@ var selected_class_id: String = "ironclad"
 var preview_animator: CombatantAnimator
 var _class_buttons: Dictionary = {}
 var _item_catalog: ItemCatalog
+var _save_manager: SaveManager = null
 
 
 func _ready() -> void:
@@ -96,7 +97,9 @@ func _build_class_tabs() -> void:
 		_class_buttons[cid] = btn
 
 
-func open_modal(current_class_id: String = "ironclad") -> void:
+func open_modal(current_class_id: String = "ironclad", save_mgr: SaveManager = null) -> void:
+	if save_mgr != null:
+		_save_manager = save_mgr
 	select_class(current_class_id, false)
 	visible = true
 	UIMotion.pop_in(select_card)
@@ -116,7 +119,16 @@ func select_class(class_id: String, animate_pick: bool = true) -> void:
 	UIDesignSystem.style_badge(difficulty_badge, difficulty_label, accent)
 	class_title_label.add_theme_color_override("font_color", accent)
 	class_title_label.text = "%s (%s)" % [String(cdef["title"]), String(cdef.get("archetype", "Hero"))]
-	difficulty_label.text = String(cdef.get("difficulty", "Balanced"))
+	var diff_txt := String(cdef.get("difficulty", "Balanced"))
+	if _save_manager != null:
+		var cm := _save_manager.get_class_mastery(selected_class_id)
+		var bf := int(cm.get("best_floor", 0))
+		var wins := int(cm.get("victories", 0))
+		if wins > 0:
+			diff_txt = "★ Cleared (%dx) | Best F%d" % [wins, bf]
+		elif bf > 0:
+			diff_txt = "%s | Best F%d" % [diff_txt, bf]
+	difficulty_label.text = diff_txt
 
 	var crit_pct := roundi(float(cdef["crit_chance"]) * 100.0)
 	stats_label.text = "HP %d | ATK %d | DEF %d | CRIT %d%% | LUCK %d" % [

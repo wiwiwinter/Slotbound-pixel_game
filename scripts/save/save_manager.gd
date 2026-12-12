@@ -288,6 +288,15 @@ var selected_heat_level: int = 0
 var selected_keepsake_id: String = ""
 var enemy_kill_counts: Dictionary = {}
 var unlocked_achievements: Array[String] = []
+var personal_records: Dictionary = {
+	"best_floor": 0,
+	"biggest_hit": 0,
+	"total_jackpots": 0,
+	"total_victories": 0,
+	"best_heat_cleared": 0,
+}
+var class_mastery: Dictionary = {} # class_id -> {"best_floor": int, "victories": int}
+var tutorial_completed: bool = false
 
 
 func is_achievement_unlocked(ach_id: String) -> bool:
@@ -362,6 +371,15 @@ func reset_meta_profile_in_memory() -> void:
 	selected_keepsake_id = ""
 	enemy_kill_counts.clear()
 	unlocked_achievements.clear()
+	personal_records = {
+		"best_floor": 0,
+		"biggest_hit": 0,
+		"total_jackpots": 0,
+		"total_victories": 0,
+		"best_heat_cleared": 0,
+	}
+	class_mastery.clear()
+	tutorial_completed = false
 	meta_changed.emit()
 
 
@@ -375,6 +393,9 @@ func save_meta_profile() -> bool:
 		"unlocked_equipment": unlocked_equipment.duplicate(),
 		"selected_keepsake_id": selected_keepsake_id,
 		"enemy_kill_counts": enemy_kill_counts.duplicate(),
+		"personal_records": personal_records.duplicate(),
+		"class_mastery": class_mastery.duplicate(true),
+		"tutorial_completed": tutorial_completed,
 		"unlocked_achievements": unlocked_achievements.duplicate(),
 		"run_history": run_history.duplicate(true),
 		"settings": {
@@ -444,6 +465,23 @@ func load_meta_profile() -> bool:
 			var cnt := maxi(0, int((raw_kills as Dictionary)[k]))
 			if cnt > 0:
 				enemy_kill_counts[String(k)] = cnt
+
+	var raw_rec: Variant = data.get("personal_records", {})
+	if raw_rec is Dictionary:
+		for rk in personal_records.keys():
+			personal_records[rk] = maxi(0, int((raw_rec as Dictionary).get(rk, 0)))
+
+	class_mastery.clear()
+	var raw_cm: Variant = data.get("class_mastery", {})
+	if raw_cm is Dictionary:
+		for cid in (raw_cm as Dictionary).keys():
+			var entry: Variant = (raw_cm as Dictionary)[cid]
+			if entry is Dictionary:
+				class_mastery[String(cid)] = {
+					"best_floor": maxi(0, int((entry as Dictionary).get("best_floor", 0))),
+					"victories": maxi(0, int((entry as Dictionary).get("victories", 0))),
+				}
+	tutorial_completed = bool(data.get("tutorial_completed", false))
 
 	var raw_hist: Variant = data.get("run_history", [])
 	run_history.clear()
@@ -545,6 +583,18 @@ func get_enemy_kill_count(unit_id: String) -> int:
 	return int(enemy_kill_counts.get(unit_id, 0))
 
 
+func get_class_mastery(class_id: String) -> Dictionary:
+	return class_mastery.get(class_id, {"best_floor": 0, "victories": 0})
+
+
+func mark_tutorial_completed() -> void:
+	if tutorial_completed:
+		return
+	tutorial_completed = true
+	if auto_save_enabled:
+		save_meta_profile()
+
+
 func unlock_equipment(item_id: String) -> Dictionary:
 	for def in UNLOCKABLE_EQUIPMENT:
 		if String(def["item_id"]) != item_id:
@@ -640,6 +690,19 @@ func record_run_result(summary: Dictionary) -> int:
 	var shards_earned := maxi(4, roundi(float(clears * 3 + (floor_num - 1) * 10 + victory_bonus) * heat_mult * harvest_mult * endless_mult))
 
 	soul_shards += shards_earned
+	personal_records["best_floor"] = maxi(int(personal_records.get("best_floor", 0)), floor_num)
+	personal_records["biggest_hit"] = maxi(int(personal_records.get("biggest_hit", 0)), int(summary.get("best_hit", 0)))
+	personal_records["total_jackpots"] = int(personal_records.get("total_jackpots", 0)) + maxi(0, int(summary.get("jackpots", 0)))
+	if is_victory:
+		personal_records["total_victories"] = int(personal_records.get("total_victories", 0)) + 1
+		personal_records["best_heat_cleared"] = maxi(int(personal_records.get("best_heat_cleared", 0)), selected_heat_level)
+	var cid := String(summary.get("class_id", selected_class_id))
+	var cm: Dictionary = class_mastery.get(cid, {"best_floor": 0, "victories": 0})
+	cm["best_floor"] = maxi(int(cm.get("best_floor", 0)), floor_num)
+	if is_victory:
+		cm["victories"] = int(cm.get("victories", 0)) + 1
+	class_mastery[cid] = cm
+
 	run_history.push_front({
 		"floor": floor_num,
 		"stage": stage_idx,

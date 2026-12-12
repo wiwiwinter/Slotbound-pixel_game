@@ -61,7 +61,7 @@ func open_main_menu() -> void:
 
 func open_character_select() -> void:
 	main_menu.close_menu()
-	character_select_modal.open_modal(battle_screen.save_manager.selected_class_id)
+	character_select_modal.open_modal(battle_screen.save_manager.selected_class_id, battle_screen.save_manager)
 
 
 func _on_choose_hero_requested() -> void:

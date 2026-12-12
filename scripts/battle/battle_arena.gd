@@ -1011,3 +1011,95 @@ func set_view_state(state: ViewState, message: String = "") -> void:
 			state_overlay_label.text = message if not message.is_empty() else "No enemy encounter loaded. Select a stage in Phase 4."
 		ViewState.ERROR:
 			state_overlay_label.text = message if not message.is_empty() else "Arena sprites failed to load. Check assets/sprites/."
+
+
+func play_boss_intro_banner(boss_name: String, floor_num: int) -> void:
+	if vfx_layer == null or not is_inside_tree():
+		return
+	var banner := PanelContainer.new()
+	banner.name = "BossIntroBanner"
+	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UIDesignSystem.style_card(banner, UIPalette.ACCENT_CRIMSON_HOVER, Color(0.14, 0.05, 0.08, 0.96), 12, 6)
+	var vbox := VBoxContainer.new()
+	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vbox.add_theme_constant_override("separation", 2)
+	banner.add_child(vbox)
+
+	var sub := Label.new()
+	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.add_theme_font_size_override("font_size", 8)
+	sub.add_theme_color_override("font_color", UIPalette.TEXT_HP)
+	sub.text = "FLOOR %d BOSS ENCOUNTER" % maxi(1, floor_num)
+	vbox.add_child(sub)
+
+	var title := Label.new()
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 13)
+	title.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+	title.text = boss_name.to_upper()
+	vbox.add_child(title)
+
+	banner.custom_minimum_size = Vector2(248, 44)
+	vfx_layer.add_child(banner)
+	var cx := (vfx_layer.size.x - 248.0) * 0.5
+	var cy := maxf(24.0, (vfx_layer.size.y - 44.0) * 0.42)
+	banner.position = Vector2(cx, cy - 16.0)
+	banner.modulate = Color(1, 1, 1, 0)
+	var spd := maxf(0.5, animation_speed_scale)
+	var tw := banner.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(banner, "position:y", cy, 0.16 / spd)
+	tw.parallel().tween_property(banner, "modulate:a", 1.0, 0.14 / spd)
+	tw.tween_interval(1.15 / spd)
+	tw.tween_property(banner, "modulate:a", 0.0, 0.22 / spd)
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(banner):
+			banner.queue_free()
+	)
+
+
+func show_relic_trigger_toast(title: String, icon_tex: Texture2D = null) -> void:
+	if vfx_layer == null or not is_inside_tree() or title.is_empty():
+		return
+	var pill := PanelContainer.new()
+	pill.name = "RelicTriggerToast"
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill.add_theme_stylebox_override(
+		"panel",
+		UIPalette.make_pixel_box(Color("#2B1F3D"), UIPalette.FOCUS_GOLD, 2, 0, 6, 3)
+	)
+	var hbox := HBoxContainer.new()
+	hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hbox.add_theme_constant_override("separation", 4)
+	pill.add_child(hbox)
+
+	if icon_tex != null:
+		var ic := TextureRect.new()
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ic.custom_minimum_size = Vector2(14, 14)
+		ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		ic.texture = icon_tex
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		hbox.add_child(ic)
+
+	var lbl := Label.new()
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lbl.add_theme_font_size_override("font_size", 9)
+	lbl.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+	lbl.text = title
+	hbox.add_child(lbl)
+
+	vfx_layer.add_child(pill)
+	var start_pos := Vector2(12.0, 32.0)
+	pill.position = start_pos
+	var spd := maxf(0.5, animation_speed_scale)
+	var tw := pill.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(pill, "position:y", start_pos.y - 14.0, 0.22 / spd)
+	tw.tween_interval(0.85 / spd)
+	tw.tween_property(pill, "modulate:a", 0.0, 0.20 / spd)
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(pill):
+			pill.queue_free()
+	)

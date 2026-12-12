@@ -66,6 +66,9 @@ var consumable_confirm_cancel_button: Button = null
 var bestiary_scroll: ScrollContainer = null
 var bestiary_vbox: VBoxContainer = null
 var _coin_tex: Texture2D = null
+var tutorial_banner: PanelContainer = null
+var _tutorial_label: Label = null
+var _tutorial_step: int = 0
 var _speed_index: int = 0
 const SPEED_OPTIONS := [1.0, 1.5, 2.0]
 const SPEED_LABELS := ["Speed: 1x", "Speed: 1.5x", "Speed: 2x"]
@@ -107,6 +110,7 @@ func _ready() -> void:
 	bottom_equipment_bar.inventory_drawer_requested.connect(open_inventory)
 	bottom_equipment_bar.quick_use_consumable_requested.connect(_on_quick_use_consumable_requested)
 	_build_consumable_confirm_modal()
+	_build_tutorial_banner()
 
 	inventory_modal.bind_inventory(inventory_manager)
 	inventory_modal.bind_relic_manager(relic_manager)
@@ -411,9 +415,11 @@ func _on_item_consumed(item: ItemData, summary_text: String) -> void:
 			slot_machine_panel.grant_bonus_holds(item.use_hold_charges)
 		if item.use_reroll_charges > 0:
 			slot_machine_panel.grant_bonus_rerolls(item.use_reroll_charges)
-	slot_machine_panel.sfx_hooks.play_cue(&"combat_heal")
+	slot_machine_panel.sfx_hooks.play_cue(&"potion_gulp")
 	battle_arena.set_combat_banner(summary_text)
 	_sync_hud_and_arena()
+	if _tutorial_step == 3:
+		dismiss_tutorial()
 
 
 func open_guide() -> void:
@@ -631,6 +637,8 @@ func _on_slot_spin_started() -> void:
 		else:
 			slot_machine_panel.wager_armed = false
 	combat_controller.notify_spin_started()
+	if _tutorial_step == 1 or _tutorial_step == 2:
+		advance_tutorial_step()
 	_sync_hud_and_arena()
 	battle_arena.set_combat_banner(
 		"Turn %d: WAGER Spin!" % combat_controller.turn_number
@@ -640,6 +648,8 @@ func _on_slot_spin_started() -> void:
 
 
 func _on_slot_reroll_started() -> void:
+	if _tutorial_step == 2:
+		advance_tutorial_step()
 	_sync_hud_and_arena()
 	battle_arena.set_combat_banner("Turn %d: Tactical Reroll!" % combat_controller.turn_number)
 
@@ -659,6 +669,8 @@ func _on_run_started(floor_num: int, stage_idx: int, total_stages: int) -> void:
 	shop_modal.visible = false
 	battle_arena.apply_floor_theme(floor_num)
 	top_hud.update_progression_info(floor_num, stage_idx, total_stages)
+	if DisplayServer.get_name() != "headless" and save_manager != null and not save_manager.tutorial_completed:
+		start_tutorial()
 
 
 func _on_merchant_shop_opened(encounter: EncounterNodeData) -> void:
@@ -694,6 +706,9 @@ func _on_encounter_activated(encounter: EncounterNodeData) -> void:
 		choice_buttons_box.visible = false
 		slot_machine_panel.set_combat_locked(false)
 		combat_controller.start_encounter_battle(encounter.enemy_stats)
+		if encounter.encounter_type == EncounterNodeData.EncounterType.BOSS:
+			slot_machine_panel.sfx_hooks.play_cue(&"boss_roar")
+			battle_arena.play_boss_intro_banner(encounter.title, encounter.floor_number)
 		battle_arena.set_combat_banner(
 			"Stage %d/%d (%s): %s" % [
 				encounter.stage_index,
@@ -978,6 +993,20 @@ func _on_round_resolved(
 	elif enemy_report != null and not enemy_report.sfx_cue.is_empty():
 		slot_machine_panel.sfx_hooks.play_cue(enemy_report.sfx_cue)
 
+	# Live Relic & Synergy Trigger Popups + Fever Ignite SFX
+	if player_report != null and not player_report.combat_log_line.is_empty():
+		var clog := player_report.combat_log_line
+		if clog.contains("FEVER MODE!"):
+			slot_machine_panel.sfx_hooks.play_cue(&"fever_ignite")
+		if clog.contains("Fang +"):
+			_emit_relic_trigger_callout(&"vampire_fang", "Vampire Fang! +2 HP")
+		elif clog.contains("Drain +"):
+			_emit_relic_trigger_callout(&"storm_capacitor", "Crit Drain!")
+		elif clog.contains("Prismatic "):
+			_emit_relic_trigger_callout(&"prismatic_crown", "Prismatic Jackpot!")
+	if enemy_report != null and enemy_report.thorns_damage_to_enemy > 0:
+		_emit_relic_trigger_callout(&"iron_bastion", "Iron Bastion Thorns %d!" % enemy_report.thorns_damage_to_enemy)
+
 	# Adaptive BGM on Fever Mode + Milestone unlocks
 	if combat_controller.player_state != null and combat_controller.player_state.is_in_fever():
 		if bgm_player != null:
@@ -1247,6 +1276,89 @@ func _rebuild_bestiary_list() -> void:
 	hdr.text = "Bestiary Discovered: %d / %d" % [total_discovered, CODEX_DATA.BESTIARY_ENTRIES.size()]
 	bestiary_vbox.add_child(hdr)
 	bestiary_vbox.move_child(hdr, 0)
+
+
+func _emit_relic_trigger_callout(relic_or_syn_id: StringName, text: String) -> void:
+	var tex: Texture2D = null
+	if relic_manager != null and relic_manager.catalog != null:
+		var rel := relic_manager.catalog.get_relic(relic_or_syn_id)
+		if rel != null:
+			tex = rel.icon
+	if tex == null:
+		tex = UIDesignSystem.get_ui_icon(&"prism")
+	slot_machine_panel.sfx_hooks.play_cue(&"relic_chime")
+	battle_arena.show_relic_trigger_toast(text, tex)
+
+
+func _build_tutorial_banner() -> void:
+	tutorial_banner = PanelContainer.new()
+	tutorial_banner.name = "TutorialBanner"
+	tutorial_banner.visible = false
+	UIDesignSystem.style_card(tutorial_banner, UIPalette.TEXT_MANA, UIPalette.BG_HUD, 8, 5)
+	var hbox := HBoxContainer.new()
+	hbox.add_theme_constant_override("separation", 6)
+	tutorial_banner.add_child(hbox)
+
+	_tutorial_label = Label.new()
+	_tutorial_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tutorial_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_tutorial_label.add_theme_font_size_override("font_size", 9)
+	_tutorial_label.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
+	hbox.add_child(_tutorial_label)
+
+	var dismiss_btn := Button.new()
+	dismiss_btn.custom_minimum_size = Vector2(54, 32)
+	dismiss_btn.add_theme_font_size_override("font_size", 9)
+	dismiss_btn.text = "Got it"
+	UIDesignSystem.style_button(dismiss_btn, &"amber")
+	dismiss_btn.pressed.connect(dismiss_tutorial)
+	hbox.add_child(dismiss_btn)
+
+	add_child(tutorial_banner)
+	tutorial_banner.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	tutorial_banner.offset_left = 10.0
+	tutorial_banner.offset_right = -10.0
+	tutorial_banner.offset_top = -140.0
+	tutorial_banner.offset_bottom = -94.0
+
+
+func start_tutorial() -> void:
+	_tutorial_step = 1
+	_update_tutorial_banner()
+
+
+func advance_tutorial_step() -> void:
+	if _tutorial_step <= 0:
+		return
+	_tutorial_step += 1
+	if _tutorial_step > 3:
+		dismiss_tutorial()
+	else:
+		_update_tutorial_banner()
+
+
+func dismiss_tutorial() -> void:
+	_tutorial_step = 0
+	if tutorial_banner != null:
+		tutorial_banner.visible = false
+	if save_manager != null:
+		save_manager.mark_tutorial_completed()
+
+
+func _update_tutorial_banner() -> void:
+	if tutorial_banner == null or _tutorial_label == null:
+		return
+	match _tutorial_step:
+		1:
+			_tutorial_label.text = "Tip 1/3: Tap Spin Reels or Pull the Lever to roll combat symbols!"
+		2:
+			_tutorial_label.text = "Tip 2/3: Tap Hold 1-3 to lock good symbols, or Reroll for a free spin!"
+		3:
+			_tutorial_label.text = "Tip 3/3: Tap potions on the bottom bar to quick-use, or tap Stats / Map!"
+		_:
+			tutorial_banner.visible = false
+			return
+	tutorial_banner.visible = true
 
 
 func play_flying_coins_to_hud(gold_amount: int) -> void:

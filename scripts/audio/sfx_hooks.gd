@@ -20,6 +20,10 @@ const DEFAULT_CUE_PATHS := {
 	&"lightning_strike": "res://assets/audio/sfx/lightning_strike.wav",
 	&"coin_burst": "res://assets/audio/sfx/coin_burst.wav",
 	&"shop_buy": "res://assets/audio/sfx/shop_buy.wav",
+	&"potion_gulp": "res://assets/audio/sfx/sfx_potion_gulp.wav",
+	&"relic_chime": "res://assets/audio/sfx/sfx_relic_chime.wav",
+	&"boss_roar": "res://assets/audio/sfx/sfx_boss_roar.wav",
+	&"fever_ignite": "res://assets/audio/sfx/sfx_fever_ignite.wav",
 }
 
 @export var muted: bool = false

@@ -13,7 +13,7 @@
   <img src="docs/media/slot_spin_demo.gif" alt="SLOTBOUND Slot Machine Spin & Jackpot Animation" />
 </p>
 
-Version: `1.6.0` (Android Portrait Ready)
+Version: `1.7.0` (Android Portrait Ready)
 
 ---
 

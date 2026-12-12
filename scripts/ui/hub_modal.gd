@@ -189,15 +189,15 @@ func _rebuild_list() -> void:
 			btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			btn.icon = UIDesignSystem.get_ui_icon(&"upgrade")
 			btn.add_theme_font_size_override("font_size", 10)
-			btn.text = "%s (Lv %d/%d) - %s\n%s" % [
+			var pips := "■".repeat(lv) + "□".repeat(maxi(0, max_lv - lv))
+			btn.text = "%s [%s] - %s\n%s" % [
 				String(def["title"]),
-				lv,
-				max_lv,
+				pips,
 				"MAXED" if maxed else ("%d Shards" % cost),
 				String(def["desc"]),
 			]
 			btn.disabled = maxed or _save_manager.soul_shards < cost
-			UIDesignSystem.style_button(btn, &"stone")
+			UIDesignSystem.style_button(btn, &"selected" if maxed else &"stone")
 			btn.pressed.connect(func() -> void: _on_buy_upgrade(uid))
 			content_list.add_child(btn)
 			_item_buttons.append(btn)

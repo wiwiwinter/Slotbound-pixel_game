@@ -46,6 +46,8 @@ func _ready() -> void:
 	strip_panel.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	strip_panel.tooltip_text = "Tap to view full Hero Stats & Live Reel Odds"
 	strip_panel.gui_input.connect(_on_strip_panel_gui_input)
+	status_label.visible = false
+	_add_stats_cue_label()
 	_start_sanctuary_idle_glow()
 	set_prototype_values(1, 0, 50, 50, 0, 3, 1, 8, 7)
 	set_view_state(ViewState.READY)
@@ -224,10 +226,26 @@ func set_view_state(state: ViewState, message: String = "") -> void:
 			state_label.text = message if not message.is_empty() else "HUD data unavailable. Reload battle scene."
 
 
+func _add_stats_cue_label() -> void:
+	var top_stats := get_node_or_null("Row/StripPanel/StatsBox/TopStats") as HBoxContainer
+	if top_stats == null:
+		return
+	var cue := Label.new()
+	cue.name = "StatsCueLabel"
+	cue.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cue.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cue.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	cue.add_theme_font_size_override("font_size", 8)
+	cue.add_theme_color_override("font_color", Color("#C4B38A"))
+	cue.text = "Stats ▸"
+	top_stats.add_child(cue)
+
+
 func _on_guide_pressed() -> void:
 	guide_requested.emit()
 
 
 func _on_strip_panel_gui_input(event: InputEvent) -> void:
 	if (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) or (event is InputEventScreenTouch and event.pressed):
+		UIMotion.flash_highlight(strip_panel, Color(1.18, 1.14, 1.0, 1.0), 0.14)
 		stats_requested.emit()

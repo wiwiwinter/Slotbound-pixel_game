@@ -736,6 +736,7 @@ func _on_modal_choices_ready(
 			btn.disabled = not bool(entry.get("enabled", true))
 			var variant := &"primary" if (lbl_text.contains("[Boss]") or lbl_text.contains("Blood Altar")) else (&"amber" if lbl_text.contains("[Treasure]") or lbl_text.contains("[Merchant]") else &"stone")
 			UIDesignSystem.style_button(btn, variant)
+			_apply_reward_rarity_border(btn, lbl_text)
 			UIDesignSystem.attach_press_feedback(btn)
 			if first_focus_btn == null and not btn.disabled:
 				first_focus_btn = btn
@@ -777,6 +778,27 @@ func _resolve_progression_choice_icon(label_text: String) -> Texture2D:
 	if low.contains("[fight]") or low.contains("battle") or low.contains("attack"):
 		return UIDesignSystem.get_ui_icon(&"normal")
 	return UIDesignSystem.get_ui_icon(&"upgrade")
+
+
+func _apply_reward_rarity_border(btn: Button, label_text: String) -> void:
+	if btn == null:
+		return
+	var accent: Color = Color.TRANSPARENT
+	if label_text.contains("[Legendary]"):
+		accent = Color("#FFAE38")
+	elif label_text.contains("[Epic]"):
+		accent = Color("#C278FF")
+	elif label_text.contains("[Rare]") or label_text.contains("Relic:"):
+		accent = UIPalette.TEXT_MANA
+	elif label_text.contains("[Uncommon]") or label_text.contains("Reel Upgrade") or label_text.contains("Study the Reels"):
+		accent = Color("#4CC970")
+	if accent == Color.TRANSPARENT:
+		return
+	var norm := UIDesignSystem.make_3d_pixel_box(UIPalette.TAB_STONE_IDLE, accent, 8, 5, false)
+	var hov := UIDesignSystem.make_3d_pixel_box(UIPalette.TAB_STONE_HOVER, accent.lightened(0.18), 8, 5, false)
+	btn.add_theme_stylebox_override("normal", norm)
+	btn.add_theme_stylebox_override("hover", hov)
+	btn.add_theme_color_override("font_color", accent.lightened(0.25))
 
 
 func open_full_map(selectable: bool = false) -> void:

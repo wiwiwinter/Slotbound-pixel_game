@@ -111,6 +111,7 @@ func _apply_styles() -> void:
 	charges_tag.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	status_tag.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
 	UIDesignSystem.style_button(spin_button, &"primary")
+	spin_button.add_theme_font_size_override("font_size", 12)
 	UIDesignSystem.style_button(reroll_button, &"stone")
 	UIDesignSystem.attach_press_feedback(spin_button)
 	UIDesignSystem.attach_press_feedback(reroll_button)
@@ -268,11 +269,15 @@ func update_fever_indicator(fever_turns: int, streak: int, needed: int) -> void:
 	if status_tag.text.contains("CRITICAL") or status_tag.text.contains("JACKPOT"):
 		return
 	if fever_turns > 0:
-		status_tag.text = "FEVER x1.25! (%dT)" % fever_turns
+		var full_pips := "■".repeat(maxi(1, needed))
+		status_tag.text = "[%s] FEVER %dT!" % [full_pips, fever_turns]
 		status_tag.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
-	elif streak > 0 and status_tag.text == "Ready":
-		status_tag.text = "Streak %d/%d" % [streak, needed]
-		status_tag.add_theme_color_override("font_color", UIPalette.TEXT_MANA)
+	elif streak > 0 and (status_tag.text == "Ready" or status_tag.text.contains("HOT") or status_tag.text.contains("Streak")):
+		var filled := mini(streak, maxi(1, needed))
+		var empty := maxi(0, needed - filled)
+		var pips := "■".repeat(filled) + "□".repeat(empty)
+		status_tag.text = "[%s] HOT %d/%d" % [pips, streak, needed]
+		status_tag.add_theme_color_override("font_color", Color("#F5A642"))
 
 
 func set_rng_seed(seed_value: int) -> void:

@@ -248,16 +248,33 @@ func _refresh_selection_visuals() -> void:
 			btn.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
 			btn.add_theme_color_override("font_focus_color", UIPalette.TEXT_MUTED)
 		else:
+			var rarity_border := UIPalette.BORDER_IRON_DARK
+			var font_col := UIPalette.TEXT_PRIMARY
+			if mode == ShopMode.BUY and _shop_manager != null and idx < _shop_manager.stock_entries.size():
+				var ent: Dictionary = _shop_manager.stock_entries[idx]
+				var it := ent.get("item") as ItemData
+				var rel := ent.get("relic") as RelicData
+				if it != null and it.rarity >= ItemData.Rarity.UNCOMMON:
+					rarity_border = it.get_rarity_color()
+					font_col = it.get_rarity_color().lightened(0.20)
+				elif rel != null:
+					rarity_border = rel.get_rarity_color()
+					font_col = rel.get_rarity_color().lightened(0.20)
+			elif mode == ShopMode.SELL and _inventory != null and idx < _inventory.backpack.size():
+				var b_it := _inventory.backpack[idx]
+				if b_it != null and b_it.rarity >= ItemData.Rarity.UNCOMMON:
+					rarity_border = b_it.get_rarity_color()
+					font_col = b_it.get_rarity_color().lightened(0.20)
 			btn.add_theme_stylebox_override(
 				"normal",
-				UIPalette.make_pixel_box(UIPalette.TAB_STONE_IDLE, UIPalette.BORDER_IRON_DARK, 2, 2, 6, 4)
+				UIPalette.make_pixel_box(UIPalette.TAB_STONE_IDLE, rarity_border, 2, 2, 6, 4)
 			)
 			btn.add_theme_stylebox_override(
 				"hover",
 				UIPalette.make_pixel_box(UIPalette.TAB_STONE_HOVER, UIPalette.FOCUS_GOLD, 2, 2, 6, 4)
 			)
-			btn.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
-			btn.add_theme_color_override("font_focus_color", UIPalette.TEXT_PRIMARY)
+			btn.add_theme_color_override("font_color", font_col)
+			btn.add_theme_color_override("font_focus_color", font_col)
 
 
 func _refresh_tooltip_and_actions() -> void:
@@ -279,7 +296,13 @@ func _refresh_tooltip_and_actions() -> void:
 		var price := int(entry.get("price", 0))
 		var is_sold := bool(entry.get("sold", false))
 		tip_title_label.text = String(entry.get("title", "Item"))
-		tip_stats_label.text = String(entry.get("subtitle", ""))
+		var stats_txt := String(entry.get("subtitle", ""))
+		var shop_item := entry.get("item") as ItemData
+		if shop_item != null and not shop_item.is_consumable() and _inventory != null:
+			var diff_line := _format_shop_equip_diff(shop_item)
+			if not diff_line.is_empty():
+				stats_txt += "  |  " + diff_line
+		tip_stats_label.text = stats_txt
 		tip_desc_label.text = String(entry.get("description", ""))
 
 		if is_sold:
@@ -307,6 +330,34 @@ func _refresh_tooltip_and_actions() -> void:
 		tip_desc_label.text = item.description
 		action_button.text = "Sell (+%dG)" % sell_val
 		action_button.disabled = false
+
+
+func _format_shop_equip_diff(shop_item: ItemData) -> String:
+	if _inventory == null or shop_item == null:
+		return ""
+	var slot_idx := _inventory.resolve_target_slot_for_item(shop_item)
+	if slot_idx < 0:
+		return ""
+	var cur := _inventory.get_equipped_item(slot_idx)
+	if cur == null:
+		return "New slot!"
+	var diffs: PackedStringArray = []
+	var d_atk := shop_item.bonus_attack - cur.bonus_attack
+	if d_atk != 0:
+		diffs.append("%+d Atk" % d_atk)
+	var d_def := shop_item.bonus_defense - cur.bonus_defense
+	if d_def != 0:
+		diffs.append("%+d Def" % d_def)
+	var d_hp := shop_item.bonus_max_hp - cur.bonus_max_hp
+	if d_hp != 0:
+		diffs.append("%+d HP" % d_hp)
+	var d_heal := shop_item.bonus_heal_power - cur.bonus_heal_power
+	if d_heal != 0:
+		diffs.append("%+d Heal" % d_heal)
+	var d_crit := roundi((shop_item.bonus_crit_chance - cur.bonus_crit_chance) * 100.0)
+	if d_crit != 0:
+		diffs.append("%+d%% Crit" % d_crit)
+	return ("vs Eq: " + ", ".join(diffs)) if not diffs.is_empty() else "Same stats"
 
 
 func _on_action_pressed() -> void:

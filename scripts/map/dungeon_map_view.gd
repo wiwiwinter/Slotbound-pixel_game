@@ -44,6 +44,49 @@ func _ready() -> void:
 	_path_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_path_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	map_canvas.add_child(_path_layer)
+	_build_icon_legend()
+
+
+func _build_icon_legend() -> void:
+	if legend_label == null or legend_label.get_parent() == null:
+		return
+	var parent_vbox := legend_label.get_parent()
+	var row := HFlowContainer.new()
+	row.name = "MapIconLegend"
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.alignment = FlowContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("h_separation", 6)
+	row.add_theme_constant_override("v_separation", 2)
+	var entries := [
+		[&"normal", "Fight"],
+		[&"elite", "Elite"],
+		[&"treasure", "Loot"],
+		[&"merchant", "Shop"],
+		[&"rest", "Rest"],
+		[&"prism", "?"],
+		[&"boss", "Boss"],
+	]
+	for e in entries:
+		var item_box := HBoxContainer.new()
+		item_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		item_box.add_theme_constant_override("separation", 2)
+		var ic := TextureRect.new()
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ic.custom_minimum_size = Vector2(10, 10)
+		ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		ic.texture = UIDesignSystem.get_ui_icon(e[0])
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		item_box.add_child(ic)
+		var lbl := Label.new()
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lbl.add_theme_font_size_override("font_size", 8)
+		lbl.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
+		lbl.text = String(e[1])
+		item_box.add_child(lbl)
+		row.add_child(item_box)
+	parent_vbox.add_child(row)
+	parent_vbox.move_child(row, legend_label.get_index() + 1)
 
 
 func _gui_input(event: InputEvent) -> void:

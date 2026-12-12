@@ -233,8 +233,11 @@ func build_encounter_of_type(
 			node.gold_reward = 0
 			node.event_sprite = _event_sprites.get(enc_type)
 		EncounterNodeData.EncounterType.MYSTERY:
-			node.title = "Bone Dealer's Table"
-			node.subtitle = "High-stakes gamble, Cursed Anvil, or safe cashout"
+			var variants := EncounterNodeData.MYSTERY_VARIANTS
+			node.event_variant = variants[rng.randi_range(0, variants.size() - 1)]
+			var v_info: Dictionary = EncounterNodeData.MYSTERY_VARIANT_INFO[node.event_variant]
+			node.title = String(v_info["title"])
+			node.subtitle = String(v_info["subtitle"])
 			node.gold_reward = 0
 			node.event_sprite = _event_sprites.get(enc_type)
 

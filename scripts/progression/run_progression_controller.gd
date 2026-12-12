@@ -7,8 +7,9 @@ signal encounter_activated(encounter: EncounterNodeData)
 signal merchant_shop_opened(encounter: EncounterNodeData)
 signal modal_choices_ready(step: int, title: String, body: String, button_entries: Array)
 signal run_defeated(summary: Dictionary)
+signal run_victory(summary: Dictionary)
 
-enum RunStep { IN_COMBAT, EVENT_CHOICE, REWARD_SELECTION, PATH_SELECTION, RUN_DEFEAT }
+enum RunStep { IN_COMBAT, EVENT_CHOICE, REWARD_SELECTION, PATH_SELECTION, RUN_DEFEAT, ENDLESS_CHOICE, RUN_VICTORY }
 
 @export var stages_per_floor: int = 8
 
@@ -22,6 +23,8 @@ var encounters_cleared: int = 0
 var heat_level: int = 0
 var active_class_id: String = "ironclad"
 var is_daily_run: bool = false
+var endless_mode: bool = false
+var run_stats := RunStats.new()
 var current_encounter: EncounterNodeData = null
 var current_map: DungeonMapData = null
 
@@ -69,6 +72,8 @@ func start_new_run(
 	floor_number = 1
 	stage_index = 1
 	encounters_cleared = 0
+	endless_mode = false
+	run_stats.reset()
 	_pending_options.clear()
 	_pending_path_nodes.clear()
 
@@ -76,6 +81,8 @@ func start_new_run(
 		player.reset_for_new_battle(false)
 	if prob_config != null:
 		prob_config.reset_runtime_modifiers()
+		if player != null:
+			prob_config.bind_symbol_levels(player.symbol_levels)
 	if _inventory != null:
 		_inventory.reset_to_starter_loadout()
 	if _relic_manager != null:
@@ -87,7 +94,7 @@ func start_new_run(
 		heat_level = _save_manager.selected_heat_level
 	HeroClassData.apply_class_to_run(active_class_id, player, _inventory, prob_config)
 	if _save_manager != null:
-		_save_manager.apply_meta_bonuses_to_new_run(player, prob_config)
+		_save_manager.apply_meta_bonuses_to_new_run(player, prob_config, _inventory)
 
 	run_started.emit(floor_number, stage_index, stages_per_floor)
 	current_map = DungeonMapManager.generate_floor_map(
@@ -114,6 +121,9 @@ func on_combat_finished(
 		fail_summary["stages_per_floor"] = stages_per_floor
 		fail_summary["encounters_cleared"] = encounters_cleared
 		fail_summary["gold"] = player.gold if player != null else 0
+		fail_summary["endless_mode"] = endless_mode
+		fail_summary["is_victory"] = false
+		fail_summary.merge(run_stats.to_dict(), true)
 		if _save_manager != null:
 			fail_summary["shards_earned"] = _save_manager.record_run_result(fail_summary)
 		run_defeated.emit(fail_summary)
@@ -136,8 +146,10 @@ func on_combat_finished(
 	)
 	var cat := _inventory.catalog if _inventory != null else null
 	var defeated_stats := current_encounter.enemy_stats if current_encounter != null else null
+	if _save_manager != null and defeated_stats != null and not defeated_stats.unit_id.is_empty():
+		_save_manager.record_enemy_kill(String(defeated_stats.unit_id))
 	_pending_options = RewardGenerator.generate_combat_rewards(
-		enc_type, floor_number, rng, 3, cat, _relic_manager, defeated_stats
+		enc_type, floor_number, rng, 3, cat, _relic_manager, defeated_stats, player
 	)
 	step = RunStep.REWARD_SELECTION
 
@@ -160,8 +172,41 @@ func choose_modal_option(
 			return ""
 		var opt: Dictionary = _pending_options[option_index]
 		var note := RewardGenerator.apply_choice_effect(opt, player, prob_config, _inventory, _relic_manager)
-		_advance_to_path_selection(note, player)
+		var cleared_floor3_boss := (
+			current_encounter != null
+			and current_encounter.encounter_type == EncounterNodeData.EncounterType.BOSS
+			and floor_number == 3
+			and not endless_mode
+		)
+		if cleared_floor3_boss:
+			_offer_endless_or_cashout(note, player)
+		else:
+			_advance_to_path_selection(note, player)
 		return note
+
+	if step == RunStep.ENDLESS_CHOICE:
+		if option_index == 0:
+			step = RunStep.RUN_VICTORY
+			var win_summary := {
+				"floor_number": floor_number,
+				"stage_index": stage_index,
+				"stages_per_floor": stages_per_floor,
+				"encounters_cleared": encounters_cleared,
+				"gold": player.gold if player != null else 0,
+				"endless_mode": false,
+				"is_victory": true,
+			}
+			win_summary.merge(run_stats.to_dict(), true)
+			if _save_manager != null:
+				win_summary["shards_earned"] = _save_manager.record_run_result(win_summary)
+			run_victory.emit(win_summary)
+			return "Run Victory cashed out!"
+		else:
+			endless_mode = true
+			if player != null:
+				player.heal(maxi(12, roundi(float(player.max_hp) * 0.30)))
+			_advance_to_path_selection("DOUBLE-OR-NOTHING ENDLESS ACTIVATED! (2x Soul Shards & Boosted Legendaries)", player)
+			return "Entered Endless Mode!"
 
 	if step == RunStep.EVENT_CHOICE:
 		if option_index < 0 or option_index >= _pending_options.size():
@@ -211,6 +256,22 @@ func finish_merchant_visit(summary_note: String, player: CombatantState) -> void
 		return
 	encounters_cleared += 1
 	_advance_to_path_selection(summary_note, player)
+
+
+func _offer_endless_or_cashout(last_effect_note: String, _player: CombatantState) -> void:
+	step = RunStep.ENDLESS_CHOICE
+	var prefix := (last_effect_note + "\n\n") if not last_effect_note.is_empty() else ""
+	var title := "THE HOUSE HAS FALLEN!"
+	var body := (
+		prefix
+		+ "You defeated The Croupier Lich on Floor 3!\n"
+		+ "Cash out your Victory (+30 bonus Shards) or risk it all in Double-or-Nothing Endless (Floor 4+, 2x Shards & boosted Legendary drops):"
+	)
+	var entries := [
+		{"label": "Cash Out Victory (+30 Bonus Soul Shards & Finish Run)", "enabled": true},
+		{"label": "Double-or-Nothing Endless (Floor 4+, 2x Shards, +30% HP Heal)", "enabled": true},
+	]
+	modal_choices_ready.emit(step, title, body, entries)
 
 
 func _advance_to_path_selection(last_effect_note: String, player: CombatantState) -> void:

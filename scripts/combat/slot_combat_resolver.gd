@@ -354,6 +354,7 @@ static func _accumulate_symbol(
 ) -> void:
 	if sym == null:
 		return
+	scale *= player.get_symbol_power_mult(sym.symbol_id)
 	match sym.symbol_id:
 		&"sword":
 			acc["atk"] = float(acc["atk"]) + float(player.attack) * 1.15 * scale

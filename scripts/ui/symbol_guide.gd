@@ -52,6 +52,9 @@ static func describe(sym: SlotSymbolData, cfg: SlotProbabilityConfig) -> String:
 		return ""
 	var line := "%s (%s): %s" % [sym.display_name, get_role(sym.symbol_id), get_rule_text(sym.symbol_id)]
 	if cfg != null:
+		var lvl := cfg.get_symbol_level(sym.symbol_id)
+		if lvl > 1:
+			line += "  Lv%d (+%d%% power)" % [lvl, roundi(float(lvl - 1) * 25.0)]
 		line += "  Odds %.0f%%" % cfg.get_probability_percent(sym.symbol_id)
 		var bonus := cfg.get_gear_relic_bonus(sym.symbol_id)
 		if bonus > 0.05:

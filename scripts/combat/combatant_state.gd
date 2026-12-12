@@ -27,6 +27,18 @@ const NEGATIVE_STATUS_IDS: Array[StringName] = [
 	&"weakened",
 ]
 
+const UPGRADABLE_SYMBOL_IDS: Array[StringName] = [
+	&"sword",
+	&"lightning",
+	&"diamond",
+	&"shield",
+	&"heart",
+	&"potion",
+	&"gold",
+]
+const MAX_SYMBOL_LEVEL := 3
+const SYMBOL_POWER_STEP := 0.25
+
 var stats: CombatStatsData
 var hero_class_id: String = "ironclad"
 var display_name: String = "Combatant"
@@ -41,6 +53,10 @@ var crit_multiplier: float = 1.5
 var luck: int = 3
 var gold: int = 0
 var bonus_crit_chance: float = 0.0
+var bonus_crit_turns: int = 0
+var temp_attack_bonus: int = 0
+var temp_defense_bonus: int = 0
+var temp_stat_turns: int = 0
 
 var equip_attack: int = 0
 var equip_defense: int = 0
@@ -53,10 +69,42 @@ var statuses: Dictionary = {}
 var boss_phase: int = 1
 var win_streak: int = 0
 var fever_turns: int = 0
+var symbol_levels: Dictionary = {}
 
 
 func is_in_fever() -> bool:
 	return fever_turns > 0
+
+
+func get_symbol_level(symbol_id: StringName) -> int:
+	return clampi(int(symbol_levels.get(symbol_id, 1)), 1, MAX_SYMBOL_LEVEL)
+
+
+func can_upgrade_symbol(symbol_id: StringName) -> bool:
+	return UPGRADABLE_SYMBOL_IDS.has(symbol_id) and get_symbol_level(symbol_id) < MAX_SYMBOL_LEVEL
+
+
+# Returns the new level, or 0 when the symbol cannot be upgraded.
+func upgrade_symbol(symbol_id: StringName) -> int:
+	if not can_upgrade_symbol(symbol_id):
+		return 0
+	var new_level := get_symbol_level(symbol_id) + 1
+	symbol_levels[symbol_id] = new_level
+	statuses_changed.emit()
+	return new_level
+
+
+func get_symbol_power_mult(symbol_id: StringName) -> float:
+	return 1.0 + float(get_symbol_level(symbol_id) - 1) * SYMBOL_POWER_STEP
+
+
+func format_symbol_levels() -> String:
+	var parts: PackedStringArray = []
+	for sid in UPGRADABLE_SYMBOL_IDS:
+		var lvl := get_symbol_level(sid)
+		if lvl > 1:
+			parts.append("%s Lv%d" % [String(sid).capitalize(), lvl])
+	return ", ".join(parts)
 
 
 func _init(source_stats: CombatStatsData = null) -> void:
@@ -77,6 +125,10 @@ func load_from_stats(source_stats: CombatStatsData) -> void:
 	crit_multiplier = maxf(1.0, source_stats.crit_multiplier)
 	luck = maxi(0, source_stats.starting_luck)
 	bonus_crit_chance = 0.0
+	bonus_crit_turns = 0
+	temp_attack_bonus = 0
+	temp_defense_bonus = 0
+	temp_stat_turns = 0
 	equip_attack = 0
 	equip_defense = 0
 	equip_max_hp = 0
@@ -85,6 +137,7 @@ func load_from_stats(source_stats: CombatStatsData) -> void:
 	relic_bonus_luck = 0
 	statuses.clear()
 	boss_phase = 1
+	symbol_levels.clear()
 
 
 func reset_for_new_battle(keep_gold: bool = true) -> void:
@@ -96,8 +149,11 @@ func reset_for_new_battle(keep_gold: bool = true) -> void:
 		current_hp = max_hp
 		block = 0
 		bonus_crit_chance = 0.0
+		bonus_crit_turns = 0
+		clear_temp_stat_buffs()
 		statuses.clear()
 		boss_phase = 1
+		symbol_levels.clear()
 		if not keep_gold:
 			gold = 0
 	hp_changed.emit(current_hp, max_hp)
@@ -189,6 +245,7 @@ func process_turn_end_statuses() -> Dictionary:
 		else:
 			statuses[key] = rem
 
+	tick_temp_stat_buffs()
 	statuses_changed.emit()
 	return {
 		"healed": healed_amt,
@@ -198,9 +255,13 @@ func process_turn_end_statuses() -> Dictionary:
 
 
 func format_status_badges() -> String:
-	if statuses.is_empty():
-		return ""
 	var parts: PackedStringArray = []
+	if temp_attack_bonus > 0 and temp_stat_turns > 0:
+		parts.append("ATK+%d(%dt)" % [temp_attack_bonus, temp_stat_turns])
+	if temp_defense_bonus > 0 and temp_stat_turns > 0:
+		parts.append("DEF+%d(%dt)" % [temp_defense_bonus, temp_stat_turns])
+	if bonus_crit_chance > 0.0 and bonus_crit_turns > 0:
+		parts.append("CRIT+%d%%(%dt)" % [roundi(bonus_crit_chance * 100.0), bonus_crit_turns])
 	for sid in STATUS_BADGE_LABELS.keys():
 		var val := get_status(sid)
 		if val > 0:
@@ -273,11 +334,52 @@ func get_effective_crit_chance(extra_affinity: float = 0.0) -> float:
 
 
 func consume_bonus_crit() -> void:
+	if bonus_crit_turns > 1:
+		bonus_crit_turns -= 1
+	else:
+		bonus_crit_turns = 0
+		bonus_crit_chance = 0.0
+
+
+func clear_bonus_crit() -> void:
+	bonus_crit_turns = 0
 	bonus_crit_chance = 0.0
 
 
-func add_bonus_crit(amount: float) -> void:
+func add_bonus_crit(amount: float, turns: int = 1) -> void:
+	if amount <= 0.0:
+		return
 	bonus_crit_chance = clampf(bonus_crit_chance + amount, 0.0, 1.0)
+	bonus_crit_turns = maxi(bonus_crit_turns, maxi(1, turns))
+
+
+func add_temp_stat_buff(atk_amt: int, def_amt: int, turns: int = 2) -> void:
+	if atk_amt > 0:
+		attack += atk_amt
+		temp_attack_bonus += atk_amt
+	if def_amt > 0:
+		defense += def_amt
+		temp_defense_bonus += def_amt
+	if atk_amt > 0 or def_amt > 0:
+		temp_stat_turns = maxi(temp_stat_turns, maxi(1, turns))
+
+
+func tick_temp_stat_buffs() -> void:
+	if temp_stat_turns <= 0:
+		return
+	temp_stat_turns -= 1
+	if temp_stat_turns <= 0:
+		clear_temp_stat_buffs()
+
+
+func clear_temp_stat_buffs() -> void:
+	if temp_attack_bonus > 0:
+		attack = maxi(0, attack - temp_attack_bonus)
+		temp_attack_bonus = 0
+	if temp_defense_bonus > 0:
+		defense = maxi(0, defense - temp_defense_bonus)
+		temp_defense_bonus = 0
+	temp_stat_turns = 0
 
 
 func add_block(amount: int) -> int:

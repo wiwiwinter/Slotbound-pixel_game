@@ -14,6 +14,17 @@ var _weight_overrides: Dictionary = {}
 var _active_luck_points: int = BASELINE_LUCK
 var _temporary_hazard_bonus: float = 0.0
 
+# Shared (by reference) with the hero's CombatantState so reels and tooltips can show symbol levels.
+var symbol_levels: Dictionary = {}
+
+
+func bind_symbol_levels(levels: Dictionary) -> void:
+	symbol_levels = levels
+
+
+func get_symbol_level(symbol_id: StringName) -> int:
+	return maxi(1, int(symbol_levels.get(symbol_id, 1)))
+
 
 func get_symbol_by_id(symbol_id: StringName) -> SlotSymbolData:
 	for sym in symbols:

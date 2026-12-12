@@ -85,7 +85,7 @@ func _build_reel_strip_nodes() -> void:
 		boost_badge.text = "+"
 		boost_badge.visible = false
 		boost_badge.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-		boost_badge.offset_left = -12.0
+		boost_badge.offset_left = -28.0
 		boost_badge.offset_top = -2.0
 		boost_badge.offset_right = 0.0
 		boost_badge.offset_bottom = 12.0
@@ -311,8 +311,13 @@ func _refresh_textures() -> void:
 		var sym := _buffer_symbols[i]
 		_icons[i].texture = sym.icon if sym != null else null
 		var boosted := sym != null and _prob_config != null and _prob_config.get_gear_relic_bonus(sym.symbol_id) > 0.05
+		var sym_level := _prob_config.get_symbol_level(sym.symbol_id) if (sym != null and _prob_config != null) else 1
 		if i < _boost_badges.size():
-			_boost_badges[i].visible = boosted
+			_boost_badges[i].visible = boosted or sym_level > 1
+			if sym_level > 1:
+				_boost_badges[i].text = ("Lv%d+" % sym_level) if boosted else ("Lv%d" % sym_level)
+			else:
+				_boost_badges[i].text = "+"
 		if i < _cells.size():
 			_cells[i].tooltip_text = SymbolGuide.describe(sym, _prob_config) if sym != null else ""
 

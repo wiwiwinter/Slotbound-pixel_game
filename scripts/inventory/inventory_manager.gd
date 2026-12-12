@@ -165,8 +165,19 @@ func _apply_consumable_effects(item: ItemData) -> String:
 		var blk := _player.add_block(item.use_block)
 		parts.append("+%d Blk" % blk)
 	if item.use_bonus_crit > 0.0:
-		_player.add_bonus_crit(item.use_bonus_crit)
-		parts.append("+%d%% Next Crit" % roundi(item.use_bonus_crit * 100.0))
+		var turns := maxi(1, item.use_crit_turns)
+		_player.add_bonus_crit(item.use_bonus_crit, turns)
+		parts.append("+%d%% Crit (%dt)" % [roundi(item.use_bonus_crit * 100.0), turns])
+	if item.use_bonus_attack > 0 or item.use_bonus_defense > 0:
+		var s_turns := maxi(1, item.use_stat_buff_turns)
+		_player.add_temp_stat_buff(item.use_bonus_attack, item.use_bonus_defense, s_turns)
+		if item.use_bonus_attack > 0:
+			parts.append("+%d Atk (%dt)" % [item.use_bonus_attack, s_turns])
+		if item.use_bonus_defense > 0:
+			parts.append("+%d Def (%dt)" % [item.use_bonus_defense, s_turns])
+	if item.use_regen_stacks > 0:
+		_player.add_status(&"regen", item.use_regen_stacks)
+		parts.append("+%d Regen" % item.use_regen_stacks)
 	if item.use_cleanse_debuffs > 0:
 		var cleared := _player.cleanse_negative_status(item.use_cleanse_debuffs)
 		parts.append("Cleansed %d" % cleared if cleared > 0 else "Purified")

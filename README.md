@@ -13,7 +13,7 @@
   <img src="docs/media/slot_spin_demo.gif" alt="SLOTBOUND Slot Machine Spin & Jackpot Animation" />
 </p>
 
-Version: `1.5.0` (Android Portrait Ready)
+Version: `1.6.0` (Android Portrait Ready)
 
 ---
 
@@ -107,8 +107,10 @@ When launched interactively, SLOTBOUND opens directly on the **Main Menu** (`Con
 - **2D Branching Dungeon World Map:** Navigate an illustrated 8-row branching pixel-art parchment map (`CompactMapView` below the HUD + expandable `DungeonMapView` with `EncounterPreviewPanel` and full save/load persistence).
 - **Refined Top HUD & Sanctuary Hub:** Clear top-right navigation (`Sanctuary` primary hub, `Guide` Codex, standalone `Settings` modal), with `Bag` exclusively in the bottom equipment bar.
 - **Ascension Heat, Daily Runs & Floor Themes:** Push **Heat 0..5** for tougher enemies and `+25%` Soul Shards per Heat, compete on deterministic date-seeded **Daily** runs, and battle across themed Floor 1 (Ochre Badlands), Floor 2 (Ashen Crypt), and Floor 3+ (Gilded Vault) arenas.
-- **Inventory & Equipment (`Bag`):** 5 active loadout slots (Weapon, Armor, Accessory 1, Accessory 2, Consumable) plus a 12-slot backpack across **30 items** and **5 rarity tiers** (`Common`, `Uncommon`, `Rare`, `Epic`, `Legendary`), including tactical cleanse, Hold, and Reroll consumables.
-- **Sanctuary Meta Progression:** **10 Fortune Altar permanent blessings** (Max HP, Attack, Defense, Heal, Crit, Gold, Luck, Wild/Diamond odds, Soul Shard harvest) and **20 Blacksmith Vault equipment unlocks** (Uncommon through Legendary).
+- **Inventory, Equipment & Quick-Use Potions (`Bag`):** 5 active loadout slots (Weapon, Armor, Accessory 1, Accessory 2, Consumable) plus a 12-slot backpack across **36 items** (**13 potions/consumables**) and **5 rarity tiers** (`Common`, `Uncommon`, `Rare`, `Epic`, `Legendary`). Tap any equipped potion on the bottom bar for a quick-use confirmation modal, with live multi-turn buff timers (`ATK+4(3t)`, `DEF+3(3t)`, `CRIT+25%(2t)`) shown on the HUD and **Hero Stats** screen.
+- **Slot Symbol Upgrades & Mystery Events:** Upgrade individual reel symbols (`Lv1 -> Lv2 -> Lv3`, `+25%` power per level) at Rest Braziers, Merchants, Bosses, and the Whispering Rune Forge; explore **5 interactive Mystery (`?`) casino events** (*Bone Dealer's Table*, *Devil's Roulette*, *Alchemist's Cauldron*, *Gilded Beggar*, *Whispering Rune Forge*).
+- **Double-or-Nothing Endless Mode & Bestiary:** After defeating Floor 3's **The Croupier Lich**, choose between **Cash Out Victory** (`+30` bonus Soul Shards + full Run Stats summary) or **Double-or-Nothing Endless** (Floor 4+, `2x` Shards & boosted Legendary drops). Track all 11 enemies and bosses with persistent kill counts in the **Guide -> Bestiary** tab.
+- **Sanctuary Meta Progression & Starting Keepsake:** **10 Fortune Altar permanent blessings** and **25 Blacksmith Vault unlocks**; tap any unlocked Vault item in `Smith` to equip it as your **Starting Keepsake** for new runs.
 - **Relics & Build Synergies:** 12 passive relics (`Double-Down Token`, `Fever Chalice`, `Croupier's Magnet`, `Vampire Fang`, plus the 8 core relics) and 4 build synergies (`Storm Executioner`, `Iron Bastion`, `Golden Highroller`, `Crimson Alchemist`).
 - **Enemies, Statuses & Three Multi-Phase Bosses:** 11 distinct enemy/boss archetypes with 4-frame idle sheets, 6 status effects (`BLD`, `PSN`, `WKN`, `VLN`, `RGN`, `HEX`), and three Floor Bosses.
 - **Merchant Shop & Economy:** Configurable `EconomyConfig` resource (`resources/economy/default_economy.tres`), randomized shop inventories, buying and selling backpack items, escalating stock restocks, and run-persistent shop upgrades (`Broker's Charter`, `Expanded Cart`).
@@ -144,7 +146,7 @@ When launched interactively, SLOTBOUND opens directly on the **Main Menu** (`Con
 ├── resources/
 │   ├── combat/                # Player, Normal, Elite, and Boss CombatStatsData .tres files
 │   ├── economy/               # Configurable EconomyConfig pricing and reward table
-│   ├── items/                 # 30 Weapon, Armor, Accessory, and Consumable .tres files (Common to Legendary)
+│   ├── items/                 # 36 Weapon, Armor, Accessory, and Consumable .tres files (Common to Legendary)
 │   ├── relics/                # 12 passive RelicData .tres files
 │   ├── slot/                  # Default SlotProbabilityConfig weighted table
 │   ├── symbols/               # 9 SlotSymbolData .tres definitions

@@ -139,7 +139,11 @@ func refresh_view() -> void:
 		HubTab.UPGRADES:
 			facility_hint_label.text = "Fortune Altar: Permanent stat & reel blessings."
 		HubTab.UNLOCKS:
-			facility_hint_label.text = "Blacksmith Vault: Unlock rare equipment for future runs."
+			var ks_name := "None"
+			if _save_manager != null and not _save_manager.selected_keepsake_id.is_empty():
+				var ks_res := ItemCatalog.new().get_item(StringName(_save_manager.selected_keepsake_id))
+				ks_name = ks_res.display_name if ks_res != null else _save_manager.selected_keepsake_id
+			facility_hint_label.text = "Blacksmith Vault (Keepsake: %s) - Tap unlocked gear to equip for new runs." % ks_name
 		HubTab.SHRINE:
 			facility_hint_label.text = "Relic Shrine: Study all %d passive dungeon artifacts." % _relic_catalog.get_all_relics().size()
 		HubTab.HISTORY:
@@ -218,20 +222,22 @@ func _rebuild_list() -> void:
 			btn.add_theme_font_size_override("font_size", 10)
 			var rarity_tag := ("[%s] " % item_res.get_rarity_name()) if item_res != null else ""
 			var stats_line := item_res.format_stat_summary() if item_res != null else String(def["desc"])
+			var is_keepsake := unlocked and _save_manager.selected_keepsake_id == iid
+			var status_str := "KEEPSAKE" if is_keepsake else ("UNLOCKED (Tap: Equip)" if unlocked else ("%d Shards" % cost))
 			btn.text = "%s%s - %s\n%s" % [
 				rarity_tag,
 				String(def["title"]),
-				"UNLOCKED" if unlocked else ("%d Shards" % cost),
+				status_str,
 				stats_line,
 			]
 			btn.tooltip_text = item_res.format_full_tooltip() if item_res != null else String(def["desc"])
-			btn.disabled = unlocked or _save_manager.soul_shards < cost
+			btn.disabled = (not unlocked) and _save_manager.soul_shards < cost
 			var is_legendary := item_res != null and item_res.rarity == ItemData.Rarity.LEGENDARY
-			UIDesignSystem.style_button(btn, &"selected" if unlocked else (&"amber" if is_legendary and not btn.disabled else &"stone"))
+			UIDesignSystem.style_button(btn, &"amber" if is_keepsake else (&"selected" if unlocked else (&"amber" if is_legendary and not btn.disabled else &"stone")))
 			if is_legendary and not unlocked:
 				btn.add_theme_color_override("font_color", Color("#FFAE38"))
 				btn.add_theme_color_override("font_disabled_color", Color("#B5844A"))
-			btn.pressed.connect(func() -> void: _on_unlock_item(iid))
+			btn.pressed.connect(func() -> void: _on_smith_item_pressed(iid))
 			content_list.add_child(btn)
 			_item_buttons.append(btn)
 
@@ -301,13 +307,18 @@ func _rebuild_list() -> void:
 			lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			lbl.add_theme_font_size_override("font_size", 9)
 			lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			lbl.text = "Run #%d: Floor %d (Stage %d/%d) | %d Clears | %dG | +%d Shards" % [
+			var tag := "[ENDLESS] " if bool(h.get("endless_mode", false)) else ("[VICTORY] " if bool(h.get("is_victory", false)) else "")
+			var best_h := int(h.get("best_hit", 0))
+			var hit_txt := (" | Best %d" % best_h) if best_h > 0 else ""
+			lbl.text = "%sRun #%d: Floor %d (%d/%d) | %d Clears | %dG%s | +%d Shards" % [
+				tag,
 				hist.size() - idx,
 				int(h.get("floor", 1)),
 				int(h.get("stage", 1)),
 				int(h.get("stages_max", 8)),
 				int(h.get("encounters_cleared", 0)),
 				int(h.get("gold", 0)),
+				hit_txt,
 				int(h.get("shards_earned", 0)),
 			]
 			panel.add_child(lbl)
@@ -322,3 +333,13 @@ func _on_buy_upgrade(upgrade_id: String) -> void:
 func _on_unlock_item(item_id: String) -> void:
 	var res := _save_manager.unlock_equipment(item_id)
 	show_feedback(String(res.get("message", "")), bool(res.get("ok", false)))
+
+
+func _on_smith_item_pressed(item_id: String) -> void:
+	if _save_manager == null:
+		return
+	if _save_manager.is_equipment_unlocked(item_id):
+		var res := _save_manager.set_selected_keepsake(item_id)
+		show_feedback(String(res.get("message", "")), bool(res.get("ok", false)))
+	else:
+		_on_unlock_item(item_id)

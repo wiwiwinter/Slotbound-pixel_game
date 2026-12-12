@@ -466,7 +466,15 @@ func _on_reel_ticked(reel_idx: int) -> void:
 
 func _on_single_reel_stopped(reel_idx: int, final_window: Array[SlotSymbolData]) -> void:
 	HapticsHelper.tap()
-	sfx_hooks.play_cue(&"reel_stop", 0.96 + float(reel_idx) * 0.16)
+	var center_sym: SlotSymbolData = final_window[1] if final_window.size() > 1 else null
+	var chime_boost := 0.0
+	if center_sym != null and (center_sym.symbol_id == &"wild" or center_sym.symbol_id == &"diamond"):
+		chime_boost = 0.10
+	elif reel_idx > 0 and center_sym != null:
+		var r0_win := reel_controllers[0].current_window
+		if r0_win.size() > 1 and r0_win[1] != null and r0_win[1].symbol_id == center_sym.symbol_id:
+			chime_boost = 0.08
+	sfx_hooks.play_cue(&"reel_stop", 0.95 + float(reel_idx) * 0.18 + chime_boost)
 	reel_landed.emit(reel_idx, final_window)
 
 	var pos_in_queue := _spinning_queue.find(reel_idx)

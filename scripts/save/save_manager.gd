@@ -117,10 +117,40 @@ const UNLOCKABLE_EQUIPMENT := [
 		"cost": 10,
 	},
 	{
+		"item_id": "berserker_draught",
+		"title": "Berserker's Draught",
+		"desc": "Uncommon rage potion: +4 Attack and +15% Crit for 3 turns.",
+		"cost": 11,
+	},
+	{
+		"item_id": "bastion_flask",
+		"title": "Bastion Stoneskin Flask",
+		"desc": "Uncommon guard potion: +16 Block and +3 Defense for 3 turns.",
+		"cost": 11,
+	},
+	{
 		"item_id": "phoenix_elixir",
 		"title": "Sunfire Elixir",
 		"desc": "Rare brew restoring 32 HP and +10 defensive Block.",
 		"cost": 12,
+	},
+	{
+		"item_id": "storm_vial",
+		"title": "Bottled Storm Vial",
+		"desc": "Rare lightning potion: +3 Atk & +35% Crit (2t), +1 Reroll.",
+		"cost": 15,
+	},
+	{
+		"item_id": "fortune_elixir",
+		"title": "Liquid Luck Elixir",
+		"desc": "Rare casino elixir: +2 Hold, +2 Rerolls, +25% Crit (2t).",
+		"cost": 16,
+	},
+	{
+		"item_id": "void_blood_nectar",
+		"title": "Voidblood Nectar",
+		"desc": "Epic royal potion: +24 HP, Cleanse 2, +6 Atk & +3 Def (3t).",
+		"cost": 24,
 	},
 	{
 		"item_id": "stormblade",
@@ -255,6 +285,8 @@ var saved_master_volume_pct: int = 100
 var saved_show_damage_numbers: bool = true
 var selected_class_id: String = "ironclad"
 var selected_heat_level: int = 0
+var selected_keepsake_id: String = ""
+var enemy_kill_counts: Dictionary = {}
 var unlocked_achievements: Array[String] = []
 
 
@@ -327,6 +359,8 @@ func reset_meta_profile_in_memory() -> void:
 	saved_show_damage_numbers = true
 	selected_class_id = "ironclad"
 	selected_heat_level = 0
+	selected_keepsake_id = ""
+	enemy_kill_counts.clear()
 	unlocked_achievements.clear()
 	meta_changed.emit()
 
@@ -339,6 +373,8 @@ func save_meta_profile() -> bool:
 		"soul_shards": soul_shards,
 		"permanent_upgrades": permanent_upgrades.duplicate(),
 		"unlocked_equipment": unlocked_equipment.duplicate(),
+		"selected_keepsake_id": selected_keepsake_id,
+		"enemy_kill_counts": enemy_kill_counts.duplicate(),
 		"unlocked_achievements": unlocked_achievements.duplicate(),
 		"run_history": run_history.duplicate(true),
 		"settings": {
@@ -397,6 +433,17 @@ func load_meta_profile() -> bool:
 			var s := String(entry)
 			if not s.is_empty() and not unlocked_equipment.has(s):
 				unlocked_equipment.append(s)
+
+	var raw_ks := String(data.get("selected_keepsake_id", ""))
+	selected_keepsake_id = raw_ks if (not raw_ks.is_empty() and unlocked_equipment.has(raw_ks)) else ""
+
+	enemy_kill_counts.clear()
+	var raw_kills: Variant = data.get("enemy_kill_counts", {})
+	if raw_kills is Dictionary:
+		for k in (raw_kills as Dictionary).keys():
+			var cnt := maxi(0, int((raw_kills as Dictionary)[k]))
+			if cnt > 0:
+				enemy_kill_counts[String(k)] = cnt
 
 	var raw_hist: Variant = data.get("run_history", [])
 	run_history.clear()
@@ -465,6 +512,39 @@ func is_equipment_unlocked(item_id: String) -> bool:
 	return unlocked_equipment.has(item_id)
 
 
+func set_selected_keepsake(item_id: String) -> Dictionary:
+	if item_id.is_empty() or item_id == selected_keepsake_id:
+		selected_keepsake_id = ""
+		if auto_save_enabled:
+			save_meta_profile()
+		meta_changed.emit()
+		return {"ok": true, "message": "Cleared Starting Keepsake."}
+	if not is_equipment_unlocked(item_id):
+		return {"ok": false, "message": "Unlock this item in the Blacksmith Vault first."}
+	selected_keepsake_id = item_id
+	if auto_save_enabled:
+		save_meta_profile()
+	meta_changed.emit()
+	var title := item_id
+	for def in UNLOCKABLE_EQUIPMENT:
+		if String(def["item_id"]) == item_id:
+			title = String(def["title"])
+			break
+	return {"ok": true, "message": "Starting Keepsake set: %s!" % title}
+
+
+func record_enemy_kill(unit_id: String) -> void:
+	if unit_id.is_empty():
+		return
+	enemy_kill_counts[unit_id] = int(enemy_kill_counts.get(unit_id, 0)) + 1
+	if auto_save_enabled:
+		save_meta_profile()
+
+
+func get_enemy_kill_count(unit_id: String) -> int:
+	return int(enemy_kill_counts.get(unit_id, 0))
+
+
 func unlock_equipment(item_id: String) -> Dictionary:
 	for def in UNLOCKABLE_EQUIPMENT:
 		if String(def["item_id"]) != item_id:
@@ -492,7 +572,11 @@ func add_soul_shards(amount: int) -> void:
 	meta_changed.emit()
 
 
-func apply_meta_bonuses_to_new_run(player: CombatantState, prob_config: SlotProbabilityConfig) -> void:
+func apply_meta_bonuses_to_new_run(
+	player: CombatantState,
+	prob_config: SlotProbabilityConfig,
+	inventory: InventoryManager = null
+) -> void:
 	if player == null:
 		return
 	var hp_bonus := get_upgrade_level("iron_constitution") * 5
@@ -529,6 +613,17 @@ func apply_meta_bonuses_to_new_run(player: CombatantState, prob_config: SlotProb
 		if diamond_wt > 0.0:
 			prob_config.add_weight_modifier(&"diamond", diamond_wt)
 
+	# Grant Starting Keepsake from Sanctuary Blacksmith Vault if equipped
+	if inventory != null and not selected_keepsake_id.is_empty() and is_equipment_unlocked(selected_keepsake_id):
+		var ks_item := inventory.catalog.get_item(StringName(selected_keepsake_id))
+		if ks_item != null:
+			if inventory.add_item(ks_item):
+				var bag_idx := inventory.backpack.size() - 1
+				if not ks_item.is_consumable():
+					inventory.equip_from_backpack(bag_idx)
+				elif inventory.get_equipped_item(InventoryManager.EquipSlot.CONSUMABLE) == null:
+					inventory.equip_from_backpack(bag_idx)
+
 
 func record_run_result(summary: Dictionary) -> int:
 	var floor_num := maxi(1, int(summary.get("floor_number", 1)))
@@ -536,9 +631,13 @@ func record_run_result(summary: Dictionary) -> int:
 	var stages_max := maxi(1, int(summary.get("stages_per_floor", 8)))
 	var clears := maxi(0, int(summary.get("encounters_cleared", 0)))
 	var gold_end := maxi(0, int(summary.get("gold", 0)))
+	var is_victory := bool(summary.get("is_victory", false))
+	var is_endless := bool(summary.get("endless_mode", false))
 	var heat_mult := 1.0 + float(selected_heat_level) * 0.25
 	var harvest_mult := 1.0 + float(get_upgrade_level("soul_harvester")) * 0.15
-	var shards_earned := maxi(4, roundi(float(clears * 3 + (floor_num - 1) * 10) * heat_mult * harvest_mult))
+	var endless_mult := 2.0 if is_endless else 1.0
+	var victory_bonus := 30 if is_victory else 0
+	var shards_earned := maxi(4, roundi(float(clears * 3 + (floor_num - 1) * 10 + victory_bonus) * heat_mult * harvest_mult * endless_mult))
 
 	soul_shards += shards_earned
 	run_history.push_front({
@@ -548,6 +647,10 @@ func record_run_result(summary: Dictionary) -> int:
 		"encounters_cleared": clears,
 		"gold": gold_end,
 		"shards_earned": shards_earned,
+		"is_victory": is_victory,
+		"endless_mode": is_endless,
+		"best_hit": int(summary.get("best_hit", 0)),
+		"jackpots": int(summary.get("jackpots", 0)),
 	})
 	while run_history.size() > MAX_HISTORY_ENTRIES:
 		run_history.pop_back()
@@ -608,11 +711,17 @@ func save_active_run(
 		for k in prob_cfg._flat_weight_modifiers.keys():
 			flat_weights[String(k)] = float(prob_cfg._flat_weight_modifiers[k])
 
+	var sym_lvs: Dictionary = {}
+	for k in player.symbol_levels.keys():
+		sym_lvs[String(k)] = int(player.symbol_levels[k])
+
 	var payload := {
 		"version": 1,
 		"floor_number": pc.floor_number,
 		"stage_index": pc.stage_index,
 		"encounters_cleared": pc.encounters_cleared,
+		"endless_mode": pc.endless_mode,
+		"run_stats": pc.run_stats.to_dict() if pc.run_stats != null else {},
 		"player": {
 			"current_hp": player.current_hp,
 			"max_hp": player.max_hp,
@@ -622,6 +731,7 @@ func save_active_run(
 			"crit_chance": player.crit_chance,
 			"luck": player.luck,
 			"gold": player.gold,
+			"symbol_levels": sym_lvs,
 		},
 		"equipped_ids": eq_ids,
 		"backpack_ids": bag_ids,
@@ -719,10 +829,16 @@ func apply_active_run(
 		player.crit_chance = clampf(float(pdata.get("crit_chance", player.crit_chance)), 0.0, 0.95)
 		player.luck = maxi(0, int(pdata.get("luck", player.luck)))
 		player.gold = maxi(0, int(pdata.get("gold", 0)))
+		player.symbol_levels.clear()
+		var raw_lvs: Variant = pdata.get("symbol_levels", {})
+		if raw_lvs is Dictionary:
+			for k in (raw_lvs as Dictionary).keys():
+				player.symbol_levels[StringName(String(k))] = clampi(int((raw_lvs as Dictionary)[k]), 1, CombatantState.MAX_SYMBOL_LEVEL)
 		player.hp_changed.emit(player.current_hp, player.max_hp)
 		player.gold_changed.emit(player.gold)
 		if prob_cfg != null:
 			prob_cfg.set_luck_points(player.luck)
+			prob_cfg.bind_symbol_levels(player.symbol_levels)
 
 	# Restore shop run upgrades
 	if sm != null:
@@ -736,6 +852,10 @@ func apply_active_run(
 	pc.floor_number = maxi(1, int(data.get("floor_number", 1)))
 	pc.stage_index = clampi(int(data.get("stage_index", 1)), 1, pc.stages_per_floor)
 	pc.encounters_cleared = maxi(0, int(data.get("encounters_cleared", 0)))
+	pc.endless_mode = bool(data.get("endless_mode", false))
+	var raw_stats: Variant = data.get("run_stats", {})
+	if pc.run_stats != null and raw_stats is Dictionary:
+		pc.run_stats.from_dict(raw_stats as Dictionary)
 	var resume_node := pc.generator.build_encounter_of_type(
 		EncounterNodeData.EncounterType.BOSS if pc.stage_index >= pc.stages_per_floor else EncounterNodeData.EncounterType.NORMAL,
 		pc.floor_number,

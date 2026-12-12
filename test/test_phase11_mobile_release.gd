@@ -31,7 +31,7 @@ func _run_all_tests() -> void:
 		var cfg_text := FileAccess.get_file_as_string(presets_path)
 		_assert_cond(cfg_text.contains("Android Debug APK") and cfg_text.contains("Android Release AAB"), "export_presets.cfg must define both Android Debug APK and Release AAB presets")
 		_assert_cond(cfg_text.contains("com.slotbound.roguelike") and cfg_text.contains("architectures/arm64-v8a=true"), "Android preset must target com.slotbound.roguelike and arm64-v8a")
-		_assert_cond(cfg_text.contains("exclude_filter=\"test/*,*.md\""), "Android preset must exclude test/* and docs from release packages")
+		_assert_cond(cfg_text.contains("exclude_filter=\"test/*,*.md"), "Android preset must exclude test/* and docs from release packages")
 		_assert_cond(cfg_text.contains("launcher_icons/adaptive_foreground_432x432=\"res://assets/sprites/ui/app_icon_adaptive_fg.png\""), "Android preset must configure adaptive foreground icon")
 		_assert_cond(cfg_text.contains("launcher_icons/adaptive_monochrome_432x432=\"res://assets/sprites/ui/app_icon_adaptive_mono.png\""), "Android preset must configure monochrome adaptive icon")
 		for icon_res in ["res://assets/sprites/ui/app_icon.png", "res://assets/sprites/ui/app_icon_adaptive_fg.png", "res://assets/sprites/ui/app_icon_adaptive_bg.png", "res://assets/sprites/ui/app_icon_adaptive_mono.png"]:

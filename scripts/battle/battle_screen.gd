@@ -55,6 +55,17 @@ var current_layout_mode: LayoutMode = LayoutMode.PORTRAIT_COMPACT
 var _active_codex_chapter: int = 0
 var _codex_tab_buttons: Array[Button] = []
 var choice_buttons: Array[Button] = []
+var consumable_confirm_overlay: ColorRect = null
+var _consumable_confirm_card: PanelContainer = null
+var _consumable_confirm_icon: TextureRect = null
+var _consumable_confirm_title: Label = null
+var _consumable_confirm_stats: Label = null
+var _consumable_confirm_desc: Label = null
+var consumable_confirm_use_button: Button = null
+var consumable_confirm_cancel_button: Button = null
+var bestiary_scroll: ScrollContainer = null
+var bestiary_vbox: VBoxContainer = null
+var _coin_tex: Texture2D = null
 var _speed_index: int = 0
 const SPEED_OPTIONS := [1.0, 1.5, 2.0]
 const SPEED_LABELS := ["Speed: 1x", "Speed: 1.5x", "Speed: 2x"]
@@ -65,7 +76,9 @@ func _ready() -> void:
 		"panel",
 		UIPalette.make_pixel_box(UIPalette.BG_HUD, UIPalette.FOCUS_GOLD, 2, 0, 10, 10)
 	)
+	_coin_tex = load("res://assets/sprites/ui/icon_coin.png") as Texture2D
 	_setup_codex_tabs()
+	_setup_bestiary_container()
 	outcome_card.add_theme_stylebox_override(
 		"panel",
 		UIPalette.make_pixel_box(UIPalette.BG_HUD, UIPalette.FOCUS_GOLD, 2, 0, 10, 10)
@@ -92,6 +105,8 @@ func _ready() -> void:
 	bottom_equipment_bar.bind_inventory(inventory_manager)
 	bottom_equipment_bar.bind_relic_manager(relic_manager)
 	bottom_equipment_bar.inventory_drawer_requested.connect(open_inventory)
+	bottom_equipment_bar.quick_use_consumable_requested.connect(_on_quick_use_consumable_requested)
+	_build_consumable_confirm_modal()
 
 	inventory_modal.bind_inventory(inventory_manager)
 	inventory_modal.bind_relic_manager(relic_manager)
@@ -161,6 +176,7 @@ func _ready() -> void:
 	progression_controller.merchant_shop_opened.connect(_on_merchant_shop_opened)
 	progression_controller.modal_choices_ready.connect(_on_modal_choices_ready)
 	progression_controller.run_defeated.connect(_on_run_defeated)
+	progression_controller.run_victory.connect(_on_run_victory)
 
 	resized.connect(_update_responsive_layout)
 	_update_responsive_layout()
@@ -196,7 +212,10 @@ func set_progression_enabled(enabled: bool) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
-		if dungeon_map_view.visible and dungeon_map_view.close_map_button.visible:
+		if consumable_confirm_overlay != null and consumable_confirm_overlay.visible:
+			close_consumable_confirm()
+			get_viewport().set_input_as_handled()
+		elif dungeon_map_view.visible and dungeon_map_view.close_map_button.visible:
 			dungeon_map_view.close_map()
 			get_viewport().set_input_as_handled()
 		elif hub_modal.visible:
@@ -245,6 +264,130 @@ func open_player_stats() -> void:
 		save_manager
 	)
 	inventory_modal.open_stats_modal()
+
+
+func _build_consumable_confirm_modal() -> void:
+	consumable_confirm_overlay = ColorRect.new()
+	consumable_confirm_overlay.name = "ConsumableConfirmOverlay"
+	consumable_confirm_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	consumable_confirm_overlay.color = Color(0.05, 0.04, 0.07, 0.84)
+	consumable_confirm_overlay.visible = false
+	consumable_confirm_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	consumable_confirm_overlay.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			if _consumable_confirm_card != null and not _consumable_confirm_card.get_global_rect().has_point(ev.global_position):
+				close_consumable_confirm()
+	)
+	add_child(consumable_confirm_overlay)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_PASS
+	consumable_confirm_overlay.add_child(center)
+
+	_consumable_confirm_card = PanelContainer.new()
+	_consumable_confirm_card.custom_minimum_size = Vector2(296, 0)
+	UIDesignSystem.style_card(_consumable_confirm_card, UIPalette.FOCUS_GOLD, UIPalette.BG_HUD, 12, 10)
+	center.add_child(_consumable_confirm_card)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 8)
+	_consumable_confirm_card.add_child(vbox)
+
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 10)
+	header.alignment = BoxContainer.ALIGNMENT_BEGIN
+	vbox.add_child(header)
+
+	_consumable_confirm_icon = TextureRect.new()
+	_consumable_confirm_icon.custom_minimum_size = Vector2(40, 40)
+	_consumable_confirm_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_consumable_confirm_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_consumable_confirm_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	header.add_child(_consumable_confirm_icon)
+
+	var title_box := VBoxContainer.new()
+	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_box.add_theme_constant_override("separation", 2)
+	header.add_child(title_box)
+
+	var prompt_lbl := Label.new()
+	prompt_lbl.text = "Use Consumable?"
+	prompt_lbl.add_theme_font_size_override("font_size", 9)
+	prompt_lbl.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
+	title_box.add_child(prompt_lbl)
+
+	_consumable_confirm_title = Label.new()
+	_consumable_confirm_title.add_theme_font_size_override("font_size", 12)
+	_consumable_confirm_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title_box.add_child(_consumable_confirm_title)
+
+	_consumable_confirm_stats = Label.new()
+	_consumable_confirm_stats.add_theme_font_size_override("font_size", 10)
+	_consumable_confirm_stats.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+	_consumable_confirm_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vbox.add_child(_consumable_confirm_stats)
+
+	_consumable_confirm_desc = Label.new()
+	_consumable_confirm_desc.add_theme_font_size_override("font_size", 9)
+	_consumable_confirm_desc.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
+	_consumable_confirm_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vbox.add_child(_consumable_confirm_desc)
+
+	var btn_row := HBoxContainer.new()
+	btn_row.add_theme_constant_override("separation", 8)
+	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	vbox.add_child(btn_row)
+
+	consumable_confirm_use_button = Button.new()
+	consumable_confirm_use_button.custom_minimum_size = Vector2(124, 44)
+	consumable_confirm_use_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	consumable_confirm_use_button.text = "Use Now"
+	UIDesignSystem.style_button(consumable_confirm_use_button, &"primary")
+	UIDesignSystem.attach_press_feedback(consumable_confirm_use_button)
+	consumable_confirm_use_button.pressed.connect(_on_confirm_use_consumable)
+	btn_row.add_child(consumable_confirm_use_button)
+
+	consumable_confirm_cancel_button = Button.new()
+	consumable_confirm_cancel_button.custom_minimum_size = Vector2(104, 44)
+	consumable_confirm_cancel_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	consumable_confirm_cancel_button.text = "Cancel"
+	UIDesignSystem.style_button(consumable_confirm_cancel_button, &"stone")
+	UIDesignSystem.attach_press_feedback(consumable_confirm_cancel_button)
+	consumable_confirm_cancel_button.pressed.connect(close_consumable_confirm)
+	btn_row.add_child(consumable_confirm_cancel_button)
+
+
+func _on_quick_use_consumable_requested(item: ItemData) -> void:
+	if item == null or not item.is_consumable():
+		return
+	if slot_machine_panel.is_spinning or combat_controller.player_state == null or not combat_controller.player_state.is_alive():
+		return
+	if consumable_confirm_overlay == null:
+		return
+	_consumable_confirm_icon.texture = item.icon
+	_consumable_confirm_title.text = "[%s] %s" % [item.get_rarity_name(), item.display_name]
+	_consumable_confirm_title.add_theme_color_override("font_color", item.get_rarity_color())
+	_consumable_confirm_stats.text = item.format_stat_summary()
+	_consumable_confirm_desc.text = item.description
+	consumable_confirm_overlay.visible = true
+	UIMotion.pop_in(_consumable_confirm_card)
+	consumable_confirm_use_button.grab_focus()
+
+
+func _on_confirm_use_consumable() -> void:
+	close_consumable_confirm()
+	if slot_machine_panel.is_spinning or combat_controller.player_state == null or not combat_controller.player_state.is_alive():
+		return
+	var summary := inventory_manager.use_equipped_consumable()
+	if not summary.is_empty():
+		_sync_hud_and_arena()
+
+
+func close_consumable_confirm() -> void:
+	if consumable_confirm_overlay != null:
+		consumable_confirm_overlay.visible = false
+	slot_machine_panel.spin_button.grab_focus()
 
 
 func _on_inventory_modal_closed() -> void:
@@ -677,10 +820,10 @@ func _on_run_defeated(summary: Dictionary) -> void:
 		"panel",
 		UIPalette.make_pixel_box(UIPalette.BG_HUD, UIPalette.ACCENT_CRIMSON, 2, 0, 10, 10)
 	)
-	outcome_title_label.text = "Defeat"
+	outcome_title_label.text = "Defeat (Endless)" if bool(summary.get("endless_mode", false)) else "Defeat"
 	outcome_title_label.add_theme_color_override("font_color", UIPalette.TEXT_HP)
 	outcome_body_label.text = (
-		"Fell on Floor %d, Stage %d/%d (Turn %d).\nEncounters Cleared: %d  |  Gold: %dG\nEarned +%d Soul Shards (Total: %d)"
+		"Fell on Floor %d, Stage %d/%d (Turn %d).\nEncounters Cleared: %d  |  Gold: %dG\n%s\nEarned +%d Soul Shards (Total: %d)"
 		% [
 			int(summary.get("floor_number", 1)),
 			int(summary.get("stage_index", 1)),
@@ -688,6 +831,7 @@ func _on_run_defeated(summary: Dictionary) -> void:
 			int(summary.get("turns", 1)),
 			int(summary.get("encounters_cleared", 0)),
 			combat_controller.player_state.gold if combat_controller.player_state != null else 0,
+			RunStats.format_summary_lines(summary),
 			int(summary.get("shards_earned", 0)),
 			save_manager.soul_shards if save_manager != null else 0,
 		]
@@ -696,6 +840,34 @@ func _on_run_defeated(summary: Dictionary) -> void:
 	restart_battle_button.visible = true
 	restart_battle_button.text = "Start New Run"
 	battle_arena.set_combat_banner("Run Ended on Floor %d" % int(summary.get("floor_number", 1)))
+	outcome_overlay.visible = true
+	UIMotion.pop_in(outcome_card)
+	restart_battle_button.grab_focus()
+
+
+func _on_run_victory(summary: Dictionary) -> void:
+	slot_machine_panel.set_combat_locked(true)
+	_sync_hud_and_arena()
+	slot_machine_panel.sfx_hooks.play_cue(&"battle_victory")
+
+	UIDesignSystem.style_card(outcome_card, UIPalette.FOCUS_GOLD, UIPalette.BG_HUD, 10, 10)
+	outcome_title_label.text = "RUN VICTORY!"
+	outcome_title_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+	outcome_body_label.text = (
+		"Conquered Floor %d and broke the House!\nEncounters Cleared: %d  |  Gold: %dG\n%s\nEarned +%d Soul Shards (Total: %d)"
+		% [
+			int(summary.get("floor_number", 3)),
+			int(summary.get("encounters_cleared", 0)),
+			int(summary.get("gold", 0)),
+			RunStats.format_summary_lines(summary),
+			int(summary.get("shards_earned", 0)),
+			save_manager.soul_shards if save_manager != null else 0,
+		]
+	)
+	choice_buttons_box.visible = false
+	restart_battle_button.visible = true
+	restart_battle_button.text = "Start New Run"
+	battle_arena.set_combat_banner("Victory! The Croupier Lich defeated!")
 	outcome_overlay.visible = true
 	UIMotion.pop_in(outcome_card)
 	restart_battle_button.grab_focus()
@@ -760,6 +932,8 @@ func _on_round_resolved(
 		combat_controller.enemy_state != null
 		and not combat_controller.enemy_state.is_alive()
 	)
+	if progression_controller != null and progression_controller.run_stats != null:
+		progression_controller.run_stats.record_round(spin, player_report, enemy_report, enemy_defeated)
 	battle_arena.play_exchange_feedback(player_report, enemy_report, enemy_defeated, spin)
 
 	if spin != null and spin.matched_symbol != null and spin.matched_symbol.symbol_id == &"lightning" and player_report != null and player_report.damage_to_enemy > 0:
@@ -801,6 +975,7 @@ func _on_round_resolved(
 
 	if player_report != null and player_report.player_gold_gained > 0:
 		slot_machine_panel.sfx_hooks.play_cue(&"coin_burst")
+		play_flying_coins_to_hud(player_report.player_gold_gained)
 
 	var banner_parts: PackedStringArray = []
 	if player_report != null and not player_report.combat_log_line.is_empty():
@@ -966,10 +1141,119 @@ func show_codex_chapter(chapter_idx: int) -> void:
 	_active_codex_chapter = clampi(chapter_idx, 0, CODEX_DATA.CHAPTER_TITLES.size() - 1)
 	for i in range(_codex_tab_buttons.size()):
 		UIDesignSystem.style_button(_codex_tab_buttons[i], &"selected" if i == _active_codex_chapter else &"stone")
-	if _active_codex_chapter == 0:
+	var is_bestiary := _active_codex_chapter == 4
+	if bestiary_scroll != null:
+		bestiary_scroll.visible = is_bestiary
+	if guide_body_label != null:
+		guide_body_label.visible = not is_bestiary
+	if is_bestiary:
+		_rebuild_bestiary_list()
+	elif _active_codex_chapter == 0:
 		_refresh_guide_odds_text()
 	else:
 		guide_body_label.text = CODEX_DATA.get_chapter_text(_active_codex_chapter)
+
+
+func _setup_bestiary_container() -> void:
+	if guide_body_label == null or guide_body_label.get_parent() == null:
+		return
+	var parent_vbox := guide_body_label.get_parent()
+	bestiary_scroll = ScrollContainer.new()
+	bestiary_scroll.name = "BestiaryScroll"
+	bestiary_scroll.custom_minimum_size = Vector2(288, 220)
+	bestiary_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	bestiary_scroll.visible = false
+	UIDesignSystem.configure_touch_scroll(bestiary_scroll)
+	bestiary_vbox = VBoxContainer.new()
+	bestiary_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bestiary_vbox.add_theme_constant_override("separation", 5)
+	bestiary_scroll.add_child(bestiary_vbox)
+	parent_vbox.add_child(bestiary_scroll)
+	parent_vbox.move_child(bestiary_scroll, guide_body_label.get_index() + 1)
+
+
+func _rebuild_bestiary_list() -> void:
+	if bestiary_vbox == null:
+		return
+	for c in bestiary_vbox.get_children():
+		bestiary_vbox.remove_child(c)
+		c.free()
+	var total_discovered := 0
+	for entry in CODEX_DATA.BESTIARY_ENTRIES:
+		var uid := String(entry["id"])
+		var kills := save_manager.get_enemy_kill_count(uid) if save_manager != null else 0
+		if kills > 0:
+			total_discovered += 1
+		var card := PanelContainer.new()
+		card.mouse_filter = Control.MOUSE_FILTER_PASS
+		var is_boss := String(entry["tier"]).begins_with("Boss")
+		var border := UIPalette.TEXT_HP if is_boss else (UIPalette.FOCUS_GOLD if kills > 0 else UIPalette.BORDER_IRON_DARK)
+		UIDesignSystem.style_recessed_box(card, border, 6, 4)
+		var hbox := HBoxContainer.new()
+		hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hbox.add_theme_constant_override("separation", 6)
+		card.add_child(hbox)
+		var ic := TextureRect.new()
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ic.custom_minimum_size = Vector2(28, 28)
+		ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		ic.texture = load(String(entry["sprite"])) as Texture2D
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		if kills == 0:
+			ic.modulate = Color(0.45, 0.45, 0.52, 0.9)
+		hbox.add_child(ic)
+		var lbl := Label.new()
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lbl.add_theme_font_size_override("font_size", 9)
+		lbl.text = "[%s] %s  (Slain: %d)\n%s" % [
+			String(entry["tier"]),
+			String(entry["name"]),
+			kills,
+			String(entry["desc"]),
+		]
+		lbl.add_theme_color_override("font_color", UIPalette.TEXT_GOLD if is_boss else UIPalette.TEXT_PRIMARY)
+		hbox.add_child(lbl)
+		bestiary_vbox.add_child(card)
+
+	var hdr := Label.new()
+	hdr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hdr.add_theme_font_size_override("font_size", 10)
+	hdr.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+	hdr.text = "Bestiary Discovered: %d / %d" % [total_discovered, CODEX_DATA.BESTIARY_ENTRIES.size()]
+	bestiary_vbox.add_child(hdr)
+	bestiary_vbox.move_child(hdr, 0)
+
+
+func play_flying_coins_to_hud(gold_amount: int) -> void:
+	if not is_inside_tree() or _coin_tex == null or top_hud == null or battle_arena == null:
+		return
+	if battle_arena.reduced_screen_shake:
+		return
+	var coin_count := clampi(maxi(3, gold_amount / 4), 3, 7)
+	var origin := battle_arena.get_global_rect().get_center()
+	var target := top_hud.gold_label.get_global_rect().get_center()
+	for i in range(coin_count):
+		var coin := TextureRect.new()
+		coin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		coin.texture = _coin_tex
+		coin.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		coin.custom_minimum_size = Vector2(12, 12)
+		coin.size = Vector2(12, 12)
+		coin.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		coin.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		coin.global_position = origin + Vector2(randf_range(-24.0, 24.0), randf_range(-14.0, 14.0))
+		add_child(coin)
+		var tw := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+		tw.tween_interval(float(i) * 0.045)
+		tw.tween_property(coin, "global_position", target, 0.34 / maxf(0.5, battle_arena.animation_speed_scale))
+		tw.parallel().tween_property(coin, "scale", Vector2(0.75, 0.75), 0.34 / maxf(0.5, battle_arena.animation_speed_scale))
+		tw.tween_callback(func() -> void:
+			if is_instance_valid(coin):
+				coin.queue_free()
+		)
 
 
 func _refresh_guide_odds_text() -> void:

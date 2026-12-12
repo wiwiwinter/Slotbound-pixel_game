@@ -34,7 +34,7 @@ func _run_all_tests() -> void:
 func _test_item_catalog_and_rarities() -> void:
 	var catalog := ItemCatalog.new()
 	var all := catalog.get_all_items()
-	_assert_cond(all.size() == 30, "Expected 30 catalog items, got %d" % all.size())
+	_assert_cond(all.size() == 36, "Expected 36 catalog items, got %d" % all.size())
 
 	var seen_cats: Dictionary = {}
 	var seen_rarities: Dictionary = {}
@@ -68,7 +68,7 @@ func _test_item_catalog_and_rarities() -> void:
 		var boss_drop := catalog.roll_loot_item(rng, ItemData.Rarity.RARE, true)
 		_assert_cond(boss_drop != null and boss_drop.rarity >= ItemData.Rarity.RARE, "Boss loot roll must respect RARE minimum")
 
-	evidence.append("ItemCatalog -> verified 30 items across all 4 categories, all 5 rarity tiers (incl. Legendary), icons, descriptions, and rarity-filtered drops")
+	evidence.append("ItemCatalog -> verified 36 items across all 4 categories, all 5 rarity tiers (incl. Legendary & 13 potions), icons, descriptions, and rarity-filtered drops")
 
 
 func _test_equipment_stats_probabilities_and_consumables() -> void:
@@ -207,6 +207,45 @@ func _test_live_inventory_ui_and_loot_drops() -> void:
 		"Loaded Casino Token must grant +1 Hold and +2 Rerolls live in battle"
 	)
 	evidence.append("Tactical Consumables -> verified Purifying Herbs cleanse (Poison+Bleed) and Loaded Casino Token (+1 Hold, +2 Rerolls)")
+
+	# 3c. Verify Quick-Use Consumable Confirmation Popup from Bottom Bar + Turn-Tracked Crit Buff Badge
+	var tonic := inv.catalog.get_item(&"iron_tonic")
+	inv.equipped[InventoryManager.EquipSlot.CONSUMABLE] = tonic
+	inv.inventory_changed.emit()
+	await process_frame
+	bs.bottom_equipment_bar.slot_buttons[4].pressed.emit()
+	await process_frame
+	_assert_cond(bs.consumable_confirm_overlay.visible, "Tapping equipped potion in Bottom Bar must open Quick-Use Confirmation Modal")
+	bs.consumable_confirm_cancel_button.pressed.emit()
+	await process_frame
+	_assert_cond(not bs.consumable_confirm_overlay.visible and inv.get_equipped_item(InventoryManager.EquipSlot.CONSUMABLE) == tonic, "Cancel must dismiss popup without consuming potion")
+	bs.bottom_equipment_bar.slot_buttons[4].pressed.emit()
+	await process_frame
+	bs.consumable_confirm_use_button.pressed.emit()
+	await process_frame
+	_assert_cond(not bs.consumable_confirm_overlay.visible and inv.get_equipped_item(InventoryManager.EquipSlot.CONSUMABLE) == null, "Use Now must consume potion directly from belt")
+	_assert_cond(bs.combat_controller.player_state.bonus_crit_turns == 2 and bs.top_hud.status_label.text.contains("CRIT+25%(2t)"), "Ironhide Tonic must display CRIT+25%(2t) turns remaining on TopHud")
+	bs.combat_controller.player_state.consume_bonus_crit()
+	bs._sync_hud_and_arena()
+	_assert_cond(bs.combat_controller.player_state.bonus_crit_turns == 1 and bs.top_hud.status_label.text.contains("CRIT+25%(1t)"), "Crit boost must tick down to CRIT+25%(1t) after 1 attack")
+	bs.combat_controller.player_state.consume_bonus_crit()
+	bs._sync_hud_and_arena()
+	_assert_cond(bs.combat_controller.player_state.bonus_crit_turns == 0 and is_equal_approx(bs.combat_controller.player_state.bonus_crit_chance, 0.0), "Crit boost must expire cleanly after remaining turns reach 0")
+
+	# 3d. Verify multi-turn Attack buff potion (Berserker's Draught: +4 Atk for 3t)
+	var atk_base := bs.combat_controller.player_state.attack
+	var berserk := inv.catalog.get_item(&"berserker_draught")
+	inv.add_item(berserk)
+	inv.use_backpack_consumable(inv.backpack.size() - 1)
+	await process_frame
+	_assert_cond(bs.combat_controller.player_state.attack == atk_base + 4 and bs.top_hud.status_label.text.contains("ATK+4(3t)"), "Berserker's Draught must boost Attack by +4 and show ATK+4(3t) on TopHud")
+	bs.combat_controller.player_state.tick_temp_stat_buffs()
+	bs._sync_hud_and_arena()
+	_assert_cond(bs.top_hud.status_label.text.contains("ATK+4(2t)"), "Attack buff must count down to ATK+4(2t) after 1 turn")
+	bs.combat_controller.player_state.clear_temp_stat_buffs()
+	bs.combat_controller.player_state.clear_bonus_crit()
+	_assert_cond(bs.combat_controller.player_state.attack == atk_base, "Clearing temp stat buffs must restore base Attack cleanly")
+	evidence.append("Quick-Use Potion Modal & Turn Counter -> verified belt-tap confirm popup (Cancel/Use Now), CRIT+25%(2t->1t->0), and Berserker ATK+4(3t->2t) countdown on TopHud")
 
 	# 4. Close InventoryModal with Escape (ui_cancel)
 	var esc := InputEventAction.new()

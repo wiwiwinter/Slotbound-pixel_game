@@ -25,6 +25,11 @@ enum Rarity { COMMON, UNCOMMON, RARE, EPIC, LEGENDARY }
 @export var use_heal: int = 0
 @export var use_block: int = 0
 @export_range(0.0, 1.0, 0.01) var use_bonus_crit: float = 0.0
+@export var use_crit_turns: int = 2
+@export var use_bonus_attack: int = 0
+@export var use_bonus_defense: int = 0
+@export var use_stat_buff_turns: int = 3
+@export var use_regen_stacks: int = 0
 @export var use_cleanse_debuffs: int = 0
 @export var use_hold_charges: int = 0
 @export var use_reroll_charges: int = 0
@@ -86,7 +91,13 @@ func format_stat_summary() -> String:
 		if use_block > 0:
 			parts.append("+%d Blk" % use_block)
 		if use_bonus_crit > 0.0:
-			parts.append("+%d%% Next Crit" % roundi(use_bonus_crit * 100.0))
+			parts.append("+%d%% Crit (%dt)" % [roundi(use_bonus_crit * 100.0), maxi(1, use_crit_turns)])
+		if use_bonus_attack > 0:
+			parts.append("+%d Atk (%dt)" % [use_bonus_attack, maxi(1, use_stat_buff_turns)])
+		if use_bonus_defense > 0:
+			parts.append("+%d Def (%dt)" % [use_bonus_defense, maxi(1, use_stat_buff_turns)])
+		if use_regen_stacks > 0:
+			parts.append("+%d Regen" % use_regen_stacks)
 		if use_cleanse_debuffs > 0:
 			parts.append("Cleanse %d" % use_cleanse_debuffs)
 		if use_hold_charges > 0:

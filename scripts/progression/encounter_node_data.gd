@@ -3,6 +3,22 @@ extends RefCounted
 
 enum EncounterType { NORMAL, ELITE, TREASURE, MERCHANT, REST, BOSS, MYSTERY }
 
+const MYSTERY_VARIANTS: Array[StringName] = [
+	&"bone_dealer",
+	&"devils_roulette",
+	&"alchemist_cauldron",
+	&"gilded_beggar",
+	&"rune_forge",
+]
+
+const MYSTERY_VARIANT_INFO := {
+	&"bone_dealer": {"title": "Bone Dealer's Table", "subtitle": "High-stakes gamble, Cursed Anvil, or safe cashout"},
+	&"devils_roulette": {"title": "Devil's Roulette", "subtitle": "Bet HP on red or black for gold or loot"},
+	&"alchemist_cauldron": {"title": "Alchemist's Cauldron", "subtitle": "Brew a potion or gulp the mystery draught"},
+	&"gilded_beggar": {"title": "Gilded Beggar", "subtitle": "Gift gold for a blessing or pass by"},
+	&"rune_forge": {"title": "Whispering Rune Forge", "subtitle": "Upgrade a reel symbol at a price"},
+}
+
 var floor_number: int = 1
 var stage_index: int = 1
 var total_stages: int = 8
@@ -13,6 +29,7 @@ var enemy_stats: CombatStatsData = null
 var difficulty_scale: float = 1.0
 var gold_reward: int = 12
 var event_sprite: Texture2D = null
+var event_variant: StringName = &"bone_dealer"
 
 
 func is_combat_encounter() -> bool:

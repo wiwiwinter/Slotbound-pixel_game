@@ -117,9 +117,9 @@ func _roll_stock(
 				"sold": false,
 			})
 
-	# 3. One randomized Merchant Service or Symbol Forge (Field Surgery, Purge Skulls, or Reel Calibration)
+	# 3. One randomized Merchant Service or Symbol Forge (Field Surgery, Purge Skulls, Symbol Upgrade, or Reel Calibration)
 	var svc_roll := rng.randf()
-	if svc_roll < 0.36:
+	if svc_roll < 0.28:
 		var heal_cost := economy_config.compute_service_price(
 			economy_config.heal_service_base_cost, current_floor, disc
 		)
@@ -132,7 +132,7 @@ func _roll_stock(
 			"price": heal_cost,
 			"sold": false,
 		})
-	elif svc_roll < 0.68:
+	elif svc_roll < 0.54:
 		var purge_cost := economy_config.compute_service_price(18, current_floor, disc)
 		stock_entries.append({
 			"kind": &"forge_purge_skull",
@@ -141,6 +141,26 @@ func _roll_stock(
 			"subtitle": "-4 Skull hazard weight permanently this run",
 			"description": "Carve Skull faces off the stone drums to sharply lower curse odds.",
 			"price": purge_cost,
+			"sold": false,
+		})
+	elif svc_roll < 0.78:
+		var up_syms := [
+			{"id": &"sword", "name": "Sword"},
+			{"id": &"shield", "name": "Shield"},
+			{"id": &"lightning", "name": "Lightning"},
+			{"id": &"heart", "name": "Heart"},
+			{"id": &"diamond", "name": "Diamond"},
+		]
+		var up_pick: Dictionary = up_syms[rng.randi_range(0, up_syms.size() - 1)]
+		var up_cost := economy_config.compute_service_price(24, current_floor, disc)
+		stock_entries.append({
+			"kind": &"service_symbol_upgrade",
+			"symbol_id": up_pick["id"],
+			"symbol_name": up_pick["name"],
+			"title": "[Forge] Upgrade %s" % up_pick["name"],
+			"subtitle": "+25%% %s symbol power for this run" % up_pick["name"],
+			"description": "Engrave golden runes onto %s to raise its level (up to Lv3)." % up_pick["name"],
+			"price": up_cost,
 			"sold": false,
 		})
 	else:
@@ -268,6 +288,16 @@ func buy_stock_entry(
 			if prob_config != null:
 				prob_config.add_weight_modifier(sid, amt)
 			msg = "Tuned %s reel (+%.0f wt) for %dG." % [sname, amt, price]
+		&"service_symbol_upgrade":
+			var up_sid: StringName = entry.get("symbol_id", &"sword")
+			var up_sname: String = String(entry.get("symbol_name", "Sword"))
+			var new_lv := player.upgrade_symbol(up_sid)
+			if new_lv > 0:
+				msg = "Forged %s to Lv%d (+%d%% power) for %dG!" % [up_sname, new_lv, roundi(float(new_lv - 1) * 25.0), price]
+			else:
+				if prob_config != null:
+					prob_config.add_weight_modifier(up_sid, 6.0)
+				msg = "%s already maxed -> +6 %s weight for %dG." % [up_sname, up_sname, price]
 		&"upgrade_discount":
 			discount_level = mini(economy_config.max_discount_tiers, discount_level + 1)
 			_reprice_remaining_stock()
@@ -302,6 +332,8 @@ func _reprice_remaining_stock() -> void:
 			entry["price"] = economy_config.compute_service_price(economy_config.heal_service_base_cost, current_floor, disc)
 		elif kind == &"service_weight":
 			entry["price"] = economy_config.compute_service_price(economy_config.weight_service_base_cost, current_floor, disc)
+		elif kind == &"service_symbol_upgrade":
+			entry["price"] = economy_config.compute_service_price(24, current_floor, disc)
 
 
 func sell_backpack_item(

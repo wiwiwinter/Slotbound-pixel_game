@@ -27,10 +27,16 @@ const ALL_ITEM_PATHS := [
 	"res://resources/items/acc_crown_of_fortune.tres",
 	"res://resources/items/con_crimson_vial.tres",
 	"res://resources/items/con_purifying_herbs.tres",
+	"res://resources/items/con_emerald_regen_tonic.tres",
 	"res://resources/items/con_iron_tonic.tres",
 	"res://resources/items/con_loaded_token.tres",
+	"res://resources/items/con_berserker_draught.tres",
+	"res://resources/items/con_bastion_flask.tres",
 	"res://resources/items/con_phoenix_elixir.tres",
 	"res://resources/items/con_gamblers_brew.tres",
+	"res://resources/items/con_storm_vial.tres",
+	"res://resources/items/con_fortune_elixir.tres",
+	"res://resources/items/con_void_blood_nectar.tres",
 	"res://resources/items/con_elixir_of_destiny.tres",
 ]
 
@@ -65,7 +71,8 @@ func get_item(item_id: StringName) -> ItemData:
 func roll_loot_item(
 	rng: RandomNumberGenerator,
 	min_rarity: int = ItemData.Rarity.COMMON,
-	exclude_starter_gear: bool = true
+	exclude_starter_gear: bool = true,
+	legendary_weight_bonus: float = 0.0
 ) -> ItemData:
 	var candidates: Array[ItemData] = []
 	for item in _all_items:
@@ -82,12 +89,29 @@ func roll_loot_item(
 
 	var total := 0.0
 	for c in candidates:
-		total += float(RARITY_ROLL_WEIGHTS.get(c.rarity, 10.0))
+		total += _rarity_weight(c.rarity, legendary_weight_bonus)
 
 	var roll := rng.randf_range(0.0, total)
 	var acc := 0.0
 	for c in candidates:
-		acc += float(RARITY_ROLL_WEIGHTS.get(c.rarity, 10.0))
+		acc += _rarity_weight(c.rarity, legendary_weight_bonus)
 		if roll <= acc:
 			return c
 	return candidates[0]
+
+
+func _rarity_weight(rarity: int, legendary_weight_bonus: float) -> float:
+	var w := float(RARITY_ROLL_WEIGHTS.get(rarity, 10.0))
+	if rarity == ItemData.Rarity.LEGENDARY:
+		w += maxf(0.0, legendary_weight_bonus)
+	return w
+
+
+func roll_consumable(rng: RandomNumberGenerator, max_rarity: int = ItemData.Rarity.EPIC) -> ItemData:
+	var pool: Array[ItemData] = []
+	for item in _all_items:
+		if item.is_consumable() and int(item.rarity) <= max_rarity:
+			pool.append(item)
+	if pool.is_empty():
+		return null
+	return pool[rng.randi_range(0, pool.size() - 1)]

@@ -3,6 +3,7 @@ class_name BottomEquipmentBar
 
 signal slot_selected(slot_index: int, slot_data: Dictionary)
 signal inventory_drawer_requested(preferred_slot: int)
+signal quick_use_consumable_requested(item: ItemData)
 
 enum ViewState { LOADING, READY, EMPTY, ERROR }
 
@@ -84,6 +85,11 @@ func _on_slot_button_pressed(idx: int) -> void:
 	var is_repeat_tap := (idx == _last_tapped_index)
 	_last_tapped_index = idx
 	select_slot(idx, true)
+	if idx == InventoryManager.EquipSlot.CONSUMABLE and _inventory != null:
+		var belt_item := _inventory.get_equipped_item(InventoryManager.EquipSlot.CONSUMABLE)
+		if belt_item != null and belt_item.is_consumable():
+			quick_use_consumable_requested.emit(belt_item)
+			return
 	if is_repeat_tap or idx == InventoryManager.EQUIP_SLOT_COUNT:
 		inventory_drawer_requested.emit(idx)
 

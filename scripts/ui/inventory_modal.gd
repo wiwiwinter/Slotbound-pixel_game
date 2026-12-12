@@ -695,7 +695,8 @@ func _rebuild_stats_panel() -> void:
 
 	var crit_pct := roundi(_player_state.crit_chance * 100.0)
 	var bonus_crit_pct := roundi(_player_state.bonus_crit_chance * 100.0)
-	var crit_val := ("%d%% (+%d%% Next)" % [crit_pct, bonus_crit_pct]) if bonus_crit_pct > 0 else ("%d%%" % crit_pct)
+	var crit_turns := _player_state.bonus_crit_turns
+	var crit_val := ("%d%% (+%d%% %dt)" % [crit_pct, bonus_crit_pct, crit_turns]) if (bonus_crit_pct > 0 and crit_turns > 0) else ("%d%%" % crit_pct)
 
 	grid.add_child(_make_stat_tile("HP", "%d / %d" % [_player_state.current_hp, _player_state.max_hp], UIPalette.TEXT_HP))
 	grid.add_child(_make_stat_tile("Attack", str(_player_state.attack), Color("#FF9B6B")))
@@ -732,6 +733,16 @@ func _rebuild_stats_panel() -> void:
 	syn_lbl.text = syn_txt if not syn_txt.is_empty() else "Synergies: None active yet"
 	syn_lbl.add_theme_color_override("font_color", UIPalette.TEXT_MANA if not syn_txt.is_empty() else UIPalette.TEXT_MUTED)
 	svbox.add_child(syn_lbl)
+
+	var up_syms_txt := _player_state.format_symbol_levels()
+	if not up_syms_txt.is_empty():
+		var sym_lv_lbl := Label.new()
+		sym_lv_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sym_lv_lbl.add_theme_font_size_override("font_size", 9)
+		sym_lv_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		sym_lv_lbl.text = "Upgraded Reels: " + up_syms_txt
+		sym_lv_lbl.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+		svbox.add_child(sym_lv_lbl)
 	stats_vbox.add_child(status_box)
 
 	# 4. Live Slot Machine Odds (all 9 symbols)

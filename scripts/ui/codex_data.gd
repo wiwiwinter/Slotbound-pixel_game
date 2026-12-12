@@ -8,6 +8,21 @@ const CHAPTER_TITLES := [
 	"Symbols",
 	"Classes",
 	"Bosses",
+	"Bestiary",
+]
+
+const BESTIARY_ENTRIES := [
+	{"id": "dune_raider", "name": "Dune Raider", "tier": "Normal", "sprite": "res://assets/sprites/characters/enemy_raider.png", "desc": "Fast desert skirmisher alternating light and heavy strikes."},
+	{"id": "ash_cultist", "name": "Ash Cultist", "tier": "Normal", "sprite": "res://assets/sprites/characters/enemy_cultist.png", "desc": "Curses the reels (+HEX) and inflicts Weakened debuffs."},
+	{"id": "canyon_stalker", "name": "Canyon Stalker", "tier": "Normal", "sprite": "res://assets/sprites/characters/enemy_stalker.png", "desc": "Agile predator using double-hits and Bleed claws."},
+	{"id": "venom_scorpion", "name": "Venom Scorpion", "tier": "Normal", "sprite": "res://assets/sprites/characters/enemy_scorpion.png", "desc": "Armored desert stalker applying piercing Poison stacks."},
+	{"id": "crypt_boneguard", "name": "Crypt Boneguard", "tier": "Normal", "sprite": "res://assets/sprites/characters/enemy_boneguard.png", "desc": "Shield-bearing sentinel that fortifies between slams."},
+	{"id": "iron_executioner", "name": "Iron Executioner", "tier": "Elite", "sprite": "res://assets/sprites/characters/enemy_executioner.png", "desc": "Heavy bruiser inflicting Vulnerable before massive cleaves."},
+	{"id": "gilded_reaver", "name": "Gilded Reaver", "tier": "Elite", "sprite": "res://assets/sprites/characters/enemy_reaver.png", "desc": "Relentless multi-hit champion guarding rich treasure."},
+	{"id": "hexweaver_archon", "name": "Hexweaver Archon", "tier": "Elite", "sprite": "res://assets/sprites/characters/enemy_archon.png", "desc": "Drains Hold charges and floods the drums with Skulls."},
+	{"id": "skullvault_warden", "name": "Skullvault Warden", "tier": "Boss F1", "sprite": "res://assets/sprites/characters/enemy_warden_boss.png", "desc": "Floor 1 Boss. Phase 2 unleashes fortified Bleed slams."},
+	{"id": "gilded_automaton", "name": "Gilded Automaton", "tier": "Boss F2", "sprite": "res://assets/sprites/characters/enemy_automaton_boss.png", "desc": "Floor 2 Boss. Phase 2 triggers multi-hit barrages & Regen."},
+	{"id": "croupier_lich", "name": "The Croupier Lich", "tier": "Boss F3", "sprite": "res://assets/sprites/characters/enemy_croupier_boss.png", "desc": "Floor 3 Final Boss. Drains Holds, stacks HEX, and unleashes Soul Storms."},
 ]
 
 

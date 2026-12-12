@@ -71,7 +71,8 @@ func start_encounter_battle(target_enemy_stats: CombatStatsData) -> void:
 		player_state = CombatantState.new(player_stats)
 	else:
 		player_state.clear_block()
-		player_state.consume_bonus_crit()
+		player_state.clear_bonus_crit()
+		player_state.clear_temp_stat_buffs()
 		player_state.clear_all_statuses()
 
 	if target_enemy_stats != null:

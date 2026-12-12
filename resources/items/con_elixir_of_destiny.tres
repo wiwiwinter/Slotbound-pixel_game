@@ -20,6 +20,7 @@ symbol_weight_bonuses = {}
 use_heal = 45
 use_block = 20
 use_bonus_crit = 0.6
+use_crit_turns = 3
 use_cleanse_debuffs = 3
 use_hold_charges = 2
 use_reroll_charges = 2

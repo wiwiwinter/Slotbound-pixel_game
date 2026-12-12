@@ -1,0 +1,173 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/main_menu.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/environment/canyon_arena_bg.png" id="2_bg"]
+[ext_resource type="Texture2D" path="res://assets/sprites/ui/skull_crest.png" id="3_skull"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/player_knight.png" id="4_hero"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/enemy_warden_boss.png" id="5_boss"]
+
+[node name="MainMenu" type="Control"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_script")
+
+[node name="BackdropColor" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.109804, 0.0862745, 0.129412, 1)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="MenuCard" type="PanelContainer" parent="Center"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(332, 0)
+layout_mode = 2
+
+[node name="MenuVBox" type="VBoxContainer" parent="Center/MenuCard"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="HeroBanner" type="PanelContainer" parent="Center/MenuCard/MenuVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 128)
+clip_contents = true
+layout_mode = 2
+
+[node name="BannerBg" type="TextureRect" parent="Center/MenuCard/MenuVBox/HeroBanner"]
+layout_mode = 2
+texture = ExtResource("2_bg")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="BannerTint" type="ColorRect" parent="Center/MenuCard/MenuVBox/HeroBanner"]
+layout_mode = 2
+color = Color(0.08, 0.05, 0.12, 0.48)
+
+[node name="BannerVBox" type="VBoxContainer" parent="Center/MenuCard/MenuVBox/HeroBanner"]
+layout_mode = 2
+theme_override_constants/separation = 3
+alignment = 1
+
+[node name="CrestRow" type="HBoxContainer" parent="Center/MenuCard/MenuVBox/HeroBanner/BannerVBox"]
+layout_mode = 2
+theme_override_constants/separation = 14
+alignment = 1
+
+[node name="HeroPreview" type="TextureRect" parent="Center/MenuCard/MenuVBox/HeroBanner/BannerVBox/CrestRow"]
+custom_minimum_size = Vector2(44, 38)
+layout_mode = 2
+texture = ExtResource("4_hero")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="SkullPreview" type="TextureRect" parent="Center/MenuCard/MenuVBox/HeroBanner/BannerVBox/CrestRow"]
+custom_minimum_size = Vector2(52, 24)
+layout_mode = 2
+size_flags_vertical = 4
+texture = ExtResource("3_skull")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="BossPreview" type="TextureRect" parent="Center/MenuCard/MenuVBox/HeroBanner/BannerVBox/CrestRow"]
+custom_minimum_size = Vector2(44, 38)
+layout_mode = 2
+texture = ExtResource("5_boss")
+expand_mode = 1
+stretch_mode = 5
+flip_h = true
+
+[node name="TitleLabel" type="Label" parent="Center/MenuCard/MenuVBox/HeroBanner/BannerVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "SLOTBOUND"
+horizontal_alignment = 1
+
+[node name="SubtitleLabel" type="Label" parent="Center/MenuCard/MenuVBox/HeroBanner/BannerVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "Dark-Fantasy Slot-Machine Roguelike"
+horizontal_alignment = 1
+
+[node name="MetaSummaryPanel" type="PanelContainer" parent="Center/MenuCard/MenuVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="MetaSummaryLabel" type="Label" parent="Center/MenuCard/MenuVBox/MetaSummaryPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "Soul Shards: 0  |  Runs Logged: 0"
+horizontal_alignment = 1
+
+[node name="ContinueButton" type="Button" parent="Center/MenuCard/MenuVBox"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(280, 48)
+layout_mode = 2
+focus_mode = 2
+text = "Continue Run"
+
+[node name="PlayButton" type="Button" parent="Center/MenuCard/MenuVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(280, 48)
+layout_mode = 2
+focus_mode = 2
+text = "Play New Run"
+
+[node name="HubButton" type="Button" parent="Center/MenuCard/MenuVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(280, 46)
+layout_mode = 2
+focus_mode = 2
+text = "Sanctuary Hub (Upgrades & Unlocks)"
+
+[node name="SecondaryRow" type="HBoxContainer" parent="Center/MenuCard/MenuVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="SettingsButton" type="Button" parent="Center/MenuCard/MenuVBox/SecondaryRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 46)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 2
+text = "Settings"
+
+[node name="HowToPlayButton" type="Button" parent="Center/MenuCard/MenuVBox/SecondaryRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 46)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 2
+text = "How to Play"
+
+[node name="QuitButton" type="Button" parent="Center/MenuCard/MenuVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(280, 44)
+layout_mode = 2
+focus_mode = 2
+text = "Quit Game"
+
+[node name="VersionLabel" type="Label" parent="Center/MenuCard/MenuVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+text = "v1.0.0  |  Portrait Mobile Edition"
+horizontal_alignment = 1

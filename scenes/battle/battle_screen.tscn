@@ -189,12 +189,25 @@ focus_mode = 2
 tooltip_text = "Toggle background dungeon music on or off"
 text = "Music: On"
 
-[node name="OpenHubButton" type="Button" parent="GuideOverlay/GuideCenter/GuideCard/CardVBox"]
+[node name="MenuNavRow" type="HBoxContainer" parent="GuideOverlay/GuideCenter/GuideCard/CardVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="OpenHubButton" type="Button" parent="GuideOverlay/GuideCenter/GuideCard/CardVBox/MenuNavRow"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(120, 44)
 layout_mode = 2
+size_flags_horizontal = 3
 focus_mode = 2
-text = "Sanctuary Hub (Save & Upgrades)"
+text = "Sanctuary Hub"
+
+[node name="OpenSettingsButton" type="Button" parent="GuideOverlay/GuideCenter/GuideCard/CardVBox/MenuNavRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 2
+text = "Settings & Menu"
 
 [node name="CloseGuideButton" type="Button" parent="GuideOverlay/GuideCenter/GuideCard/CardVBox"]
 unique_name_in_owner = true

@@ -1,6 +1,8 @@
 extends Control
 class_name BattleScreen
 
+signal settings_menu_requested
+
 enum LayoutMode { PORTRAIT_COMPACT, PORTRAIT_TABLET, WIDE_SPLIT }
 
 @export var progression_enabled: bool = true
@@ -30,6 +32,7 @@ enum LayoutMode { PORTRAIT_COMPACT, PORTRAIT_TABLET, WIDE_SPLIT }
 @onready var shake_toggle_button: Button = %ShakeToggleButton
 @onready var music_toggle_button: Button = %MusicToggleButton
 @onready var open_hub_button: Button = %OpenHubButton
+@onready var open_settings_button: Button = %OpenSettingsButton
 @onready var close_guide_button: Button = %CloseGuideButton
 
 @onready var outcome_overlay: ColorRect = %OutcomeOverlay
@@ -71,6 +74,7 @@ func _ready() -> void:
 	shake_toggle_button.pressed.connect(_on_toggle_screen_shake)
 	music_toggle_button.pressed.connect(_on_toggle_music)
 	open_hub_button.pressed.connect(open_hub)
+	open_settings_button.pressed.connect(_on_open_settings_pressed)
 	close_guide_button.pressed.connect(close_guide)
 	restart_battle_button.pressed.connect(_on_restart_battle_pressed)
 
@@ -295,6 +299,51 @@ func _apply_saved_settings() -> void:
 	if bgm_player != null:
 		bgm_player.set_muted(save_manager.saved_music_muted)
 	music_toggle_button.text = "Music: Off" if save_manager.saved_music_muted else "Music: On"
+	if slot_machine_panel != null and slot_machine_panel.sfx_hooks != null:
+		slot_machine_panel.sfx_hooks.muted = save_manager.saved_sfx_muted
+
+
+func _on_open_settings_pressed() -> void:
+	guide_overlay.visible = false
+	settings_menu_requested.emit()
+
+
+func toggle_sfx_muted() -> bool:
+	var sfx := slot_machine_panel.sfx_hooks
+	sfx.muted = not sfx.muted
+	if save_manager != null:
+		save_manager.saved_sfx_muted = sfx.muted
+		if save_manager.auto_save_enabled:
+			save_manager.save_meta_profile()
+	if not sfx.muted:
+		sfx.play_cue(&"reel_tick", 1.05)
+	return sfx.muted
+
+
+func get_settings_state() -> Dictionary:
+	return {
+		"music_muted": bgm_player.muted if bgm_player != null else false,
+		"sfx_muted": slot_machine_panel.sfx_hooks.muted if slot_machine_panel != null else false,
+		"speed_label": SPEED_LABELS[_speed_index],
+		"reduced_shake": battle_arena.reduced_screen_shake,
+		"has_run_save": save_manager.has_saved_run() if save_manager != null else false,
+	}
+
+
+func auto_save_current_state() -> bool:
+	if save_manager == null or not save_manager.auto_save_enabled:
+		return false
+	save_manager.save_meta_profile()
+	if combat_controller.player_state != null and combat_controller.player_state.is_alive():
+		return save_manager.save_active_run(
+			progression_controller,
+			combat_controller.player_state,
+			inventory_manager,
+			relic_manager,
+			shop_manager,
+			slot_machine_panel.probability_config
+		)
+	return false
 
 
 func _on_cycle_anim_speed() -> void:

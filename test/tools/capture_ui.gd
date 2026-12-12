@@ -84,6 +84,17 @@ func _capture() -> void:
 		var wait_hb := Time.get_ticks_msec() + 180
 		while Time.get_ticks_msec() < wait_hb:
 			await process_frame
+	if args.size() > 3 and args[3] == "menu":
+		main_node.battle_screen.save_manager.soul_shards = 42
+		main_node.open_main_menu()
+		var wait_m := Time.get_ticks_msec() + 180
+		while Time.get_ticks_msec() < wait_m:
+			await process_frame
+	if args.size() > 3 and args[3] == "settings":
+		main_node.open_settings(false)
+		var wait_st := Time.get_ticks_msec() + 180
+		while Time.get_ticks_msec() < wait_st:
+			await process_frame
 	await RenderingServer.frame_post_draw
 	var img := root.get_texture().get_image()
 	img.save_png(out)

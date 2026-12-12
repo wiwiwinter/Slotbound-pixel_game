@@ -90,6 +90,7 @@ var run_history: Array[Dictionary] = []
 var saved_speed_index: int = 0
 var saved_reduced_shake: bool = false
 var saved_music_muted: bool = false
+var saved_sfx_muted: bool = false
 
 
 func _ready() -> void:
@@ -130,6 +131,7 @@ func reset_meta_profile_in_memory() -> void:
 	saved_speed_index = 0
 	saved_reduced_shake = false
 	saved_music_muted = false
+	saved_sfx_muted = false
 	meta_changed.emit()
 
 
@@ -146,6 +148,7 @@ func save_meta_profile() -> bool:
 			"speed_index": saved_speed_index,
 			"reduced_shake": saved_reduced_shake,
 			"music_muted": saved_music_muted,
+			"sfx_muted": saved_sfx_muted,
 		},
 	}
 	var file := FileAccess.open(get_meta_path(), FileAccess.WRITE)
@@ -198,6 +201,7 @@ func load_meta_profile() -> bool:
 		saved_speed_index = clampi(int(raw_settings.get("speed_index", 0)), 0, 2)
 		saved_reduced_shake = bool(raw_settings.get("reduced_shake", false))
 		saved_music_muted = bool(raw_settings.get("music_muted", false))
+		saved_sfx_muted = bool(raw_settings.get("sfx_muted", false))
 
 	meta_changed.emit()
 	return true

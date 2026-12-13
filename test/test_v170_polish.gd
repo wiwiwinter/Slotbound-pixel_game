@@ -72,9 +72,12 @@ func _run_all_tests() -> void:
 	_assert_cond(bs.battle_arena.vfx_layer.get_node_or_null("RelicTriggerToast") != null, "RelicTriggerToast must spawn on VfxLayer")
 	evidence.append("Boss Intro & Relic Callouts -> verified BossIntroBanner and RelicTriggerToast spawn cleanly")
 
-	# 4. Verify 3-Step First-Run Guided Tutorial with Dim/Blur Backdrop
+	# 4. Verify 3-Step First-Run Guided Tutorial with Dim/Blur Backdrop (never overlaps Main Menu)
 	_assert_cond(not sm.tutorial_completed, "Tutorial must start incomplete on fresh profile")
-	_assert_cond(bs.tutorial_dimmer != null and not bs.tutorial_dimmer.visible, "Tutorial dimmer must start hidden")
+	main_node.open_main_menu()
+	await process_frame
+	_assert_cond(bs.tutorial_dimmer != null and not bs.tutorial_dimmer.visible and bs.tutorial_dimmer.z_index == 0, "Tutorial dimmer must stay hidden on Main Menu and never override sibling menus")
+	main_node.main_menu.close_menu()
 	bs.start_tutorial()
 	await process_frame
 	_assert_cond(bs.tutorial_dimmer.visible and bs.tutorial_banner.visible and bs._tutorial_step == 1, "Tutorial must open dimmer + banner on Step 1")
@@ -85,7 +88,7 @@ func _run_all_tests() -> void:
 	_assert_cond(bs._tutorial_step == 3 and bs.tutorial_dimmer.visible, "Tutorial must advance to Step 3 with dimmer active")
 	bs.advance_tutorial_step()
 	_assert_cond(not bs.tutorial_banner.visible and not bs.tutorial_dimmer.visible and sm.tutorial_completed, "Completing Step 3 must hide tutorial + dimmer and persist tutorial_completed")
-	evidence.append("3-Step Tutorial -> verified dimmed/blurred backdrop, Step 1 -> 2 -> 3 progression, and persistent completion")
+	evidence.append("3-Step Tutorial -> verified Main Menu stays clear, dimmed/blurred backdrop, Step 1 -> 2 -> 3 progression, and persistent completion")
 
 	main_node.free()
 	await process_frame

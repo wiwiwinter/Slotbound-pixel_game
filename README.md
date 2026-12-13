@@ -52,14 +52,15 @@ When launched interactively, SLOTBOUND opens directly on the **Main Menu** (`Con
 
 ## How to Play
 
-1. **Spin the Slot Machine:** Tap **Spin Reels** or pull the mechanical **Lever** on the right side of the cabinet to roll three symbols onto the center payline.
-2. **Manipulate the Odds:**
+1. **Spin the Slot Machine:** Tap **Spin Reels** or pull the mechanical **Lever** on the right side of the cabinet to roll three symbols onto the center payline. On your first run, a dimmed & softly blurred **3-Step Guided Tutorial** introduces combat, Hold/Reroll, potions, and Ultimates as soon as you enter battle.
+2. **Manipulate the Odds & Unleash Ultimates:**
    - Tap **Hold 1 / 2 / 3** beneath the reels to lock up to two reels before spinning (consumes Hold charges).
    - Tap **Reroll** for a free-action bonus spin of unheld reels without triggering an enemy attack.
+   - Every spin charges your **Class Ultimate** meter (`ULT ■■■□□`). At 5/5 charge, the button ignites into a pulsing gold **`★ ULT READY!`** action that unleashes your hero's signature skill without ending your turn.
    - Tap any symbol on the reels while idle to read its effect, role, and live odds. Symbols with a gold `+` badge are boosted by your gear or relics.
 3. **Read Enemy Intents:** Check the `Next:` banner above the enemy to see their upcoming attack, multi-hit, status debuff, or Hold drain, then plan whether to attack, shield, or heal.
-4. **Clear the Floor:** Progress through 8 randomized stages per floor (Normal, Elite, Treasure, Merchant Shop, Rest Brazier, and Floor Boss). Defeating the Stage 8 Boss advances to deeper floors with stronger enemies and higher rewards.
-5. **Grow Permanently:** Runs award **Soul Shards**. Open the **Sanctuary Hub** (from the Main Menu or `Help -> Sanctuary Hub`) to buy permanent upgrades, permanently unlock Rare/Epic vault gear, view Run History, or Save/Resume an active run.
+4. **Clear the Floor:** Progress through 8 randomized stages per floor (Normal, Elite, Treasure, Merchant Shop, Rest Brazier, Mystery `?` events, and Floor Boss) via the illustrated 2D branching **Dungeon Map**. Defeating the Stage 8 Boss advances to deeper floors, including Floor 4+ Endless Mode.
+5. **Grow Permanently:** Runs award **Soul Shards**. Open the **Sanctuary Hub** (from the Main Menu or top-right **Sanctuary** button) to buy permanent Altar blessings, unlock Slot Cabinet Skins, forge Blacksmith Vault gear & Starting Keepsakes, review All-Time Records, or Save/Resume an active run.
 
 ---
 
@@ -103,14 +104,14 @@ When launched interactively, SLOTBOUND opens directly on the **Main Menu** (`Con
 </p>
 
 ### Roguelike Systems
-- **Playable Hero Classes, Mastery & Active Ultimates:** Choose from **5 distinct classes** on the dedicated animated **Choose Hero** screen with per-class **Mastery & Clear Badges** (`★ Cleared | Best F3`). Each class charges a 5-spin **Class Ultimate Skill** (*Aegis Slam*, *Loaded Hand*, *Arcane Tempest*, *Divine Light*, *Soul Detonate*).
+- **Playable Hero Classes, Mastery & Active Ultimates:** Choose from **5 distinct classes** on the dedicated animated **Choose Hero** screen with per-class **Mastery & Clear Badges** (`★ Cleared | Best F3`). Each class charges a 5-spin **Class Ultimate Skill** (*Aegis Slam*, *Loaded Hand*, *Arcane Tempest*, *Divine Light*, *Soul Detonate*) with live charge pips (`ULT ■■■□□`), escalating borders, and a pulsing fiery-gold **`★ ULT READY!`** button + chime when charged.
 - **Illustrated 2D Branching Dungeon Map & 7 Dynamic Environments:** Navigate a biome-themed illustrated parchment map with a compass rose, animated stepping-stone trails, bobbing Hero token, `Boss`/`Me` camera jump buttons, and tap-to-inspect route planning. The battlefield background & ambient motes dynamically adapt across **7 pixel-art environments** (Ochre Badlands, Ashen Crypt, Gilded Vault, **Abyssal Vault**, Boss Throne, Rest Campfire, and Torchlit Alcove).
 - **Refined Top HUD, Hero Stats & Active Buffs Bar:** Clear top-right navigation (`Sanctuary` primary hub, `Guide` Codex, standalone `Settings` modal), `Stats ▸` shortcut on the Top HUD strip, color-coded **Active Buffs Pill Bar** above your hero, and `Bag` exclusively in the bottom bar.
 - **Ascension Heat, Daily Run Modifiers & Endless Floor 4+ Boss:** Push **Heat 0..5** for `+25%` Soul Shards per Heat, play date-seeded **Daily Runs** with rotating House Rules (*Wild Fever*, *Glass Cannon*, *Golden Jackpot*, *Cursed Drums*) and a persistent **Daily Streak**, and challenge Floor 4+ Endless Mode's secret boss **The Arch-Croupier**!
 - **Inventory, Equipment & Quick-Use Potions (`Bag`):** 5 active loadout slots plus a 12-slot backpack across **36 items** (**13 potions**) and **5 rarity tiers** (`Common`, `Uncommon`, `Rare`, `Epic`, `Legendary`), with one-tap Quick-Use potion popups and live multi-turn buff timers (`ATK+4 (3t)`, `DEF+3 (3t)`, `CRIT+25% (2t)`).
 - **Slot Symbol Upgrades & Mystery Events:** Upgrade individual reel symbols (`Lv1 -> Lv2 -> Lv3`, `+25%` power per level) at Rest Braziers, Merchants, Bosses, and the Whispering Rune Forge; explore **5 interactive Mystery (`?`) casino events**.
 - **Sanctuary Meta Progression, Keepsakes & Cabinet Skins:** **10 Fortune Altar permanent blessings** with rank pips, **5 unlockable Slot Cabinet Skins** (*Iron Dungeon*, *Gilded Casino*, *Blood Velvet*, *Arcane Sapphire*, *Crypt Bone*), **25 Blacksmith Vault unlocks** with **Starting Keepsake** equip, and **All-Time Personal Records** in the Chronicle Hall.
-- **Relics, Synergies, Boss Intros & 12-Entry Bestiary:** 12 passive relics with live combat trigger popups, 4 build synergies, dramatic Floor Boss intro splashes, a 3-step first-run guided tutorial, and a **12-entry Bestiary** with persistent kill tracking in `Guide -> Bestiary`.
+- **Relics, Synergies, Boss Intros & 12-Entry Bestiary:** 12 passive relics with live combat trigger popups, 4 build synergies, dramatic Floor Boss intro splashes, a **3-step dimmed & softly blurred first-run guided tutorial** that appears when entering battle, and a **12-entry Bestiary** with persistent kill tracking in `Guide -> Bestiary`.
 - **Merchant Shop & Economy:** Configurable `EconomyConfig` resource (`resources/economy/default_economy.tres`), randomized shop inventories, buying and selling backpack items, escalating stock restocks, and run-persistent shop upgrades (`Broker's Charter`, `Expanded Cart`).
 - **Separated Save System:** `SaveManager` stores permanent meta progression (`meta_profile.json`) separately from active run state (`active_run.json`), auto-saving on mobile pause/background/exit.
 
@@ -118,13 +119,13 @@ When launched interactively, SLOTBOUND opens directly on the **Main Menu** (`Con
 
 ## Controls & Accessibility
 
-- **Touch / Mouse:** All interactive buttons meet `>= 44x44 px` mobile touch targets. Tap **Spin Reels**, **Pull**, **Hold 1..3**, **Reroll**, reel symbols, **Bag**, **Help**, or bottom gear tabs.
-- **Keyboard:** `Tab` / `Shift+Tab` to navigate focus (highlighted with a high-contrast `#F5B942` gold border), `Enter` or `Space` to activate, and `Esc` to close overlays.
-- **Android Hardware Back:** Closes the topmost modal or opens the **Settings & Pause Menu** during battle.
-- **Settings (`Main Menu -> Settings` or `Help -> Settings & Menu`):**
-  - `Music: On / Off`, `SFX: On / Off`, and `Vibe: On / Off` (Android haptics)
+- **Touch / Mouse:** All interactive buttons meet mobile touch targets. Tap **Spin Reels**, **Pull**, **Hold 1..3**, **Reroll**, **ULT**, reel symbols, **Sanctuary**, **Guide**, **Settings**, **Bag**, or bottom gear & potion slots.
+- **Keyboard:** `Tab` / `Shift+Tab` to navigate focus (highlighted with a high-contrast `#F5B942` gold border), `Enter` or `Space` to activate, and `Esc` to close overlays or dismiss the tutorial.
+- **Android Hardware Back:** Closes the topmost modal (or tutorial) or opens the **Settings & Pause Menu** during battle.
+- **Standalone Settings Modal (`Main Menu -> Settings` or top-right `Set` gear icon):**
+  - `Music: On / Off`, `SFX: On / Off`, `Master Vol`, and `Vibe: On / Off` (Android haptics)
   - `Speed: 1x / 1.5x / 2x` (animation speed scaling)
-  - `Shake: On / Reduced` (reduced screen shake for accessibility)
+  - `Damage Numbers: On / Off` and `Shake: On / Reduced` (accessibility)
   - Two-tap confirmed `Clear Active Run Save`
 
 ---
@@ -133,13 +134,14 @@ When launched interactively, SLOTBOUND opens directly on the **Main Menu** (`Con
 
 ```text
 .
-├── project.godot              # Godot 4.x config (360x640 portrait, Mobile renderer, v1.0.0)
+├── project.godot              # Godot 4.x config (360x640 portrait, Mobile/Compatibility renderer, v2.0.0)
 ├── export_presets.cfg         # Android Debug APK and Google Play Release AAB presets
 ├── DESIGN.md                  # Visual direction, verified WCAG AA palette, design rationale
 ├── DEVLOG.md                  # Complete phase-by-phase engineering changelog
 ├── RELEASE_CHECKLIST.md       # Android signing, export, and on-device QA guide
 ├── assets/
 │   ├── audio/                 # Looping dungeon BGM and 16-bit PCM WAV combat/UI SFX
+│   ├── shaders/               # Frosted dim/blur tutorial shader (tutorial_blur_dim.gdshader) and combat FX shaders
 │   └── sprites/               # Pixel-art characters, enemies, bosses, events, arena, symbols, UI
 ├── resources/
 │   ├── combat/                # Player, Normal, Elite, and Boss CombatStatsData .tres files
@@ -169,7 +171,7 @@ When launched interactively, SLOTBOUND opens directly on the **Main Menu** (`Con
 │   ├── save/                  # Separated JSON SaveManager (meta_profile.json + active_run.json)
 │   ├── slot/                  # Symbols, probability config, ReelColumnController, combo evaluator
 │   └── ui/                    # HUD, cabinet, modals, SymbolGuide, and UIMotion
-└── test/                      # 22 headless Godot automated test suites (Phases 1-11 + UI/VFX + World Map & Redesign)
+└── test/                      # 26 headless Godot automated test suites (Phases 1-11 + UI/VFX + World Map + v1.5-v2.0)
 ```
 
 ---
@@ -204,6 +206,10 @@ godot_console --path . --headless -s res://test/test_redesign_stages4_6.gd
 godot_console --path . --headless -s res://test/test_v120_gameplay_juice.gd
 godot_console --path . --headless -s res://test/test_worldmap_stages2_4.gd
 godot_console --path . --headless -s res://test/test_worldmap_stages5_8.gd
+godot_console --path . --headless -s res://test/test_top_hud_nav.gd
+godot_console --path . --headless -s res://test/test_v160_all_improvements.gd
+godot_console --path . --headless -s res://test/test_v170_polish.gd
+godot_console --path . --headless -s res://test/test_v200_expansion.gd
 ```
 
 ---
@@ -239,3 +245,9 @@ All 11 development phases are complete:
 - **Phase 9 (Completed):** Separated JSON save/load (`meta_profile.json` + `active_run.json`), permanent upgrades, vault unlocks, run history, and Sanctuary Hub.
 - **Phase 10 (Completed):** Upgraded hero/enemy/canyon pixel art, grounded shadows, looping dungeon BGM, expanded SFX, and 5-stage UI/combat VFX polish.
 - **Phase 11 (Completed):** Mobile Main Menu, Settings & Pause modal, Android Back & lifecycle auto-save, display-cutout safe areas, `export_presets.cfg`, and `RELEASE_CHECKLIST.md`.
+
+### Post-Launch Expansions (`v1.5.0` - `v2.0.0`)
+- **`v1.5.0`:** Refined Top HUD navigation (`Sanctuary` primary hub, `Guide`, standalone `Settings`), dedicated Hero Stats view, Legendary item tier (30 items), 20 Smith unlocks, 10 Altar blessings, and Crowned Skull adaptive app icon.
+- **`v1.6.0`:** One-tap Quick-Use potion modal with multi-turn buff timers, Active Buffs Pill Bar, Slot Symbol Upgrades (`Lv1 -> Lv3`), Starting Keepsakes, 5 Mystery (`?`) events, 11-entry Bestiary, 6 dynamic pixel-art dungeon backgrounds, and Illustrated Interactive 2D Dungeon Map.
+- **`v1.7.0`:** Boss Intro splash banners, live Relic & Synergy trigger callouts, Per-Class Mastery & All-Time Personal Records, 3-step first-run guided tutorial, and 4 new retro 16-bit WAV SFX cues.
+- **`v2.0.0`:** 5 signature **Class Ultimate Skills** with standout pulsing `★ ULT READY!` button & charge pips, Daily Run Modifiers ("House Rules") & Daily Streak, 5 unlockable Slot Cabinet Skins, Floor 4+ Abyssal Vault biome & secret endgame boss (*The Arch-Croupier*), and frosted **dimmed/blurred in-game tutorial overlay**.

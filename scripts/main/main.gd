@@ -54,8 +54,10 @@ func _connect_menu_and_settings() -> void:
 func open_main_menu() -> void:
 	settings_modal.visible = false
 	character_select_modal.visible = false
-	if battle_screen != null and battle_screen.bgm_player != null:
-		battle_screen.bgm_player.set_intensity(&"menu")
+	if battle_screen != null:
+		battle_screen.hide_tutorial_overlay()
+		if battle_screen.bgm_player != null:
+			battle_screen.bgm_player.set_intensity(&"menu")
 	main_menu.open_menu(battle_screen.save_manager)
 
 
@@ -148,6 +150,7 @@ func _on_daily_run_requested() -> void:
 	battle_screen._sync_hud_and_arena()
 	battle_screen.battle_arena.set_combat_banner("Daily #%d [%s]: %s" % [daily_seed, String(mod["title"]), String(mod["desc"])])
 	battle_screen.slot_machine_panel.spin_button.grab_focus()
+	battle_screen.maybe_start_tutorial()
 
 
 func _on_play_new_run() -> void:
@@ -159,6 +162,7 @@ func _on_play_new_run() -> void:
 		true
 	)
 	battle_screen.slot_machine_panel.spin_button.grab_focus()
+	battle_screen.maybe_start_tutorial()
 
 
 func _on_continue_run() -> void:
@@ -175,6 +179,7 @@ func _on_continue_run() -> void:
 		main_menu.close_menu()
 		battle_screen._sync_hud_and_arena()
 		battle_screen.slot_machine_panel.spin_button.grab_focus()
+		battle_screen.maybe_start_tutorial()
 	else:
 		_on_play_new_run()
 

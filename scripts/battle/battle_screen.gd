@@ -680,8 +680,6 @@ func _on_run_started(floor_num: int, stage_idx: int, total_stages: int) -> void:
 	shop_modal.visible = false
 	battle_arena.apply_floor_theme(floor_num)
 	top_hud.update_progression_info(floor_num, stage_idx, total_stages)
-	if DisplayServer.get_name() != "headless" and save_manager != null and not save_manager.tutorial_completed:
-		start_tutorial()
 
 
 func _on_merchant_shop_opened(encounter: EncounterNodeData) -> void:
@@ -1393,7 +1391,6 @@ func _build_tutorial_banner() -> void:
 	tutorial_dimmer = ColorRect.new()
 	tutorial_dimmer.name = "TutorialDimmer"
 	tutorial_dimmer.visible = false
-	tutorial_dimmer.z_index = 40
 	tutorial_dimmer.mouse_filter = Control.MOUSE_FILTER_STOP
 	tutorial_dimmer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	tutorial_dimmer.color = Color(0.04, 0.03, 0.08, 0.68)
@@ -1500,6 +1497,20 @@ func _on_tutorial_dimmer_input(event: InputEvent) -> void:
 	if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
 		advance_tutorial_step()
 		accept_event()
+
+
+func maybe_start_tutorial() -> void:
+	if DisplayServer.get_name() != "headless" and save_manager != null and not save_manager.tutorial_completed:
+		start_tutorial()
+
+
+func hide_tutorial_overlay() -> void:
+	if _tutorial_fade_tween != null and _tutorial_fade_tween.is_valid():
+		_tutorial_fade_tween.kill()
+	if tutorial_banner != null:
+		tutorial_banner.visible = false
+	if tutorial_dimmer != null:
+		tutorial_dimmer.visible = false
 
 
 func start_tutorial() -> void:

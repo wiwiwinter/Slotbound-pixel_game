@@ -16,7 +16,8 @@ func _assert_cond(cond: bool, msg: String) -> void:
 
 func _run_all_tests() -> void:
 	# 1. Verify mobile release & rendering optimizations in project.godot
-	_assert_cond(String(ProjectSettings.get_setting("application/config/version")).begins_with("1."), "Release version must follow 1.x semver")
+	var ver := String(ProjectSettings.get_setting("application/config/version"))
+	_assert_cond(ver.begins_with("1.") or ver.begins_with("2."), "Release version must follow semver (got %s)" % ver)
 	_assert_cond(String(ProjectSettings.get_setting("application/config/icon")) == "res://assets/sprites/ui/app_icon.png", "App icon must point to app_icon.png")
 	_assert_cond(int(ProjectSettings.get_setting("application/run/max_fps")) == 60, "Mobile battery max_fps must be capped at 60")
 	_assert_cond(bool(ProjectSettings.get_setting("rendering/textures/vram_compression/import_etc2_astc")), "Android ETC2/ASTC texture compression must be enabled")

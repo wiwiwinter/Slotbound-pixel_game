@@ -66,8 +66,15 @@ var consumable_confirm_cancel_button: Button = null
 var bestiary_scroll: ScrollContainer = null
 var bestiary_vbox: VBoxContainer = null
 var _coin_tex: Texture2D = null
+var tutorial_dimmer: ColorRect = null
 var tutorial_banner: PanelContainer = null
+var _tutorial_icon: TextureRect = null
+var _tutorial_title_label: Label = null
+var _tutorial_step_badge: Label = null
 var _tutorial_label: Label = null
+var _tutorial_next_btn: Button = null
+var _tutorial_skip_btn: Button = null
+var _tutorial_fade_tween: Tween = null
 var _tutorial_step: int = 0
 var _speed_index: int = 0
 const SPEED_OPTIONS := [1.0, 1.5, 2.0]
@@ -217,7 +224,10 @@ func set_progression_enabled(enabled: bool) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
-		if consumable_confirm_overlay != null and consumable_confirm_overlay.visible:
+		if tutorial_dimmer != null and tutorial_dimmer.visible:
+			dismiss_tutorial()
+			get_viewport().set_input_as_handled()
+		elif consumable_confirm_overlay != null and consumable_confirm_overlay.visible:
 			close_consumable_confirm()
 			get_viewport().set_input_as_handled()
 		elif dungeon_map_view.visible and dungeon_map_view.close_map_button.visible:
@@ -1380,40 +1390,121 @@ func _emit_relic_trigger_callout(relic_or_syn_id: StringName, text: String) -> v
 
 
 func _build_tutorial_banner() -> void:
+	tutorial_dimmer = ColorRect.new()
+	tutorial_dimmer.name = "TutorialDimmer"
+	tutorial_dimmer.visible = false
+	tutorial_dimmer.z_index = 40
+	tutorial_dimmer.mouse_filter = Control.MOUSE_FILTER_STOP
+	tutorial_dimmer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	tutorial_dimmer.color = Color(0.04, 0.03, 0.08, 0.68)
+	var shader_path := "res://assets/shaders/tutorial_blur_dim.gdshader"
+	if ResourceLoader.exists(shader_path):
+		var sh := load(shader_path) as Shader
+		if sh != null:
+			var mat := ShaderMaterial.new()
+			mat.shader = sh
+			tutorial_dimmer.material = mat
+			tutorial_dimmer.color = Color(0.04, 0.03, 0.08, 1.0)
+	tutorial_dimmer.gui_input.connect(_on_tutorial_dimmer_input)
+
+	var center := CenterContainer.new()
+	center.name = "TutorialCenter"
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tutorial_dimmer.add_child(center)
+
 	tutorial_banner = PanelContainer.new()
 	tutorial_banner.name = "TutorialBanner"
 	tutorial_banner.visible = false
-	UIDesignSystem.style_card(tutorial_banner, UIPalette.TEXT_MANA, UIPalette.BG_HUD, 8, 5)
-	var hbox := HBoxContainer.new()
-	hbox.add_theme_constant_override("separation", 6)
-	tutorial_banner.add_child(hbox)
+	tutorial_banner.custom_minimum_size = Vector2(304, 0)
+	tutorial_banner.mouse_filter = Control.MOUSE_FILTER_STOP
+	UIDesignSystem.style_card(tutorial_banner, UIPalette.FOCUS_GOLD, UIPalette.BG_HUD, 12, 10)
+	center.add_child(tutorial_banner)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 8)
+	tutorial_banner.add_child(vbox)
+
+	var header_row := HBoxContainer.new()
+	header_row.add_theme_constant_override("separation", 8)
+	header_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	vbox.add_child(header_row)
+
+	_tutorial_icon = TextureRect.new()
+	_tutorial_icon.custom_minimum_size = Vector2(20, 20)
+	_tutorial_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_tutorial_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_tutorial_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	header_row.add_child(_tutorial_icon)
+
+	_tutorial_title_label = Label.new()
+	_tutorial_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tutorial_title_label.add_theme_font_size_override("font_size", 11)
+	_tutorial_title_label.add_theme_color_override("font_color", UIPalette.FOCUS_GOLD)
+	_tutorial_title_label.text = "HOW TO PLAY"
+	header_row.add_child(_tutorial_title_label)
+
+	_tutorial_step_badge = Label.new()
+	_tutorial_step_badge.add_theme_font_size_override("font_size", 10)
+	_tutorial_step_badge.add_theme_color_override("font_color", UIPalette.TEXT_MANA)
+	_tutorial_step_badge.text = "1 / 3"
+	header_row.add_child(_tutorial_step_badge)
+
+	var sep := ColorRect.new()
+	sep.custom_minimum_size = Vector2(0, 2)
+	sep.color = Color(0.95, 0.72, 0.25, 0.35)
+	vbox.add_child(sep)
 
 	_tutorial_label = Label.new()
 	_tutorial_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_tutorial_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_tutorial_label.add_theme_font_size_override("font_size", 9)
+	_tutorial_label.add_theme_font_size_override("font_size", 10)
 	_tutorial_label.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
-	hbox.add_child(_tutorial_label)
+	vbox.add_child(_tutorial_label)
 
-	var dismiss_btn := Button.new()
-	dismiss_btn.custom_minimum_size = Vector2(54, 32)
-	dismiss_btn.add_theme_font_size_override("font_size", 9)
-	dismiss_btn.text = "Got it"
-	UIDesignSystem.style_button(dismiss_btn, &"amber")
-	dismiss_btn.pressed.connect(dismiss_tutorial)
-	hbox.add_child(dismiss_btn)
+	var hint_lbl := Label.new()
+	hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint_lbl.add_theme_font_size_override("font_size", 8)
+	hint_lbl.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
+	hint_lbl.text = "Tap Next Tip or anywhere outside to continue"
+	vbox.add_child(hint_lbl)
 
-	add_child(tutorial_banner)
-	tutorial_banner.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	tutorial_banner.offset_left = 10.0
-	tutorial_banner.offset_right = -10.0
-	tutorial_banner.offset_top = -140.0
-	tutorial_banner.offset_bottom = -94.0
+	var btn_row := HBoxContainer.new()
+	btn_row.add_theme_constant_override("separation", 8)
+	vbox.add_child(btn_row)
+
+	_tutorial_skip_btn = Button.new()
+	_tutorial_skip_btn.custom_minimum_size = Vector2(76, 36)
+	_tutorial_skip_btn.add_theme_font_size_override("font_size", 10)
+	_tutorial_skip_btn.text = "Skip"
+	UIDesignSystem.style_button(_tutorial_skip_btn, &"stone")
+	_tutorial_skip_btn.pressed.connect(dismiss_tutorial)
+	btn_row.add_child(_tutorial_skip_btn)
+
+	_tutorial_next_btn = Button.new()
+	_tutorial_next_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tutorial_next_btn.custom_minimum_size = Vector2(130, 36)
+	_tutorial_next_btn.add_theme_font_size_override("font_size", 10)
+	_tutorial_next_btn.text = "Next Tip"
+	UIDesignSystem.style_button(_tutorial_next_btn, &"amber")
+	_tutorial_next_btn.pressed.connect(advance_tutorial_step)
+	btn_row.add_child(_tutorial_next_btn)
+
+	add_child(tutorial_dimmer)
+
+
+func _on_tutorial_dimmer_input(event: InputEvent) -> void:
+	if not (event is InputEventMouseButton):
+		return
+	var mb := event as InputEventMouseButton
+	if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
+		advance_tutorial_step()
+		accept_event()
 
 
 func start_tutorial() -> void:
 	_tutorial_step = 1
-	_update_tutorial_banner()
+	_update_tutorial_banner(true)
 
 
 func advance_tutorial_step() -> void:
@@ -1423,31 +1514,75 @@ func advance_tutorial_step() -> void:
 	if _tutorial_step > 3:
 		dismiss_tutorial()
 	else:
-		_update_tutorial_banner()
+		_update_tutorial_banner(false)
 
 
 func dismiss_tutorial() -> void:
 	_tutorial_step = 0
+	if _tutorial_fade_tween != null and _tutorial_fade_tween.is_valid():
+		_tutorial_fade_tween.kill()
 	if tutorial_banner != null:
 		tutorial_banner.visible = false
+	if tutorial_dimmer != null:
+		tutorial_dimmer.visible = false
 	if save_manager != null:
 		save_manager.mark_tutorial_completed()
 
 
-func _update_tutorial_banner() -> void:
+func _update_tutorial_banner(is_initial_open: bool = false) -> void:
 	if tutorial_banner == null or _tutorial_label == null:
 		return
 	match _tutorial_step:
 		1:
-			_tutorial_label.text = "Tip 1/3: Tap Spin Reels or Pull the Lever to roll combat symbols!"
+			if _tutorial_title_label != null:
+				_tutorial_title_label.text = "SPIN & ATTACK"
+			if _tutorial_step_badge != null:
+				_tutorial_step_badge.text = "1 / 3"
+			if _tutorial_icon != null:
+				_tutorial_icon.texture = UIDesignSystem.get_ui_icon(&"normal")
+			_tutorial_label.text = "Tap Spin Reels or pull the Lever to roll combat symbols and unleash attacks!"
+			if _tutorial_next_btn != null:
+				_tutorial_next_btn.text = "Next Tip"
 		2:
-			_tutorial_label.text = "Tip 2/3: Tap Hold 1-3 to lock good symbols, or Reroll for a free spin!"
+			if _tutorial_title_label != null:
+				_tutorial_title_label.text = "HOLD & REROLL"
+			if _tutorial_step_badge != null:
+				_tutorial_step_badge.text = "2 / 3"
+			if _tutorial_icon != null:
+				_tutorial_icon.texture = UIDesignSystem.get_ui_icon(&"prism")
+			_tutorial_label.text = "Tap Hold 1-3 to lock strong symbols, or tap Reroll for a free re-spin!"
+			if _tutorial_next_btn != null:
+				_tutorial_next_btn.text = "Next Tip"
 		3:
-			_tutorial_label.text = "Tip 3/3: Tap potions on the bottom bar to quick-use, or tap Stats / Map!"
+			if _tutorial_title_label != null:
+				_tutorial_title_label.text = "POTIONS & ULTIMATE"
+			if _tutorial_step_badge != null:
+				_tutorial_step_badge.text = "3 / 3"
+			if _tutorial_icon != null:
+				_tutorial_icon.texture = UIDesignSystem.get_ui_icon(&"heal")
+			_tutorial_label.text = "Tap potions on the bottom bar to quick-use, unleash your Class Ultimate when charged, or tap Stats / Map!"
+			if _tutorial_next_btn != null:
+				_tutorial_next_btn.text = "Let's Play!"
 		_:
 			tutorial_banner.visible = false
+			if tutorial_dimmer != null:
+				tutorial_dimmer.visible = false
 			return
+	var was_hidden := tutorial_dimmer != null and not tutorial_dimmer.visible
+	if tutorial_dimmer != null:
+		tutorial_dimmer.visible = true
 	tutorial_banner.visible = true
+	if is_inside_tree():
+		if is_initial_open or was_hidden:
+			if _tutorial_fade_tween != null and _tutorial_fade_tween.is_valid():
+				_tutorial_fade_tween.kill()
+			if tutorial_dimmer != null:
+				tutorial_dimmer.modulate = Color(1.0, 1.0, 1.0, 0.0)
+				_tutorial_fade_tween = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+				_tutorial_fade_tween.tween_property(tutorial_dimmer, "modulate", Color.WHITE, 0.18)
+			UIMotion.pop_in(tutorial_banner)
+		else:
+			UIMotion.flash_highlight(tutorial_banner, Color(1.18, 1.14, 1.0, 1.0), 0.14)
 
 
 func play_flying_coins_to_hud(gold_amount: int) -> void:

@@ -60,6 +60,8 @@ var _focus_restore_target: Control = null
 var _next_stop_reel_idx: int = -1
 var _stop_delay_remaining: float = 0.0
 var _combo_flash_tween: Tween
+var _ult_pulse_tween: Tween
+var _was_ult_ready: bool = false
 var _lever_drag_start_y: float = -1.0
 
 
@@ -252,18 +254,56 @@ func play_jackpot_glow() -> void:
 	_combo_flash_tween.parallel().tween_property(readout_panel, "modulate", Color.WHITE, 0.32)
 
 
+func _exit_tree() -> void:
+	if _ult_pulse_tween != null and _ult_pulse_tween.is_valid():
+		_ult_pulse_tween.kill()
+		_ult_pulse_tween = null
+	if _combo_flash_tween != null and _combo_flash_tween.is_valid():
+		_combo_flash_tween.kill()
+		_combo_flash_tween = null
+
+
 func update_ultimate_button(charge: int, max_charge: int, class_id: String = "ironclad") -> void:
 	if ultimate_button == null:
 		return
-	var ready := charge >= max_charge and not is_spinning and not combat_locked
+	var clamped := clampi(charge, 0, max_charge)
+	var ready := clamped >= max_charge and not is_spinning and not combat_locked
 	ultimate_button.disabled = not ready
+	ultimate_button.pivot_offset = ultimate_button.size * 0.5
 	if ready:
 		ultimate_button.text = "★ ULT READY!"
-		UIDesignSystem.style_button(ultimate_button, &"amber")
-		ultimate_button.add_theme_color_override("font_color", Color("#1C1318"))
+		var norm := UIDesignSystem.make_3d_pixel_box(Color("#F5A623"), Color("#FFF3B0"), 4, 3, false)
+		var hov := UIDesignSystem.make_3d_pixel_box(Color("#FFBE3D"), Color.WHITE, 4, 3, false)
+		var prs := UIDesignSystem.make_3d_pixel_box(Color("#C97D14"), UIPalette.BORDER_IRON_DARK, 4, 3, true)
+		ultimate_button.add_theme_stylebox_override("normal", norm)
+		ultimate_button.add_theme_stylebox_override("hover", hov)
+		ultimate_button.add_theme_stylebox_override("pressed", prs)
+		ultimate_button.add_theme_stylebox_override("focus", hov)
+		ultimate_button.add_theme_color_override("font_color", Color("#1C1018"))
+		ultimate_button.add_theme_color_override("font_hover_color", Color("#1C1018"))
+		if not _was_ult_ready and is_inside_tree():
+			sfx_hooks.play_cue(&"relic_chime", 1.25)
+		if (_ult_pulse_tween == null or not _ult_pulse_tween.is_valid()) and is_inside_tree():
+			_ult_pulse_tween = ultimate_button.create_tween().set_loops()
+			_ult_pulse_tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			_ult_pulse_tween.tween_property(ultimate_button, "modulate", Color(1.22, 1.18, 0.92, 1.0), 0.45)
+			_ult_pulse_tween.parallel().tween_property(ultimate_button, "scale", Vector2(1.06, 1.06), 0.45)
+			_ult_pulse_tween.tween_property(ultimate_button, "modulate", Color.WHITE, 0.45)
+			_ult_pulse_tween.parallel().tween_property(ultimate_button, "scale", Vector2.ONE, 0.45)
 	else:
-		ultimate_button.text = "Ult %d/%d" % [clampi(charge, 0, max_charge), max_charge]
-		UIDesignSystem.style_button(ultimate_button, &"stone")
+		if _ult_pulse_tween != null and _ult_pulse_tween.is_valid():
+			_ult_pulse_tween.kill()
+			_ult_pulse_tween = null
+		ultimate_button.modulate = Color.WHITE
+		ultimate_button.scale = Vector2.ONE
+		var pips := "■".repeat(clamped) + "□".repeat(maxi(0, max_charge - clamped))
+		ultimate_button.text = "ULT %s" % pips
+		var charge_border := Color("#58C4DD") if clamped >= max_charge - 1 else (Color("#8B6AE6") if clamped > 0 else UIPalette.BORDER_IRON_LIGHT)
+		var ch_box := UIPalette.make_pixel_box(Color("#241C34"), charge_border, 2, 2, 4, 2)
+		ultimate_button.add_theme_stylebox_override("normal", ch_box)
+		ultimate_button.add_theme_stylebox_override("disabled", ch_box)
+		ultimate_button.add_theme_color_override("font_disabled_color", Color("#C4D4F0") if clamped > 0 else UIPalette.TEXT_MUTED)
+	_was_ult_ready = ready
 	var ult_tips := {
 		"ironclad": "Aegis Slam: +10 Block & deal Attack+Block dmg",
 		"gilded_rogue": "Loaded Hand: +15G, +1 Hold, +1 Reroll, +40% Crit (2t)",

@@ -46,13 +46,13 @@ stretch_mode = 5
 
 [node name="UltimateButton" type="Button" parent="CabinetVBox/CabinetHeader/HeaderRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(72, 22)
+custom_minimum_size = Vector2(92, 28)
 layout_mode = 2
 focus_mode = 2
 disabled = true
 tooltip_text = "Class Ultimate Skill (Charges +1 per spin; ready at 5/5)"
-theme_override_font_sizes/font_size = 8
-text = "Ult 0/5"
+theme_override_font_sizes/font_size = 9
+text = "ULT □□□□□"
 
 [node name="CostTag" type="Label" parent="CabinetVBox/CabinetHeader/HeaderRow"]
 unique_name_in_owner = true

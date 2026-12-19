@@ -173,7 +173,7 @@ func _build_icon_legend() -> void:
 		item_box.add_child(ic)
 		var lbl := Label.new()
 		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		lbl.add_theme_font_size_override("font_size", 8)
+		lbl.add_theme_font_size_override("font_size", UIDesignSystem.FONT_FLOOR)
 		lbl.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
 		lbl.text = String(e[1])
 		item_box.add_child(lbl)
@@ -444,6 +444,17 @@ class _MapPathCanvas extends Control:
 					dot_sz = 3.0
 
 				_draw_curved_pixel_trail(p0, p1, col, dot_sz, is_available_edge)
+
+		# 4. Fog-of-War veil over unreached upper dungeon rows (above next available row)
+		var cur_n := _map.get_current_node()
+		if cur_n != null and cur_n.row + 2 < _map.rows.size():
+			var fog_row_ids: Array = _map.rows[cur_n.row + 2]
+			var fog_bottom_y := 0.0
+			for fid in fog_row_ids:
+				if _centers.has(String(fid)):
+					fog_bottom_y = maxf(fog_bottom_y, (_centers[String(fid)] as Vector2).y + 24.0)
+			if fog_bottom_y > 10.0:
+				draw_rect(Rect2(Vector2(6, 6), Vector2(size.x - 12, fog_bottom_y - 6.0)), Color(0.05, 0.04, 0.09, 0.30), true)
 
 		# R1: Selected node golden corner brackets (pulse gently, static under Reduced motion; larger frame for Boss tiles)
 		if not _selected_id.is_empty() and _centers.has(_selected_id):

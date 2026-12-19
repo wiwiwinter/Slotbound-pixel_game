@@ -778,6 +778,53 @@ func apply_meta_bonuses_to_new_run(
 					inventory.equip_from_backpack(bag_idx)
 
 
+func export_meta_backup_code() -> String:
+	var raw := JsonStore.read_json_safe(get_meta_path())
+	if raw.is_empty():
+		save_meta_profile()
+		raw = JsonStore.read_json_safe(get_meta_path())
+	if raw.is_empty():
+		raw = {
+			"version": CURRENT_META_VERSION,
+			"soul_shards": soul_shards,
+			"permanent_upgrades": permanent_upgrades.duplicate(),
+			"unlocked_equipment": unlocked_equipment.duplicate(),
+			"unlocked_skins": unlocked_skins.duplicate(),
+			"completed_bounties": completed_bounties.duplicate(),
+		}
+	return "SB1:" + Marshalls.utf8_to_base64(JSON.stringify(raw))
+
+
+func import_meta_backup_code(code: String) -> bool:
+	var trimmed := code.strip_edges()
+	if not trimmed.begins_with("SB1:"):
+		return false
+	var decoded := Marshalls.base64_to_utf8(trimmed.substr(4))
+	var parsed: Variant = JSON.parse_string(decoded)
+	if not (parsed is Dictionary):
+		return false
+	var data: Dictionary = parsed as Dictionary
+	var from_v := int(data.get("version", 0))
+	if from_v > CURRENT_META_VERSION:
+		return false
+	var migrated := _migrate_meta(data, from_v)
+	soul_shards = maxi(0, int(migrated.get("soul_shards", soul_shards)))
+	var raw_up: Variant = migrated.get("permanent_upgrades", {})
+	if raw_up is Dictionary:
+		for k in (raw_up as Dictionary).keys():
+			permanent_upgrades[String(k)] = maxi(0, int((raw_up as Dictionary)[k]))
+	var raw_eq: Variant = migrated.get("unlocked_equipment", [])
+	if raw_eq is Array:
+		for e in raw_eq:
+			var eid := String(e)
+			if not eid.is_empty() and not unlocked_equipment.has(eid):
+				unlocked_equipment.append(eid)
+	if auto_save_enabled:
+		save_meta_profile()
+	meta_changed.emit()
+	return true
+
+
 func evaluate_bounties_for_run(summary: Dictionary) -> int:
 	var bonus_shards := 0
 	var jackpots := int(summary.get("jackpots", 0))

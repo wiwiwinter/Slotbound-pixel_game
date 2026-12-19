@@ -375,6 +375,75 @@ func _rebuild_list() -> void:
 			]
 			panel.add_child(lbl)
 			content_list.add_child(panel)
+		_append_training_dummy_card()
+
+
+func _append_training_dummy_card() -> void:
+	var card := PanelContainer.new()
+	card.name = "TrainingDummyCard"
+	UIDesignSystem.style_card(card, UIPalette.FOCUS_GOLD, UIPalette.BG_CABINET_RECESSED, 8, 6)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 4)
+	card.add_child(vb)
+
+	var hdr := Label.new()
+	hdr.text = "TRAINING GROUNDS DUMMY"
+	hdr.add_theme_font_size_override("font_size", UIDesignSystem.FONT_CAPTION)
+	hdr.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+	vb.add_child(hdr)
+
+	var out_lbl := Label.new()
+	out_lbl.name = "DummyReadout"
+	out_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	out_lbl.add_theme_font_size_override("font_size", UIDesignSystem.FONT_FLOOR)
+	out_lbl.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
+	out_lbl.text = "Test your selected Hero (%s) and Altar bonuses." % _save_manager.selected_class_id.capitalize()
+	vb.add_child(out_lbl)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	vb.add_child(row)
+
+	var strike_btn := Button.new()
+	strike_btn.name = "DummyStrikeBtn"
+	strike_btn.custom_minimum_size = Vector2(110, 44)
+	strike_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	strike_btn.text = "Test Strike"
+	UIDesignSystem.style_button(strike_btn, &"amber")
+	strike_btn.pressed.connect(func() -> void:
+		var dmg := run_training_dummy_strike(false)
+		out_lbl.text = "Dummy Strike: %d dmg (%s + Altar +%d ATK)" % [dmg, _save_manager.selected_class_id.capitalize(), _save_manager.get_upgrade_level("sharpened_edge")]
+		UIMotion.flash_highlight(card, Color(1.2, 1.15, 0.9, 1.0), 0.14)
+	)
+	row.add_child(strike_btn)
+
+	var ult_btn := Button.new()
+	ult_btn.name = "DummyUltBtn"
+	ult_btn.custom_minimum_size = Vector2(110, 44)
+	ult_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ult_btn.text = "Test Ultimate"
+	UIDesignSystem.style_button(ult_btn, &"primary")
+	ult_btn.pressed.connect(func() -> void:
+		var dmg := run_training_dummy_strike(true)
+		out_lbl.text = "Dummy ULTIMATE CRIT: %d dmg! (%s)" % [dmg, _save_manager.selected_class_id.capitalize()]
+		UIMotion.flash_highlight(card, Color(1.3, 1.1, 0.75, 1.0), 0.18)
+	)
+	row.add_child(ult_btn)
+	content_list.add_child(card)
+	content_list.move_child(card, 0)
+
+
+func run_training_dummy_strike(is_ultimate: bool = false) -> int:
+	var cid := _save_manager.selected_class_id if _save_manager != null else "ironclad"
+	var atk := 6 + (_save_manager.get_upgrade_level("sharpened_edge") if _save_manager != null else 0)
+	match cid:
+		"gilded_rogue":
+			atk += 2
+		"stormcaller":
+			atk += 1
+		"warlock":
+			atk += 2
+	return roundi(float(atk) * (2.4 if is_ultimate else 1.35))
 
 
 func _on_buy_upgrade(upgrade_id: String) -> void:

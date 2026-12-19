@@ -221,6 +221,36 @@ const SET_DEFS := [
 ]
 
 
+func format_item_comparison(candidate: ItemData) -> String:
+	if candidate == null or candidate.is_consumable():
+		return ""
+	var slot_idx := 0
+	match candidate.category:
+		ItemData.ItemCategory.WEAPON:
+			slot_idx = 0
+		ItemData.ItemCategory.ARMOR:
+			slot_idx = 1
+		ItemData.ItemCategory.ACCESSORY:
+			slot_idx = 2
+		_:
+			return ""
+	var cur := equipped[slot_idx]
+	var d_atk := candidate.bonus_attack - (cur.bonus_attack if cur != null else 0)
+	var d_def := candidate.bonus_defense - (cur.bonus_defense if cur != null else 0)
+	var d_hp := candidate.bonus_max_hp - (cur.bonus_max_hp if cur != null else 0)
+	var d_crit := roundi((candidate.bonus_crit_chance - (cur.bonus_crit_chance if cur != null else 0.0)) * 100.0)
+	var parts: PackedStringArray = []
+	if d_atk != 0:
+		parts.append("ATK %+d" % d_atk)
+	if d_def != 0:
+		parts.append("DEF %+d" % d_def)
+	if d_hp != 0:
+		parts.append("HP %+d" % d_hp)
+	if d_crit != 0:
+		parts.append("CRIT %+d%%" % d_crit)
+	return ("Delta: " + ", ".join(parts)) if not parts.is_empty() else "Same stats as equipped"
+
+
 func get_active_set_bonuses() -> Array[Dictionary]:
 	var active: Array[Dictionary] = []
 	for sdef in SET_DEFS:

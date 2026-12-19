@@ -743,11 +743,59 @@ func _update_charges_label(staged_holds: int) -> void:
 	charges_tag.text = "Hold: %d  Reroll: %d" % [avail_holds, reroll_charges]
 
 
+func compute_held_triple_chance_percent() -> float:
+	if probability_config == null or reel_controllers.size() < 3:
+		return 0.0
+	var held_syms: Array[SlotSymbolData] = []
+	for idx in range(mini(3, held_reels.size())):
+		if held_reels[idx]:
+			var win: Array = reel_controllers[idx].current_window
+			var s: SlotSymbolData = win[1] as SlotSymbolData if win.size() > 1 else null
+			if s != null:
+				held_syms.append(s)
+	if held_syms.is_empty():
+		return 0.0
+	for s in held_syms:
+		if s.is_hazard:
+			return 0.0
+	var p_wild := probability_config.get_probability_percent(&"wild") / 100.0
+	if held_syms.size() == 1:
+		var s0 := held_syms[0]
+		if s0.is_wild:
+			var p_skull := probability_config.get_probability_percent(&"skull") / 100.0
+			return clampf((1.0 - p_skull) * 18.0, 0.0, 100.0)
+		var p_match := (probability_config.get_probability_percent(s0.symbol_id) / 100.0) + p_wild
+		return clampf(p_match * p_match * 100.0, 0.0, 100.0)
+	if held_syms.size() == 2:
+		var a := held_syms[0]
+		var b := held_syms[1]
+		if a.is_wild and b.is_wild:
+			var p_skull := probability_config.get_probability_percent(&"skull") / 100.0
+			return clampf((1.0 - p_skull) * 100.0, 0.0, 100.0)
+		if a.is_wild or b.is_wild or a.symbol_id == b.symbol_id:
+			var target_id: StringName = b.symbol_id if a.is_wild else a.symbol_id
+			var p_match := (probability_config.get_probability_percent(target_id) / 100.0) + p_wild
+			return clampf(p_match * 100.0, 0.0, 100.0)
+	return 0.0
+
+
 func _refresh_manipulation_controls() -> void:
 	var locked := current_state != ViewState.READY or is_spinning or combat_locked
 	var staged := get_staged_hold_count()
 	_update_charges_label(staged)
 	_refresh_reel_column_borders()
+
+	if status_tag != null:
+		if staged > 0:
+			var pct := compute_held_triple_chance_percent()
+			status_tag.text = "3x: %.0f%%" % pct if pct >= 0.5 else "3x: 0%"
+			status_tag.add_theme_color_override("font_color", UIPalette.FOCUS_GOLD if pct >= 10.0 else UIPalette.TEXT_MUTED)
+		elif wager_armed:
+			status_tag.text = "BET x1.5"
+			status_tag.add_theme_color_override("font_color", UIPalette.FOCUS_GOLD)
+		elif status_tag.text.begins_with("3x:") or status_tag.text == "BET x1.5":
+			status_tag.text = "Ready"
+			status_tag.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
 
 	lever_button.disabled = locked
 	spin_button.disabled = locked

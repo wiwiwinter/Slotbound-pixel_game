@@ -40,6 +40,8 @@ func _rebuild_strip() -> void:
 		return
 
 	floor_tag.text = "F%d" % _current_map.floor_number
+	var bmod := RunProgressionController.get_biome_modifier(_current_map.floor_number)
+	tooltip_text = "Floor %d - %s: %s (Tap for full 2D Map)" % [_current_map.floor_number, String(bmod["title"]), String(bmod["desc"])]
 	var cur := _current_map.get_current_node()
 	var cur_row := cur.row if cur != null else 0
 

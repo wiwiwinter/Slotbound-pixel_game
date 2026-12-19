@@ -1107,6 +1107,14 @@ func _on_round_resolved(
 		_try_award_milestone("fever_master")
 	if save_manager != null and player_report != null:
 		_check_combat_milestones(player_report, spin, enemy_defeated)
+		if progression_controller != null and progression_controller.run_stats != null:
+			var live_summary := progression_controller.run_stats.to_dict()
+			live_summary["floor_number"] = progression_controller.floor_number
+			var b_shards := save_manager.evaluate_bounties_for_run(live_summary)
+			if b_shards > 0:
+				battle_arena.show_relic_trigger_toast("Bounty Complete! +%d Shards" % b_shards, UIDesignSystem.get_ui_icon(&"treasure"))
+				if save_manager.auto_save_enabled:
+					save_manager.save_meta_profile()
 
 	if player_report != null and player_report.player_gold_gained > 0:
 		slot_machine_panel.sfx_hooks.play_cue(&"coin_burst")

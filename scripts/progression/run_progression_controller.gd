@@ -69,6 +69,21 @@ static func get_biome_modifier(target_floor: int) -> Dictionary:
 	return {"id": &"abyssal_charge", "title": "Abyssal Surge", "desc": "Wilds grant +1 extra Ult charge"}
 
 
+static func format_seed_code(seed_val: int) -> String:
+	return "SB-%06X" % (absi(seed_val) % 0x1000000)
+
+
+static func parse_seed_code(code: String) -> int:
+	var cleaned := code.strip_edges().to_upper()
+	if cleaned.begins_with("SB-"):
+		cleaned = cleaned.substr(3)
+	if cleaned.is_valid_hex_number():
+		return cleaned.hex_to_int()
+	if cleaned.is_valid_int():
+		return int(cleaned)
+	return absi(hash(cleaned)) % 0x1000000
+
+
 static func derive_subseed(base_seed: int, tag: String) -> int:
 	return hash("%d:%s" % [base_seed, tag])
 

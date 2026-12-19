@@ -258,7 +258,7 @@ func _clear_cursed_reels_hazard() -> void:
 
 
 func _build_enemy_intent(turn_idx: int) -> Dictionary:
-	return EnemyBehaviorAI.choose_intent(enemy_state, turn_idx)
+	return EnemyBehaviorAI.choose_intent(enemy_state, turn_idx, player_state)
 
 
 func _build_battle_summary(is_victory: bool) -> Dictionary:

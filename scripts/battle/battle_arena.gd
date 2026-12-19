@@ -70,6 +70,7 @@ var _shake_tween: Tween
 var _summary_tween: Tween
 var _intent_pulse_tween: Tween
 var _enemy_hp_ghost_bar: ProgressBar = null
+var _enemy_dmg_preview: ColorRect = null
 var _boss_phase2_styled: bool = false
 
 
@@ -84,6 +85,9 @@ func _ready() -> void:
 
 	_apply_styles()
 	_enemy_hp_ghost_bar = UIMotion.attach_ghost_bar(enemy_hp_bar)
+	_init_enemy_damage_preview()
+	if backdrop_rect != null:
+		backdrop_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_setup_ambient_motes()
 	configure_placeholder_combatants()
 	var default_p := HeroClassData.get_idle_sheet_texture("ironclad")
@@ -104,6 +108,36 @@ func _on_enemy_intent_panel_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and (event as InputEventMouseButton).pressed:
 		var intent_txt := enemy_intent_label.text if enemy_intent_label != null else "Unknown"
 		set_combat_banner("Enemy Intent: %s (acts after your spin)" % intent_txt)
+
+
+func _init_enemy_damage_preview() -> void:
+	if enemy_hp_bar == null:
+		return
+	_enemy_dmg_preview = ColorRect.new()
+	_enemy_dmg_preview.name = "DamagePreviewSlice"
+	_enemy_dmg_preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_enemy_dmg_preview.visible = false
+	_enemy_dmg_preview.color = Color(0.98, 0.78, 0.28, 0.75)
+	enemy_hp_bar.add_child(_enemy_dmg_preview)
+
+
+func set_enemy_damage_preview(preview_dmg: int, cur_hp: int, max_hp: int) -> void:
+	if _enemy_dmg_preview == null or enemy_hp_bar == null:
+		return
+	if preview_dmg <= 0 or cur_hp <= 0 or max_hp <= 0:
+		_enemy_dmg_preview.visible = false
+		return
+	var bar_w := enemy_hp_bar.size.x
+	var bar_h := enemy_hp_bar.size.y
+	if bar_w <= 1.0:
+		bar_w = enemy_hp_bar.custom_minimum_size.x
+	if bar_h <= 1.0:
+		bar_h = enemy_hp_bar.custom_minimum_size.y
+	var cur_frac := clampf(float(cur_hp) / float(max_hp), 0.0, 1.0)
+	var after_frac := clampf(float(maxi(0, cur_hp - preview_dmg)) / float(max_hp), 0.0, 1.0)
+	_enemy_dmg_preview.position = Vector2(bar_w * after_frac, 0.0)
+	_enemy_dmg_preview.size = Vector2(maxf(2.0, bar_w * (cur_frac - after_frac)), bar_h)
+	_enemy_dmg_preview.visible = true
 
 
 func play_kill_cam_shatter(is_boss_or_elite: bool = true) -> void:
@@ -341,12 +375,34 @@ func _refresh_player_buff_pills(player: CombatantState) -> void:
 			"panel",
 			UIPalette.make_pixel_box(entry["bg"], entry["fg"], 1, 0, 4, 1)
 		)
+		var hrow := HBoxContainer.new()
+		hrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hrow.add_theme_constant_override("separation", 2)
+		var icon_id: StringName = &"normal"
+		var txt_s := String(entry["text"])
+		if txt_s.begins_with("DEF"):
+			icon_id = &"forge"
+		elif txt_s.begins_with("CRIT"):
+			icon_id = &"prism"
+		elif txt_s.begins_with("RGN"):
+			icon_id = &"heal"
+		elif not txt_s.begins_with("ATK"):
+			icon_id = &"elite"
+		var ic := TextureRect.new()
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ic.custom_minimum_size = Vector2(10, 10)
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		ic.texture = UIDesignSystem.get_ui_icon(icon_id)
+		hrow.add_child(ic)
 		var lbl := Label.new()
 		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		lbl.add_theme_font_size_override("font_size", UIDesignSystem.FONT_FLOOR)
 		lbl.add_theme_color_override("font_color", entry["fg"])
-		lbl.text = String(entry["text"])
-		pill.add_child(lbl)
+		lbl.text = txt_s
+		hrow.add_child(lbl)
+		pill.add_child(hrow)
 		player_buffs_row.add_child(pill)
 		UIMotion.pop_badge(pill)
 

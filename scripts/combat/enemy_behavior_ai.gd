@@ -2,7 +2,7 @@ class_name EnemyBehaviorAI
 extends RefCounted
 
 
-static func choose_intent(enemy: CombatantState, turn_idx: int) -> Dictionary:
+static func choose_intent(enemy: CombatantState, turn_idx: int, player: CombatantState = null) -> Dictionary:
 	var atk := enemy.attack if enemy != null else 7
 	var def := enemy.defense if enemy != null else 4
 	var beh: StringName = (
@@ -12,6 +12,16 @@ static func choose_intent(enemy: CombatantState, turn_idx: int) -> Dictionary:
 	)
 	var step := maxi(0, turn_idx - 1) % 3
 	var phase := enemy.boss_phase if enemy != null else 1
+
+	# Reactive conditional overrides for Elites/Bosses & heavy player Block (keeps Next: telegraph honest)
+	if player != null and enemy != null and turn_idx >= 2:
+		var is_major := enemy.stats != null and (enemy.stats.is_boss or enemy.max_hp >= 55)
+		if is_major and enemy.current_hp > 0 and enemy.current_hp <= roundi(float(enemy.max_hp) * 0.30) and turn_idx % 2 == 0:
+			var enrage_d := atk + 4
+			return _intent(&"desperate_enrage", "Desperate Enrage", enrage_d, 1, 0, &"vulnerable", 2, "Next: Enrage %d +2 VLN" % enrage_d)
+		if player.block >= 12 and turn_idx % 2 == 1:
+			var shat_d := atk + 2
+			return _intent(&"guard_shatter", "Guard Shatter", shat_d, 1, def, &"", 0, "Next: Shatter %d +%dB" % [shat_d, def])
 
 	match beh:
 		&"hex_cultist":

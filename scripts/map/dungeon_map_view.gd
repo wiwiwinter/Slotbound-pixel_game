@@ -98,21 +98,46 @@ func _build_camera_jump_buttons() -> void:
 func _on_preview_enter_requested(n: DungeonMapNode) -> void:
 	if n == null:
 		return
-	if DisplayServer.get_name() == "headless" or _hero_marker == null or not _node_centers.has(n.node_id) or not is_inside_tree():
+	if DisplayServer.get_name() == "headless" or UIMotion.reduced_motion or _hero_marker == null or not _node_centers.has(n.node_id) or not is_inside_tree():
 		visible = false
 		encounter_entered.emit(n)
 		return
 	if encounter_preview != null:
 		encounter_preview.visible = false
+	var start_pos := _hero_marker.position
 	var target_pos: Vector2 = (_node_centers[n.node_id] as Vector2) - Vector2(12.0, 34.0)
+	var mid_pos := (start_pos + target_pos) * 0.5 + Vector2(0.0, -14.0)
 	if _hero_bob_tween != null and _hero_bob_tween.is_valid():
 		_hero_bob_tween.kill()
-	var glide := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
-	glide.tween_property(_hero_marker, "position", target_pos, 0.22)
-	glide.tween_callback(func() -> void:
+	var hop := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	hop.tween_property(_hero_marker, "position", mid_pos, 0.12)
+	hop.tween_property(_hero_marker, "position", target_pos, 0.12).set_ease(Tween.EASE_IN)
+	hop.tween_callback(func() -> void: _spawn_landing_dust(_node_centers[n.node_id] as Vector2))
+	hop.tween_interval(0.08)
+	hop.tween_callback(func() -> void:
 		visible = false
 		encounter_entered.emit(n)
 	)
+
+
+func _spawn_landing_dust(center: Vector2) -> void:
+	if map_canvas == null or UIMotion.reduced_motion:
+		return
+	for i in range(6):
+		var puff := ColorRect.new()
+		puff.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		puff.size = Vector2(3, 3)
+		puff.color = UIPalette.PARCHMENT_LIGHT
+		puff.position = center + Vector2(randf_range(-4.0, 4.0), 6.0)
+		map_canvas.add_child(puff)
+		var dir := Vector2(cos(float(i) * PI / 3.0), sin(float(i) * PI / 3.0) * 0.45)
+		var tw := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(puff, "position", puff.position + dir * 16.0, 0.22)
+		tw.parallel().tween_property(puff, "modulate:a", 0.0, 0.22)
+		tw.tween_callback(func() -> void:
+			if is_instance_valid(puff):
+				puff.queue_free()
+		)
 
 
 func _build_icon_legend() -> void:
@@ -360,6 +385,13 @@ class _MapPathCanvas extends Control:
 			_draw_biome_landmark(Vector2(side_x, ly), floor_idx, landmark_col, landmark_hi)
 			ly += 54.0
 
+		# R5: Five inset dark-parchment vignette bands toward map edges
+		for band_i in range(5):
+			var inset := 6.0 + float(band_i) * 4.0
+			var band_alpha := 0.22 - float(band_i) * 0.04
+			if band_alpha > 0.0 and size.x > inset * 2.0 and size.y > inset * 2.0:
+				draw_rect(Rect2(Vector2(inset, inset), size - Vector2(inset * 2.0, inset * 2.0)), Color(0.04, 0.03, 0.07, band_alpha), false, 4.0)
+
 		# Ornate double map border + corner gold rivets
 		draw_rect(Rect2(Vector2(3, 3), size - Vector2(6, 6)), frame_col, false, 2.0)
 		draw_rect(Rect2(Vector2(7, 7), size - Vector2(14, 14)), Color(frame_col, 0.45), false, 1.0)
@@ -407,15 +439,31 @@ class _MapPathCanvas extends Control:
 					col = Color("#F5B942")
 					dot_sz = 3.5
 				elif is_selected_edge:
-					col = Color("#89D4FF")
-					dot_sz = 2.5
+					# R2: Selected trails glow gold instead of blue
+					col = Color("#FFD98A")
+					dot_sz = 3.0
 
 				_draw_curved_pixel_trail(p0, p1, col, dot_sz, is_available_edge)
 
-		# 4. Selected node golden inspection ring
+		# R1: Selected node golden corner brackets (pulse gently, static under Reduced motion; larger frame for Boss tiles)
 		if not _selected_id.is_empty() and _centers.has(_selected_id):
 			var sc: Vector2 = _centers[_selected_id]
-			draw_arc(sc, 30.0, 0.0, TAU, 20, Color("#89D4FF", 0.85), 2.0)
+			var sel_node := _map.get_node(_selected_id)
+			var is_boss_sel := sel_node != null and sel_node.encounter_type == EncounterNodeData.EncounterType.BOSS
+			var expand := 0.0 if UIMotion.reduced_motion else (2.0 * sin(_anim_phase * TAU))
+			var rx := (34.0 if is_boss_sel else 29.0) + expand
+			var ry := (32.0 if is_boss_sel else 28.0) + expand
+			_draw_corner_brackets(sc, rx, ry, 10.0 if is_boss_sel else 9.0, Color("#FFD98A", 0.95))
+
+	func _draw_corner_brackets(c: Vector2, rx: float, ry: float, arm: float, bcol: Color) -> void:
+		draw_line(c + Vector2(-rx, -ry), c + Vector2(-rx + arm, -ry), bcol, 2.5)
+		draw_line(c + Vector2(-rx, -ry), c + Vector2(-rx, -ry + arm), bcol, 2.5)
+		draw_line(c + Vector2(rx, -ry), c + Vector2(rx - arm, -ry), bcol, 2.5)
+		draw_line(c + Vector2(rx, -ry), c + Vector2(rx, -ry + arm), bcol, 2.5)
+		draw_line(c + Vector2(-rx, ry), c + Vector2(-rx + arm, ry), bcol, 2.5)
+		draw_line(c + Vector2(-rx, ry), c + Vector2(-rx, ry - arm), bcol, 2.5)
+		draw_line(c + Vector2(rx, ry), c + Vector2(rx - arm, ry), bcol, 2.5)
+		draw_line(c + Vector2(rx, ry), c + Vector2(rx, ry - arm), bcol, 2.5)
 
 	func _draw_biome_landmark(pos: Vector2, floor_idx: int, col: Color, hi: Color) -> void:
 		if floor_idx == 0:

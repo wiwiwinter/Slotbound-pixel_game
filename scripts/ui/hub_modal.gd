@@ -32,6 +32,7 @@ var _relic_catalog: RelicCatalog
 
 
 func _ready() -> void:
+	ModalBackdrop.attach(self, "res://assets/sprites/environment/sanctuary_rest_bg.png", 0.62)
 	_relic_catalog = RelicCatalog.new()
 	_hall_animator = CombatantAnimator.new()
 	add_child(_hall_animator)

@@ -329,6 +329,8 @@ var daily_streak: int = 0
 var last_daily_date: String = ""
 var completed_bounties: Array[String] = []
 var saved_lever_on_left: bool = false
+var saved_reduced_motion: bool = false
+var saved_text_scale_large: bool = false
 
 
 func is_achievement_unlocked(ach_id: String) -> bool:
@@ -418,6 +420,8 @@ func reset_meta_profile_in_memory() -> void:
 	last_daily_date = ""
 	completed_bounties.clear()
 	saved_lever_on_left = false
+	saved_reduced_motion = false
+	saved_text_scale_large = false
 	meta_changed.emit()
 
 
@@ -450,6 +454,8 @@ func save_meta_profile() -> bool:
 			"master_volume_pct": saved_master_volume_pct,
 			"show_damage_numbers": saved_show_damage_numbers,
 			"lever_on_left": saved_lever_on_left,
+			"reduced_motion": saved_reduced_motion,
+			"text_scale_large": saved_text_scale_large,
 			"class_id": selected_class_id,
 			"heat_level": selected_heat_level,
 		},
@@ -553,6 +559,8 @@ func load_meta_profile() -> bool:
 		saved_haptics_enabled = bool(raw_settings.get("haptics_enabled", true))
 		selected_class_id = String(raw_settings.get("class_id", "ironclad"))
 		saved_lever_on_left = bool(raw_settings.get("lever_on_left", false))
+		saved_reduced_motion = bool(raw_settings.get("reduced_motion", false))
+		saved_text_scale_large = bool(raw_settings.get("text_scale_large", false))
 		selected_heat_level = clampi(int(raw_settings.get("heat_level", 0)), 0, 5)
 
 	meta_changed.emit()

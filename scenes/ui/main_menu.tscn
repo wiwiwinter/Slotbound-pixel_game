@@ -39,12 +39,12 @@ color = Color(0.07, 0.05, 0.11, 0.62)
 
 [node name="EmberParticles" type="CPUParticles2D" parent="."]
 unique_name_in_owner = true
-position = Vector2(180, 560)
+position = Vector2(180, 620)
 amount = 20
 lifetime = 4.2
 preprocess = 1.5
 emission_shape = 3
-emission_rect_extents = Vector2(170, 60)
+emission_rect_extents = Vector2(180, 30)
 direction = Vector2(0, -1)
 spread = 22.0
 gravity = Vector2(0, -14)
@@ -54,75 +54,75 @@ scale_amount_min = 2.0
 scale_amount_max = 4.0
 color = Color(0.960784, 0.72549, 0.258824, 0.78)
 
-[node name="Center" type="CenterContainer" parent="."]
+[node name="MenuScroll" type="ScrollContainer" parent="."]
+unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+horizontal_scroll_mode = 0
 
-[node name="MenuCard" type="PanelContainer" parent="Center"]
+[node name="Center" type="CenterContainer" parent="MenuScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="MenuCard" type="PanelContainer" parent="MenuScroll/Center"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(334, 0)
 layout_mode = 2
 
-[node name="MenuVBox" type="VBoxContainer" parent="Center/MenuCard"]
+[node name="MenuVBox" type="VBoxContainer" parent="MenuScroll/Center/MenuCard"]
 layout_mode = 2
-theme_override_constants/separation = 9
+theme_override_constants/separation = 8
 
-[node name="HeroBanner" type="PanelContainer" parent="Center/MenuCard/MenuVBox"]
+[node name="HeroBanner" type="PanelContainer" parent="MenuScroll/Center/MenuCard/MenuVBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 146)
+custom_minimum_size = Vector2(0, 128)
 clip_contents = true
 layout_mode = 2
 
-[node name="BannerBg" type="TextureRect" parent="Center/MenuCard/MenuVBox/HeroBanner"]
+[node name="BannerTint" type="ColorRect" parent="MenuScroll/Center/MenuCard/MenuVBox/HeroBanner"]
 layout_mode = 2
-texture_filter = 1
-texture = ExtResource("2_bg")
-expand_mode = 1
-stretch_mode = 6
+color = Color(0.11, 0.08, 0.16, 0.92)
 
-[node name="BannerTint" type="ColorRect" parent="Center/MenuCard/MenuVBox/HeroBanner"]
-layout_mode = 2
-color = Color(0.06, 0.04, 0.10, 0.18)
-
-[node name="BannerVBox" type="VBoxContainer" parent="Center/MenuCard/MenuVBox/HeroBanner"]
+[node name="BannerVBox" type="VBoxContainer" parent="MenuScroll/Center/MenuCard/MenuVBox/HeroBanner"]
 layout_mode = 2
 theme_override_constants/separation = 2
 alignment = 2
 
-[node name="TitleLabel" type="Label" parent="Center/MenuCard/MenuVBox/HeroBanner/BannerVBox"]
+[node name="TitleLabel" type="Label" parent="MenuScroll/Center/MenuCard/MenuVBox/HeroBanner/BannerVBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 28
+theme_override_font_sizes/font_size = 26
 text = "SLOTBOUND"
 horizontal_alignment = 1
 
-[node name="SubtitleLabel" type="Label" parent="Center/MenuCard/MenuVBox/HeroBanner/BannerVBox"]
+[node name="SubtitleLabel" type="Label" parent="MenuScroll/Center/MenuCard/MenuVBox/HeroBanner/BannerVBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 10
+theme_override_font_sizes/font_size = 11
 text = "Dark-Fantasy Slot Roguelike"
 horizontal_alignment = 1
 
-[node name="CrestRow" type="HBoxContainer" parent="Center/MenuCard/MenuVBox/HeroBanner/BannerVBox"]
+[node name="CrestRow" type="HBoxContainer" parent="MenuScroll/Center/MenuCard/MenuVBox/HeroBanner/BannerVBox"]
 layout_mode = 2
 theme_override_constants/separation = 28
 alignment = 1
 
-[node name="HeroPreview" type="TextureRect" parent="Center/MenuCard/MenuVBox/HeroBanner/BannerVBox/CrestRow"]
+[node name="HeroPreview" type="TextureRect" parent="MenuScroll/Center/MenuCard/MenuVBox/HeroBanner/BannerVBox/CrestRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(48, 42)
+custom_minimum_size = Vector2(46, 40)
 layout_mode = 2
 texture_filter = 1
 texture = ExtResource("4_hero")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="SkullPreview" type="TextureRect" parent="Center/MenuCard/MenuVBox/HeroBanner/BannerVBox/CrestRow"]
-custom_minimum_size = Vector2(46, 22)
+[node name="SkullPreview" type="TextureRect" parent="MenuScroll/Center/MenuCard/MenuVBox/HeroBanner/BannerVBox/CrestRow"]
+custom_minimum_size = Vector2(44, 20)
 layout_mode = 2
 size_flags_vertical = 4
 texture_filter = 1
@@ -130,9 +130,9 @@ texture = ExtResource("3_skull")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="BossPreview" type="TextureRect" parent="Center/MenuCard/MenuVBox/HeroBanner/BannerVBox/CrestRow"]
+[node name="BossPreview" type="TextureRect" parent="MenuScroll/Center/MenuCard/MenuVBox/HeroBanner/BannerVBox/CrestRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(48, 42)
+custom_minimum_size = Vector2(46, 40)
 layout_mode = 2
 texture_filter = 1
 texture = ExtResource("5_boss")
@@ -140,104 +140,118 @@ expand_mode = 1
 stretch_mode = 5
 flip_h = true
 
-[node name="FloorPad" type="Control" parent="Center/MenuCard/MenuVBox/HeroBanner/BannerVBox"]
-custom_minimum_size = Vector2(0, 6)
+[node name="FloorPad" type="Control" parent="MenuScroll/Center/MenuCard/MenuVBox/HeroBanner/BannerVBox"]
+custom_minimum_size = Vector2(0, 4)
 layout_mode = 2
 
-[node name="ContinueButton" type="Button" parent="Center/MenuCard/MenuVBox"]
+[node name="ContinueButton" type="Button" parent="MenuScroll/Center/MenuCard/MenuVBox"]
 unique_name_in_owner = true
 visible = false
 custom_minimum_size = Vector2(280, 48)
 layout_mode = 2
 focus_mode = 2
+theme_override_font_sizes/font_size = 12
 text = "Continue Run"
 
-[node name="PlayButton" type="Button" parent="Center/MenuCard/MenuVBox"]
+[node name="MetaSummaryPanel" type="PanelContainer" parent="MenuScroll/Center/MenuCard/MenuVBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(280, 50)
+layout_mode = 2
+
+[node name="ModeVBox" type="VBoxContainer" parent="MenuScroll/Center/MenuCard/MenuVBox/MetaSummaryPanel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="ClassModeRow" type="HBoxContainer" parent="MenuScroll/Center/MenuCard/MenuVBox/MetaSummaryPanel/ModeVBox"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="ClassCycleButton" type="Button" parent="MenuScroll/Center/MenuCard/MenuVBox/MetaSummaryPanel/ModeVBox/ClassModeRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(116, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Hero: Ironclad"
+clip_text = true
+
+[node name="HeatCycleButton" type="Button" parent="MenuScroll/Center/MenuCard/MenuVBox/MetaSummaryPanel/ModeVBox/ClassModeRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(74, 44)
+layout_mode = 2
+focus_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Heat: 0"
+clip_text = true
+
+[node name="DailyRunButton" type="Button" parent="MenuScroll/Center/MenuCard/MenuVBox/MetaSummaryPanel/ModeVBox/ClassModeRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(88, 44)
+layout_mode = 2
+focus_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Daily Run"
+clip_text = true
+
+[node name="ModeCaptionLabel" type="Label" parent="MenuScroll/Center/MenuCard/MenuVBox/MetaSummaryPanel/ModeVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 10
+text = "Heat 0: Standard foes | Daily Run: Available"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="ClassSummaryLabel" type="Label" parent="MenuScroll/Center/MenuCard/MenuVBox/MetaSummaryPanel/ModeVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "50 HP | 8 Atk | 6 Def | 2 Holds, 1 Reroll"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="MetaSummaryLabel" type="Label" parent="MenuScroll/Center/MenuCard/MenuVBox/MetaSummaryPanel/ModeVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Soul Shards: 0  |  Best Floor: 0  |  Runs: 0"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="PlayButton" type="Button" parent="MenuScroll/Center/MenuCard/MenuVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(280, 48)
 layout_mode = 2
 focus_mode = 2
 theme_override_font_sizes/font_size = 15
 text = "NEW RUN"
 
-[node name="FeatureRow" type="HBoxContainer" parent="Center/MenuCard/MenuVBox"]
+[node name="FeatureRow" type="HBoxContainer" parent="MenuScroll/Center/MenuCard/MenuVBox"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="SelectHeroButton" type="Button" parent="Center/MenuCard/MenuVBox/FeatureRow"]
+[node name="SelectHeroButton" type="Button" parent="MenuScroll/Center/MenuCard/MenuVBox/FeatureRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(130, 46)
+custom_minimum_size = Vector2(130, 44)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 2
 theme_override_font_sizes/font_size = 12
 text = "Heroes"
 
-[node name="HubButton" type="Button" parent="Center/MenuCard/MenuVBox/FeatureRow"]
+[node name="HubButton" type="Button" parent="MenuScroll/Center/MenuCard/MenuVBox/FeatureRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(130, 46)
+custom_minimum_size = Vector2(130, 44)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 2
 theme_override_font_sizes/font_size = 12
 text = "Sanctuary"
 
-[node name="MetaSummaryPanel" type="PanelContainer" parent="Center/MenuCard/MenuVBox"]
-unique_name_in_owner = true
-layout_mode = 2
-
-[node name="ModeVBox" type="VBoxContainer" parent="Center/MenuCard/MenuVBox/MetaSummaryPanel"]
-layout_mode = 2
-theme_override_constants/separation = 4
-
-[node name="ClassModeRow" type="HBoxContainer" parent="Center/MenuCard/MenuVBox/MetaSummaryPanel/ModeVBox"]
-layout_mode = 2
-theme_override_constants/separation = 5
-
-[node name="ClassCycleButton" type="Button" parent="Center/MenuCard/MenuVBox/MetaSummaryPanel/ModeVBox/ClassModeRow"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(124, 44)
-layout_mode = 2
-size_flags_horizontal = 3
-focus_mode = 2
-theme_override_font_sizes/font_size = 10
-text = "Hero: Ironclad"
-
-[node name="HeatCycleButton" type="Button" parent="Center/MenuCard/MenuVBox/MetaSummaryPanel/ModeVBox/ClassModeRow"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(72, 44)
-layout_mode = 2
-focus_mode = 2
-theme_override_font_sizes/font_size = 10
-text = "Heat: 0"
-
-[node name="DailyRunButton" type="Button" parent="Center/MenuCard/MenuVBox/MetaSummaryPanel/ModeVBox/ClassModeRow"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(74, 44)
-layout_mode = 2
-focus_mode = 2
-theme_override_font_sizes/font_size = 10
-text = "Daily"
-
-[node name="ClassSummaryLabel" type="Label" parent="Center/MenuCard/MenuVBox/MetaSummaryPanel/ModeVBox"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 9
-text = "50 HP | 8 Atk | 6 Def | 2 Holds, 1 Reroll"
-horizontal_alignment = 1
-
-[node name="MetaSummaryLabel" type="Label" parent="Center/MenuCard/MenuVBox/MetaSummaryPanel/ModeVBox"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 9
-text = "Soul Shards: 0  |  Vault Unlocks: 0"
-horizontal_alignment = 1
-
-[node name="SecondaryRow" type="HBoxContainer" parent="Center/MenuCard/MenuVBox"]
+[node name="SecondaryRow" type="HBoxContainer" parent="MenuScroll/Center/MenuCard/MenuVBox"]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="SettingsButton" type="Button" parent="Center/MenuCard/MenuVBox/SecondaryRow"]
+[node name="SettingsButton" type="Button" parent="MenuScroll/Center/MenuCard/MenuVBox/SecondaryRow"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(88, 44)
 layout_mode = 2
@@ -246,7 +260,7 @@ focus_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "Settings"
 
-[node name="HowToPlayButton" type="Button" parent="Center/MenuCard/MenuVBox/SecondaryRow"]
+[node name="HowToPlayButton" type="Button" parent="MenuScroll/Center/MenuCard/MenuVBox/SecondaryRow"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(88, 44)
 layout_mode = 2
@@ -255,7 +269,7 @@ focus_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "Codex"
 
-[node name="QuitButton" type="Button" parent="Center/MenuCard/MenuVBox/SecondaryRow"]
+[node name="QuitButton" type="Button" parent="MenuScroll/Center/MenuCard/MenuVBox/SecondaryRow"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(76, 44)
 layout_mode = 2
@@ -264,9 +278,9 @@ focus_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "Exit"
 
-[node name="VersionLabel" type="Label" parent="Center/MenuCard/MenuVBox"]
+[node name="VersionLabel" type="Label" parent="MenuScroll/Center/MenuCard/MenuVBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 9
-text = "v1.3.0  |  Portrait Mobile"
+theme_override_font_sizes/font_size = 10
+text = "v2.1.0"
 horizontal_alignment = 1

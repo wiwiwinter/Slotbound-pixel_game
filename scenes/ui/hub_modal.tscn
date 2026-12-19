@@ -60,7 +60,7 @@ vertical_alignment = 1
 [node name="FacilityHintLabel" type="Label" parent="Center/HubCard/CardVBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 9
+theme_override_font_sizes/font_size = 10
 text = "Fortune Altar: Permanent stat blessings across all runs."
 horizontal_alignment = 1
 autowrap_mode = 3
@@ -129,7 +129,7 @@ autowrap_mode = 2
 [node name="HubFeedbackLabel" type="Label" parent="Center/HubCard/CardVBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 9
+theme_override_font_sizes/font_size = 10
 text = "Permanent upgrades and unlocks persist across all runs."
 horizontal_alignment = 1
 autowrap_mode = 2

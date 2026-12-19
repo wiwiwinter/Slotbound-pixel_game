@@ -12,6 +12,8 @@ signal settings_requested
 signal how_to_play_requested
 signal quit_requested
 
+@onready var menu_scroll: ScrollContainer = %MenuScroll
+@onready var ember_particles: CPUParticles2D = %EmberParticles
 @onready var menu_card: PanelContainer = %MenuCard
 @onready var hero_banner: PanelContainer = %HeroBanner
 @onready var hero_preview: TextureRect = %HeroPreview
@@ -20,6 +22,7 @@ signal quit_requested
 @onready var subtitle_label: Label = %SubtitleLabel
 @onready var meta_summary_panel: PanelContainer = %MetaSummaryPanel
 @onready var meta_summary_label: Label = %MetaSummaryLabel
+@onready var mode_caption_label: Label = %ModeCaptionLabel
 @onready var class_cycle_button: Button = %ClassCycleButton
 @onready var heat_cycle_button: Button = %HeatCycleButton
 @onready var daily_run_button: Button = %DailyRunButton
@@ -35,6 +38,9 @@ signal quit_requested
 
 var hero_animator: CombatantAnimator
 var boss_animator: CombatantAnimator
+var _has_active_save: bool = false
+var _new_run_confirm_armed: bool = false
+var _last_input_was_touch: bool = false
 
 
 func _ready() -> void:
@@ -50,11 +56,19 @@ func _ready() -> void:
 		boss_animator.set_sprite_sheet(boss_sheet, 4)
 
 	_apply_styles()
+	# M7: Hide Exit button on mobile builds where OS handles app switching
+	if OS.has_feature("mobile"):
+		quit_button.visible = false
+
+	# M6: Anchor embers dynamically to bottom edge across tall phones
+	resized.connect(_sync_ember_bounds)
+	_sync_ember_bounds()
+
 	class_cycle_button.pressed.connect(func() -> void: class_cycle_requested.emit())
 	heat_cycle_button.pressed.connect(func() -> void: heat_cycle_requested.emit())
 	daily_run_button.pressed.connect(func() -> void: daily_run_requested.emit())
 	continue_button.pressed.connect(func() -> void: continue_run_requested.emit())
-	play_button.pressed.connect(func() -> void: play_new_run_requested.emit())
+	play_button.pressed.connect(_on_play_button_pressed)
 	select_hero_button.pressed.connect(func() -> void: choose_hero_requested.emit())
 	hub_button.pressed.connect(func() -> void: hub_requested.emit())
 	settings_button.pressed.connect(func() -> void: settings_requested.emit())
@@ -62,10 +76,37 @@ func _ready() -> void:
 	quit_button.pressed.connect(func() -> void: quit_requested.emit())
 
 
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		_last_input_was_touch = true
+	elif event is InputEventKey or event is InputEventJoypadButton:
+		_last_input_was_touch = false
+
+
+func _sync_ember_bounds() -> void:
+	if ember_particles == null:
+		return
+	var vp := size if size.x > 0.0 and size.y > 0.0 else Vector2(360.0, 640.0)
+	ember_particles.position = Vector2(vp.x * 0.5, vp.y - 16.0)
+	ember_particles.emission_rect_extents = Vector2(vp.x * 0.5, 24.0)
+	ember_particles.emitting = not UIMotion.reduced_motion
+
+
+func _on_play_button_pressed() -> void:
+	# M4: Warn before replacing an active saved run
+	if _has_active_save and not _new_run_confirm_armed:
+		_new_run_confirm_armed = true
+		play_button.text = "Replace Save? Tap Again"
+		UIDesignSystem.style_button(play_button, &"danger")
+		return
+	_new_run_confirm_armed = false
+	play_new_run_requested.emit()
+
+
 func _apply_styles() -> void:
 	UIDesignSystem.style_card(menu_card, UIPalette.FOCUS_GOLD, Color(0.149, 0.118, 0.173, 0.90), 12, 10)
-	UIDesignSystem.style_card(hero_banner, UIPalette.BORDER_IRON_DARK, UIPalette.PARCHMENT_LIGHT, 0, 0)
-	UIDesignSystem.style_recessed_box(meta_summary_panel, UIPalette.BORDER_IRON_DARK, 8, 4)
+	UIDesignSystem.style_card(hero_banner, UIPalette.FOCUS_GOLD, UIPalette.BG_HUD, 0, 0)
+	UIDesignSystem.style_recessed_box(meta_summary_panel, UIPalette.BORDER_IRON_DARK, 8, 6)
 
 	title_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	title_label.add_theme_color_override("font_outline_color", UIPalette.BORDER_IRON_DARK)
@@ -73,10 +114,12 @@ func _apply_styles() -> void:
 	title_label.add_theme_color_override("font_shadow_color", Color(0.05, 0.02, 0.08, 0.9))
 	title_label.add_theme_constant_override("shadow_offset_y", 3)
 	subtitle_label.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
+	mode_caption_label.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
 	meta_summary_label.add_theme_color_override("font_color", UIPalette.TEXT_MANA)
 	class_summary_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	version_label.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
-	version_label.text = "v%s  |  Portrait Mobile" % String(ProjectSettings.get_setting("application/config/version", "1.1.0"))
+	# M8: Clean player-facing version string synced from project.godot
+	version_label.text = "v%s" % String(ProjectSettings.get_setting("application/config/version", "2.1.0"))
 
 	play_button.icon = UIDesignSystem.get_ui_icon(&"normal")
 	select_hero_button.icon = UIDesignSystem.get_ui_icon(&"elite")
@@ -85,7 +128,7 @@ func _apply_styles() -> void:
 
 	UIDesignSystem.style_button(play_button, &"primary")
 	UIDesignSystem.style_button(select_hero_button, &"selected")
-	UIDesignSystem.style_button(continue_button, &"amber")
+	UIDesignSystem.style_button(continue_button, &"primary")
 	UIDesignSystem.style_button(hub_button, &"selected")
 	UIDesignSystem.style_button(class_cycle_button, &"stone")
 	UIDesignSystem.style_button(heat_cycle_button, &"stone")
@@ -99,20 +142,26 @@ func _apply_styles() -> void:
 
 
 func open_menu(save_manager: SaveManager) -> void:
+	_new_run_confirm_armed = false
 	refresh_from_save(save_manager)
 	visible = true
+	_sync_ember_bounds()
 	UIMotion.pop_in(menu_card)
-	if continue_button.visible:
-		continue_button.grab_focus()
-	else:
-		play_button.grab_focus()
+	# M10: Skip auto focus ring on touch devices
+	if not _last_input_was_touch and not OS.has_feature("mobile"):
+		if continue_button.visible:
+			continue_button.grab_focus()
+		else:
+			play_button.grab_focus()
 
 
 func close_menu() -> void:
 	visible = false
+	_new_run_confirm_armed = false
 
 
 func refresh_from_save(save_manager: SaveManager) -> void:
+	_new_run_confirm_armed = false
 	var cid := save_manager.selected_class_id if save_manager != null else "ironclad"
 	var cdef := HeroClassData.get_class_def(cid)
 	class_cycle_button.text = "Hero: %s" % String(cdef["title"])
@@ -124,39 +173,50 @@ func refresh_from_save(save_manager: SaveManager) -> void:
 		hero_animator.set_sprite_sheet(sheet, 4)
 
 	if save_manager == null:
+		_has_active_save = false
 		continue_button.visible = false
-		meta_summary_label.text = "Soul Shards: 0  |  Runs Logged: 0"
+		play_button.text = "NEW RUN"
+		UIDesignSystem.style_button(play_button, &"primary")
+		mode_caption_label.text = "Heat 0: Standard foes | Daily Run: Available"
+		meta_summary_label.text = "Soul Shards: 0  |  Best Floor: 0  |  Runs: 0"
 		return
 
-	heat_cycle_button.text = "Heat: %d" % save_manager.selected_heat_level
+	var heat := save_manager.selected_heat_level
+	heat_cycle_button.text = "Heat: %d" % heat
 	heat_cycle_button.tooltip_text = "Difficulty (0 = Normal, 1-5 = Stronger foes & +25% Soul Shards per Heat)"
-	daily_run_button.tooltip_text = "Today's fixed-seed dungeon challenge (same dungeon for everyone today)"
-	if save_manager.selected_heat_level > 0:
-		class_summary_label.text = "%s  |  Heat %d (+%d%% Shards)" % [
-			String(cdef["summary"]),
-			save_manager.selected_heat_level,
-			save_manager.selected_heat_level * 25,
-		]
+	daily_run_button.tooltip_text = "Today's UTC fixed-seed dungeon challenge (same dungeon for everyone)"
 
-	var has_save := save_manager.has_saved_run()
-	continue_button.visible = has_save
-	if has_save:
+	# M2: Visible touch caption explaining Heat and Daily Run status
+	var utc_d := Time.get_date_dict_from_system(true)
+	var today_key := "%04d-%02d-%02d" % [int(utc_d.get("year", 2026)), int(utc_d.get("month", 1)), int(utc_d.get("day", 1))]
+	var daily_done := save_manager.last_daily_date == today_key
+	daily_run_button.text = "Daily (Done)" if daily_done else "Daily Run"
+	var heat_desc := "Standard foes" if heat == 0 else "+%d%% foes, +%d%% Shards" % [heat * 12, heat * 25]
+	var daily_desc := "Done (Streak %d)" % save_manager.daily_streak if daily_done else "Available"
+	mode_caption_label.text = "Heat %d: %s  |  Daily: %s" % [heat, heat_desc, daily_desc]
+
+	# M4 & M9: Continue primary vs NEW RUN secondary with overwrite guard, plus dynamic stage total
+	_has_active_save = save_manager.has_saved_run()
+	continue_button.visible = _has_active_save
+	if _has_active_save:
 		var run_data := save_manager.load_active_run_data()
 		var fl := int(run_data.get("floor_number", 1))
 		var st := int(run_data.get("stage_index", 1))
-		continue_button.text = "Continue Run (Floor %d, Stage %d/8)" % [fl, st]
+		var total_st := int(run_data.get("stages_per_floor", 8))
+		continue_button.text = "Continue Run (Floor %d, Stage %d/%d)" % [fl, st, total_st]
+		UIDesignSystem.style_button(continue_button, &"primary")
+		play_button.text = "NEW RUN (Replaces Save)"
+		UIDesignSystem.style_button(play_button, &"stone")
+	else:
+		play_button.text = "NEW RUN"
+		UIDesignSystem.style_button(play_button, &"primary")
 
-	var best_floor := 0
+	# M9: Stable stats line regardless of profile age
+	var best_floor := int(save_manager.personal_records.get("best_floor", 0))
 	for h in save_manager.run_history:
 		best_floor = maxi(best_floor, int(h.get("floor", 0)))
-	if best_floor > 0:
-		meta_summary_label.text = "Soul Shards: %d  |  Best Floor: %d  |  Runs: %d" % [
-			save_manager.soul_shards,
-			best_floor,
-			save_manager.run_history.size(),
-		]
-	else:
-		meta_summary_label.text = "Soul Shards: %d  |  Vault Unlocks: %d" % [
-			save_manager.soul_shards,
-			save_manager.unlocked_equipment.size(),
-		]
+	meta_summary_label.text = "Soul Shards: %d  |  Best Floor: %d  |  Runs: %d" % [
+		save_manager.soul_shards,
+		best_floor,
+		save_manager.run_history.size(),
+	]

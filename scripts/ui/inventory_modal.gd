@@ -51,6 +51,7 @@ var _filtered_bag_indices: Array[int] = []
 
 
 func _ready() -> void:
+	ModalBackdrop.attach(self, "res://assets/sprites/environment/vault_arena_bg.png", 0.70)
 	_apply_styles()
 	UIDesignSystem.configure_touch_scroll(bag_scroll)
 	if stats_scroll != null:

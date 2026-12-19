@@ -8,11 +8,14 @@ class_name MainGame
 @onready var character_select_modal: CharacterSelectModal = %CharacterSelectModal
 
 var _settings_opened_from_menu: bool = false
+var _transition_curtain: ColorRect = null
+var _transition_tween: Tween = null
 
 
 func _ready() -> void:
 	assert(screen_host != null, "ScreenHost container must exist in main.tscn")
 	assert(battle_screen != null, "BattleScreen must exist in main.tscn")
+	_build_transition_curtain()
 	_connect_menu_and_settings()
 
 	# Show Main Menu on interactive mobile/desktop launches; headless CLI tests start in BattleScreen.
@@ -42,6 +45,9 @@ func _connect_menu_and_settings() -> void:
 	settings_modal.damage_numbers_toggle_requested.connect(_on_settings_toggle_dmg_nums)
 	settings_modal.shake_toggle_requested.connect(_on_settings_toggle_shake)
 	settings_modal.haptics_toggle_requested.connect(_on_settings_toggle_haptics)
+	settings_modal.reduced_motion_toggle_requested.connect(_on_settings_toggle_reduced_motion)
+	settings_modal.text_size_toggle_requested.connect(_on_settings_toggle_text_size)
+	settings_modal.lever_side_toggle_requested.connect(_on_settings_toggle_lever_side)
 	settings_modal.clear_run_save_requested.connect(_on_settings_clear_save)
 	settings_modal.return_to_menu_requested.connect(_on_settings_return_to_menu)
 	settings_modal.closed.connect(_on_settings_closed)
@@ -51,7 +57,27 @@ func _connect_menu_and_settings() -> void:
 	character_select_modal.closed.connect(func() -> void: open_main_menu())
 
 
+func _build_transition_curtain() -> void:
+	_transition_curtain = ColorRect.new()
+	_transition_curtain.name = "ScreenTransitionCurtain"
+	_transition_curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_transition_curtain.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_transition_curtain.color = Color(0.05, 0.03, 0.08, 0.0)
+	add_child(_transition_curtain)
+
+
+func play_screen_transition() -> void:
+	if _transition_curtain == null or UIMotion.reduced_motion or DisplayServer.get_name() == "headless" or not is_inside_tree():
+		return
+	if _transition_tween != null and _transition_tween.is_valid():
+		_transition_tween.kill()
+	_transition_curtain.color = Color(0.05, 0.03, 0.08, 0.65)
+	_transition_tween = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_transition_tween.tween_property(_transition_curtain, "color:a", 0.0, 0.18)
+
+
 func open_main_menu() -> void:
+	play_screen_transition()
 	settings_modal.visible = false
 	character_select_modal.visible = false
 	if battle_screen != null:
@@ -64,6 +90,11 @@ func open_main_menu() -> void:
 func open_character_select() -> void:
 	main_menu.close_menu()
 	character_select_modal.open_modal(battle_screen.save_manager.selected_class_id, battle_screen.save_manager)
+	if battle_screen.modal_stack != null:
+		battle_screen.modal_stack.push(character_select_modal, func() -> void:
+			character_select_modal.close_modal()
+			open_main_menu()
+		)
 
 
 func _on_choose_hero_requested() -> void:
@@ -90,6 +121,8 @@ func _on_character_begin_run(class_id: String) -> void:
 func open_settings(from_menu: bool = false) -> void:
 	_settings_opened_from_menu = from_menu
 	settings_modal.open_modal(not from_menu, battle_screen.get_settings_state())
+	if battle_screen.modal_stack != null:
+		battle_screen.modal_stack.push(settings_modal, settings_modal.close_modal)
 
 
 func _on_class_cycle_requested() -> void:
@@ -156,6 +189,7 @@ func _on_daily_run_requested() -> void:
 
 
 func _on_play_new_run() -> void:
+	play_screen_transition()
 	battle_screen.progression_controller.is_daily_run = false
 	battle_screen.progression_controller.run_seed = 0
 	battle_screen.progression_controller.daily_date_key = ""
@@ -246,6 +280,21 @@ func _on_settings_toggle_haptics() -> void:
 	settings_modal.sync_labels(battle_screen.get_settings_state())
 
 
+func _on_settings_toggle_reduced_motion() -> void:
+	battle_screen.toggle_reduced_motion()
+	settings_modal.sync_labels(battle_screen.get_settings_state())
+
+
+func _on_settings_toggle_text_size() -> void:
+	battle_screen.toggle_text_size()
+	settings_modal.sync_labels(battle_screen.get_settings_state())
+
+
+func _on_settings_toggle_lever_side() -> void:
+	battle_screen.toggle_lever_side()
+	settings_modal.sync_labels(battle_screen.get_settings_state())
+
+
 func _on_settings_clear_save() -> void:
 	battle_screen.save_manager.clear_active_run()
 	settings_modal.sync_labels(battle_screen.get_settings_state())
@@ -290,11 +339,16 @@ func _notification(what: int) -> void:
 
 
 func _handle_android_back() -> void:
+	# #5: Delegate topmost modal close to centralized ModalStack first
+	if battle_screen != null and battle_screen.modal_stack != null and battle_screen.modal_stack.pop_top():
+		return
 	if settings_modal.visible:
 		settings_modal.close_modal()
 	elif character_select_modal.visible:
 		character_select_modal.close_modal()
 		open_main_menu()
+	elif battle_screen.tutorial_dimmer != null and battle_screen.tutorial_dimmer.visible:
+		battle_screen.dismiss_tutorial()
 	elif battle_screen.dungeon_map_view.visible and battle_screen.dungeon_map_view.close_map_button.visible:
 		battle_screen.dungeon_map_view.close_map()
 	elif battle_screen.hub_modal.visible:

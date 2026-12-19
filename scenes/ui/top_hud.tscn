@@ -19,7 +19,7 @@ script = ExtResource("1_script")
 
 [node name="Row" type="HBoxContainer" parent="."]
 layout_mode = 2
-theme_override_constants/separation = 3
+theme_override_constants/separation = 2
 
 [node name="ScrollBadge" type="PanelContainer" parent="Row"]
 unique_name_in_owner = true
@@ -30,7 +30,7 @@ tooltip_text = "Current dungeon floor"
 [node name="FloorLabel" type="Label" parent="Row/ScrollBadge"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 9
+theme_override_font_sizes/font_size = 10
 text = "FLOOR
 1"
 horizontal_alignment = 1
@@ -73,7 +73,7 @@ stretch_mode = 5
 [node name="HpCaption" type="Label" parent="Row/StripPanel/StatsBox/HpRow"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 9
+theme_override_font_sizes/font_size = 10
 text = "HP"
 
 [node name="HudHpBar" type="ProgressBar" parent="Row/StripPanel/StatsBox/HpRow"]
@@ -98,7 +98,7 @@ text_overrun_behavior = 3
 
 [node name="TopStats" type="HBoxContainer" parent="Row/StripPanel/StatsBox"]
 layout_mode = 2
-theme_override_constants/separation = 4
+theme_override_constants/separation = 2
 
 [node name="GoldGroup" type="HBoxContainer" parent="Row/StripPanel/StatsBox/TopStats"]
 layout_mode = 2
@@ -124,7 +124,7 @@ text_overrun_behavior = 3
 
 [node name="GoldCaption" type="Label" parent="Row/StripPanel/StatsBox/TopStats/GoldGroup"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 9
+theme_override_font_sizes/font_size = 10
 text = "Gold"
 
 [node name="BlockGroup" type="HBoxContainer" parent="Row/StripPanel/StatsBox/TopStats"]
@@ -151,14 +151,14 @@ text_overrun_behavior = 3
 
 [node name="BlockCaption" type="Label" parent="Row/StripPanel/StatsBox/TopStats/BlockGroup"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 9
+theme_override_font_sizes/font_size = 10
 text = "Block"
 
 [node name="HudStatusLabel" type="Label" parent="Row/StripPanel/StatsBox/TopStats"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 9
+theme_override_font_sizes/font_size = 10
 horizontal_alignment = 2
 clip_text = true
 
@@ -181,7 +181,7 @@ stretch_mode = 5
 
 [node name="WaveCaption" type="Label" parent="Row/StripPanel/StatsBox/BottomStats/WaveGroup"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 9
+theme_override_font_sizes/font_size = 10
 text = "Fight"
 
 [node name="WaveLabel" type="Label" parent="Row/StripPanel/StatsBox/BottomStats/WaveGroup"]
@@ -208,6 +208,7 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 10
 text = "Boss in 7"
+clip_text = true
 
 [node name="NavRow" type="HBoxContainer" parent="Row"]
 unique_name_in_owner = true
@@ -216,13 +217,14 @@ theme_override_constants/separation = 3
 
 [node name="SanctuaryButton" type="Button" parent="Row/NavRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(62, 48)
+custom_minimum_size = Vector2(56, 48)
 layout_mode = 2
 focus_mode = 2
 tooltip_text = "Sanctuary: Blacksmith, Relic Shrine, Fortune Altar & Character Hall"
-theme_override_font_sizes/font_size = 8
+theme_override_font_sizes/font_size = 10
 text = "Sanctuary"
 icon = ExtResource("9_sanctuary")
+clip_text = true
 icon_alignment = 1
 vertical_icon_alignment = 0
 
@@ -232,9 +234,10 @@ custom_minimum_size = Vector2(44, 48)
 layout_mode = 2
 focus_mode = 2
 tooltip_text = "Guide: Open Codex, Symbol Guide & Combat Rules"
-theme_override_font_sizes/font_size = 8
+theme_override_font_sizes/font_size = 10
 text = "Guide"
 icon = ExtResource("8_book")
+clip_text = true
 icon_alignment = 1
 vertical_icon_alignment = 0
 
@@ -244,8 +247,9 @@ custom_minimum_size = Vector2(44, 48)
 layout_mode = 2
 focus_mode = 2
 tooltip_text = "Settings: Audio, Speed, Accessibility & Pause"
-theme_override_font_sizes/font_size = 8
+theme_override_font_sizes/font_size = 10
 text = "Set"
 icon = ExtResource("10_gear")
+clip_text = true
 icon_alignment = 1
 vertical_icon_alignment = 0

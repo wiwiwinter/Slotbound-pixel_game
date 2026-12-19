@@ -515,6 +515,7 @@ func _start_spin_sequence(source_control: Control, as_reroll: bool) -> bool:
 	sfx_hooks.play_cue(&"lever_pull", 1.15 if as_reroll else 1.0)
 	if lever_animation != null:
 		lever_animation.play_pull_animation(as_reroll)
+	UIMotion.cabinet_kick(self, 3.0)
 	_set_combo_frame_highlight("none")
 	if as_reroll:
 		reroll_started.emit()
@@ -672,6 +673,8 @@ func _apply_result_presentation(result: SlotSpinResult) -> void:
 		reel_controllers[col_idx].play_payline_highlight_animation(mode)
 
 	readout_label.text = result.summary_text
+	if result.is_winning_spin and not result.is_hazard_outcome and reel_well != null:
+		UIMotion.flash_highlight(reel_well, Color(1.32, 1.20, 0.80, 1.0), 0.24)
 
 	match result.combo_type:
 		SlotSpinResult.ComboType.JACKPOT_WILD, SlotSpinResult.ComboType.THREE_OF_A_KIND:

@@ -31,6 +31,7 @@ var _save_manager: SaveManager = null
 
 
 func _ready() -> void:
+	ModalBackdrop.attach(self, "res://assets/sprites/environment/boss_throne_bg.png", 0.66)
 	_item_catalog = ItemCatalog.new()
 	preview_animator = CombatantAnimator.new()
 	add_child(preview_animator)

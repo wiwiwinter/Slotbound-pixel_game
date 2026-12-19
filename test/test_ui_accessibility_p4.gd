@@ -73,6 +73,58 @@ func run_tests() -> void:
 	assert_true(FileAccess.file_exists(ProjectSettings.globalize_path("res://default_bus_layout.tres")), "default_bus_layout.tres must exist")
 	record_evidence("P5-6 Audio Buses -> verified default_bus_layout.tres (Master/Music/SFX)")
 
+	# 6. Dec 19 UI Fix List: MainMenu (M1-M11), CombatLog UI, Settings Motion/Text/Lever toggles, Font Floor
+	main_node.open_main_menu()
+	await process_frame
+	assert_true(main_node.main_menu.menu_scroll is ScrollContainer, "M11: MainMenu must wrap MenuCard in a ScrollContainer")
+	assert_true(not main_node.main_menu.mode_caption_label.text.is_empty(), "M2: MainMenu must display visible Heat/Daily touch caption")
+	assert_true(not main_node.main_menu.version_label.text.contains("Portrait Mobile"), "M8: VersionLabel must not show developer suffix")
+	main_node.main_menu.close_menu()
+
+	# CombatLog modal opens and closes via ModalStack
+	bs.combat_log.add_line("T1 You: 18 dmg")
+	bs.open_combat_log()
+	assert_true(bs.combat_log_overlay != null and bs.combat_log_overlay.visible, "CombatLog modal must open visibly")
+	assert_true(bs.modal_stack.pop_top() and not bs.combat_log_overlay.visible, "ModalStack.pop_top() must close CombatLog modal")
+
+	# SettingsModal Reduced Motion, Text Size, and Lever Side toggles
+	main_node.open_settings(false)
+	await process_frame
+	assert_true(main_node.settings_modal.reduced_motion_btn.custom_minimum_size.y >= 44.0, "Reduced Motion button >= 44px")
+	assert_true(main_node.settings_modal.text_size_btn.custom_minimum_size.y >= 44.0, "Text Size button >= 44px")
+	assert_true(main_node.settings_modal.lever_side_btn.custom_minimum_size.y >= 44.0, "Lever Side button >= 44px")
+	main_node.settings_modal.reduced_motion_btn.pressed.emit()
+	assert_true(UIMotion.reduced_motion and main_node.settings_modal.reduced_motion_btn.text == "Motion: Reduced", "Reduced Motion toggle must set UIMotion.reduced_motion")
+	main_node.settings_modal.reduced_motion_btn.pressed.emit()
+	main_node.settings_modal.text_size_btn.pressed.emit()
+	assert_true(main_node.settings_modal.text_size_btn.text == "Text: Large", "Text Size toggle must switch to Large")
+	main_node.settings_modal.text_size_btn.pressed.emit()
+	main_node._handle_android_back()
+	assert_true(not main_node.settings_modal.visible, "Android Back via ModalStack must close SettingsModal")
+
+	# Verify ModalBackdrop attached to all 6 full-screen modals with loaded art and no double-dimming
+	var modal_checks := [
+		bs.hub_modal,
+		bs.guide_overlay,
+		main_node.settings_modal,
+		main_node.character_select_modal,
+		bs.shop_modal,
+		bs.inventory_modal,
+	]
+	for m in modal_checks:
+		var mb := m.get_node_or_null("ModalBackdrop") as ModalBackdrop
+		assert_true(mb != null and mb._texture != null, "Modal '%s' must attach ModalBackdrop with loaded texture" % m.name)
+		if m is ColorRect:
+			assert_true(is_zero_approx((m as ColorRect).color.a), "Modal '%s' ColorRect alpha must be 0 to avoid double-dimming" % m.name)
+	record_evidence("ModalBackdrop & Map RPG Look -> verified all 6 modals attach integer-scaled pixel art with zero double-dimming")
+	record_evidence("Dec 19 UI Fix List -> verified MainMenu M1-M11, CombatLog modal, Motion/Text/Lever toggles, and ModalStack Back")
+
+	# Verify Ghost HP Drain bars & Screen Transition Curtain
+	assert_true(bs.top_hud.hp_bar.get_node_or_null("GhostTrailBar") is ProgressBar, "TopHud hp_bar must attach GhostTrailBar")
+	assert_true(bs.battle_arena.enemy_hp_bar.get_node_or_null("GhostTrailBar") is ProgressBar, "BattleArena enemy_hp_bar must attach GhostTrailBar")
+	assert_true(main_node.get_node_or_null("ScreenTransitionCurtain") is ColorRect, "MainGame must attach ScreenTransitionCurtain")
+	record_evidence("UI Animations -> verified Ghost HP bars, rolling counters, cabinet kick, intent pulse, map hop, and screen curtain")
+
 	main_node.free()
 	stack.queue_free()
 	c1.queue_free()

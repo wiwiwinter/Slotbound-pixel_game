@@ -33,12 +33,14 @@ var luck_points: int = 3
 var _hp_low_style: bool = false
 var _last_gold: int = -1
 var _hp_bar_tween: Tween
+var _hp_ghost_bar: ProgressBar = null
 var _gold_pop_tween: Tween
 var _sanctuary_glow_tween: Tween
 
 
 func _ready() -> void:
 	_apply_styles()
+	_hp_ghost_bar = UIMotion.attach_ghost_bar(hp_bar)
 	sanctuary_button.pressed.connect(func() -> void: sanctuary_requested.emit())
 	guide_button.pressed.connect(_on_guide_pressed)
 	settings_button.pressed.connect(func() -> void: settings_requested.emit())
@@ -159,25 +161,22 @@ func set_prototype_values(
 
 
 func update_combat_stats(gold: int, hp: int, max_hp: int, block_amt: int, luck_pts: int) -> void:
-	gold_label.text = str(gold)
-	if _last_gold >= 0 and gold > _last_gold and is_inside_tree():
-		if _gold_pop_tween != null and _gold_pop_tween.is_valid():
-			_gold_pop_tween.kill()
-		gold_label.pivot_offset = gold_label.size * 0.5
-		gold_label.scale = Vector2(1.24, 1.24)
-		_gold_pop_tween = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		_gold_pop_tween.tween_property(gold_label, "scale", Vector2.ONE, 0.16)
+	if _last_gold >= 0 and gold != _last_gold and is_inside_tree():
+		UIMotion.animate_counter(gold_label, _last_gold, gold, "%d", 0.26)
+	else:
+		gold_label.text = str(gold)
 	_last_gold = gold
 
 	hp_label.text = "%d/%d" % [hp, max_hp]
 	hp_bar.max_value = maxi(1, max_hp)
-	if is_inside_tree() and not is_equal_approx(hp_bar.value, float(hp)):
+	if is_inside_tree() and not is_equal_approx(hp_bar.value, float(hp)) and not UIMotion.reduced_motion:
 		if _hp_bar_tween != null and _hp_bar_tween.is_valid():
 			_hp_bar_tween.kill()
 		_hp_bar_tween = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		_hp_bar_tween.tween_property(hp_bar, "value", float(hp), 0.16)
 	else:
 		hp_bar.value = hp
+	UIMotion.update_ghost_bar(_hp_ghost_bar, float(hp), float(maxi(1, max_hp)))
 	var is_low := max_hp > 0 and float(hp) <= float(max_hp) * 0.30
 	if is_low != _hp_low_style:
 		_set_hp_fill(is_low)

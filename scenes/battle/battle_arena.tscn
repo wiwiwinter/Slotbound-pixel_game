@@ -93,7 +93,7 @@ size_flags_horizontal = 4
 [node name="PlayerNameLabel" type="Label" parent="ParchmentFrame/StageLayer/CombatantsRow/PlayerUnit/PlayerHudCard"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 9
+theme_override_font_sizes/font_size = 10
 text = "YOU: Ironclad"
 horizontal_alignment = 1
 clip_text = true
@@ -159,7 +159,7 @@ stretch_mode = 5
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 9
+theme_override_font_sizes/font_size = 10
 text = "Next: Strike 7"
 clip_text = true
 text_overrun_behavior = 3
@@ -201,7 +201,7 @@ show_percentage = false
 unique_name_in_owner = true
 custom_minimum_size = Vector2(36, 0)
 layout_mode = 2
-theme_override_font_sizes/font_size = 9
+theme_override_font_sizes/font_size = 10
 text = "35/35"
 horizontal_alignment = 2
 clip_text = true
@@ -211,7 +211,7 @@ text_overrun_behavior = 3
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
-theme_override_font_sizes/font_size = 8
+theme_override_font_sizes/font_size = 10
 horizontal_alignment = 1
 
 [node name="EnemySpriteSlot" type="Control" parent="ParchmentFrame/StageLayer/CombatantsRow/EnemyUnit"]
@@ -266,7 +266,7 @@ mouse_filter = 2
 unique_name_in_owner = true
 layout_mode = 2
 mouse_filter = 2
-theme_override_font_sizes/font_size = 9
+theme_override_font_sizes/font_size = 10
 text = "3x SWORD
 24 DAMAGE"
 horizontal_alignment = 1

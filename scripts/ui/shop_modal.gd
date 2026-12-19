@@ -37,6 +37,7 @@ var _last_action_note: String = "Visited the Wandering Broker."
 
 
 func _ready() -> void:
+	ModalBackdrop.attach(self, "res://assets/sprites/environment/treasure_shop_bg.png", 0.62)
 	_apply_styles()
 	UIDesignSystem.configure_touch_scroll(list_scroll)
 	stock_list.mouse_filter = Control.MOUSE_FILTER_PASS

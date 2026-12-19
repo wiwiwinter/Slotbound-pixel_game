@@ -68,6 +68,8 @@ var _feedback_tween: Tween
 var _phase_tween: Tween
 var _shake_tween: Tween
 var _summary_tween: Tween
+var _intent_pulse_tween: Tween
+var _enemy_hp_ghost_bar: ProgressBar = null
 var _boss_phase2_styled: bool = false
 
 
@@ -81,6 +83,7 @@ func _ready() -> void:
 	enemy_animator.bind_sprite(enemy_sprite)
 
 	_apply_styles()
+	_enemy_hp_ghost_bar = UIMotion.attach_ghost_bar(enemy_hp_bar)
 	_setup_ambient_motes()
 	configure_placeholder_combatants()
 	var default_p := HeroClassData.get_idle_sheet_texture("ironclad")
@@ -273,6 +276,7 @@ func refresh_vitals(player: CombatantState, enemy: CombatantState) -> void:
 	if enemy != null:
 		enemy_hp_bar.max_value = enemy.max_hp
 		enemy_hp_bar.value = enemy.current_hp
+		UIMotion.update_ghost_bar(_enemy_hp_ghost_bar, float(enemy.current_hp), float(enemy.max_hp))
 		if enemy.block > 0:
 			enemy_hp_text.text = "%d/%d +%dB" % [enemy.current_hp, enemy.max_hp, enemy.block]
 		else:
@@ -339,11 +343,12 @@ func _refresh_player_buff_pills(player: CombatantState) -> void:
 		)
 		var lbl := Label.new()
 		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		lbl.add_theme_font_size_override("font_size", 8)
+		lbl.add_theme_font_size_override("font_size", UIDesignSystem.FONT_FLOOR)
 		lbl.add_theme_color_override("font_color", entry["fg"])
 		lbl.text = String(entry["text"])
 		pill.add_child(lbl)
 		player_buffs_row.add_child(pill)
+		UIMotion.pop_badge(pill)
 
 
 func set_enemy_intent_text(intent_text: String) -> void:
@@ -367,6 +372,14 @@ func set_enemy_intent_text(intent_text: String) -> void:
 			"panel",
 			UIPalette.make_pixel_box(UIPalette.BG_HUD, border, 2 if is_danger else 1, 0, 4, 2)
 		)
+		if _intent_pulse_tween != null and _intent_pulse_tween.is_valid():
+			_intent_pulse_tween.kill()
+			_intent_pulse_tween = null
+		enemy_intent_panel.modulate = Color.WHITE
+		if is_danger and is_inside_tree() and not UIMotion.reduced_motion:
+			_intent_pulse_tween = create_tween().set_loops()
+			_intent_pulse_tween.tween_property(enemy_intent_panel, "modulate", Color(1.26, 0.92, 0.92, 1.0), 0.45)
+			_intent_pulse_tween.tween_property(enemy_intent_panel, "modulate", Color.WHITE, 0.45)
 
 
 func set_combat_banner(banner_text: String) -> void:

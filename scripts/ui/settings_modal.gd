@@ -9,6 +9,9 @@ signal speed_cycle_requested
 signal damage_numbers_toggle_requested
 signal shake_toggle_requested
 signal haptics_toggle_requested
+signal reduced_motion_toggle_requested
+signal text_size_toggle_requested
+signal lever_side_toggle_requested
 signal clear_run_save_requested
 signal return_to_menu_requested
 
@@ -29,10 +32,15 @@ signal return_to_menu_requested
 @onready var status_label: Label = %SettingsStatusLabel
 @onready var close_btn: Button = %CloseSettingsBtn
 
+var reduced_motion_btn: Button = null
+var text_size_btn: Button = null
+var lever_side_btn: Button = null
 var _confirming_clear: bool = false
 
 
 func _ready() -> void:
+	ModalBackdrop.attach(self, "res://assets/sprites/environment/main_menu_banner_bg.png", 0.72)
+	_build_accessibility_row()
 	_apply_styles()
 	music_btn.pressed.connect(func() -> void: music_toggle_requested.emit())
 	sfx_btn.pressed.connect(func() -> void: sfx_toggle_requested.emit())
@@ -41,9 +49,51 @@ func _ready() -> void:
 	dmg_num_btn.pressed.connect(func() -> void: damage_numbers_toggle_requested.emit())
 	shake_btn.pressed.connect(func() -> void: shake_toggle_requested.emit())
 	haptics_btn.pressed.connect(func() -> void: haptics_toggle_requested.emit())
+	reduced_motion_btn.pressed.connect(func() -> void: reduced_motion_toggle_requested.emit())
+	text_size_btn.pressed.connect(func() -> void: text_size_toggle_requested.emit())
+	lever_side_btn.pressed.connect(func() -> void: lever_side_toggle_requested.emit())
 	clear_save_btn.pressed.connect(_on_clear_pressed)
 	return_to_menu_btn.pressed.connect(func() -> void: return_to_menu_requested.emit())
 	close_btn.pressed.connect(close_modal)
+
+
+func _build_accessibility_row() -> void:
+	if haptics_btn == null or haptics_btn.get_parent() == null:
+		return
+	var parent_row := haptics_btn.get_parent()
+	var vbox := parent_row.get_parent()
+	if vbox == null:
+		return
+	var row := HBoxContainer.new()
+	row.name = "AccessibilityRow"
+	row.add_theme_constant_override("separation", 6)
+
+	reduced_motion_btn = Button.new()
+	reduced_motion_btn.name = "ReducedMotionBtn"
+	reduced_motion_btn.custom_minimum_size = Vector2(90, 44)
+	reduced_motion_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	reduced_motion_btn.add_theme_font_size_override("font_size", UIDesignSystem.FONT_FLOOR)
+	reduced_motion_btn.text = "Motion: Full"
+	row.add_child(reduced_motion_btn)
+
+	text_size_btn = Button.new()
+	text_size_btn.name = "TextSizeBtn"
+	text_size_btn.custom_minimum_size = Vector2(90, 44)
+	text_size_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text_size_btn.add_theme_font_size_override("font_size", UIDesignSystem.FONT_FLOOR)
+	text_size_btn.text = "Text: Normal"
+	row.add_child(text_size_btn)
+
+	lever_side_btn = Button.new()
+	lever_side_btn.name = "LeverSideBtn"
+	lever_side_btn.custom_minimum_size = Vector2(88, 44)
+	lever_side_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lever_side_btn.add_theme_font_size_override("font_size", UIDesignSystem.FONT_FLOOR)
+	lever_side_btn.text = "Lever: Right"
+	row.add_child(lever_side_btn)
+
+	vbox.add_child(row)
+	vbox.move_child(row, parent_row.get_index() + 1)
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -61,13 +111,15 @@ func _apply_styles() -> void:
 	for lbl in [audio_section_label, gameplay_section_label, save_section_label]:
 		lbl.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	status_label.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
-	for btn in [music_btn, sfx_btn, master_vol_btn, speed_btn, dmg_num_btn, shake_btn, haptics_btn]:
-		UIDesignSystem.style_button(btn, &"stone")
+	for btn in [music_btn, sfx_btn, master_vol_btn, speed_btn, dmg_num_btn, shake_btn, haptics_btn, reduced_motion_btn, text_size_btn, lever_side_btn]:
+		if btn != null:
+			UIDesignSystem.style_button(btn, &"stone")
 	UIDesignSystem.style_button(clear_save_btn, &"danger")
 	UIDesignSystem.style_button(return_to_menu_btn, &"amber")
 	UIDesignSystem.style_button(close_btn, &"primary")
-	for btn in [music_btn, sfx_btn, master_vol_btn, speed_btn, dmg_num_btn, shake_btn, haptics_btn, clear_save_btn, return_to_menu_btn, close_btn]:
-		UIDesignSystem.attach_press_feedback(btn)
+	for btn in [music_btn, sfx_btn, master_vol_btn, speed_btn, dmg_num_btn, shake_btn, haptics_btn, reduced_motion_btn, text_size_btn, lever_side_btn, clear_save_btn, return_to_menu_btn, close_btn]:
+		if btn != null:
+			UIDesignSystem.attach_press_feedback(btn)
 
 
 func open_modal(show_return_to_menu: bool, state: Dictionary) -> void:
@@ -98,6 +150,12 @@ func sync_labels(state: Dictionary) -> void:
 	dmg_num_btn.text = "Dmg: On" if bool(state.get("show_damage_numbers", true)) else "Dmg: Off"
 	shake_btn.text = "Shake: Reduced" if bool(state.get("reduced_shake", false)) else "Shake: On"
 	haptics_btn.text = "Vibe: On" if bool(state.get("haptics_enabled", true)) else "Vibe: Off"
+	if reduced_motion_btn != null:
+		reduced_motion_btn.text = "Motion: Reduced" if bool(state.get("reduced_motion", false)) else "Motion: Full"
+	if text_size_btn != null:
+		text_size_btn.text = "Text: Large" if bool(state.get("text_scale_large", false)) else "Text: Normal"
+	if lever_side_btn != null:
+		lever_side_btn.text = "Lever: Left" if bool(state.get("lever_on_left", false)) else "Lever: Right"
 	var has_save := bool(state.get("has_run_save", false))
 	clear_save_btn.disabled = not has_save
 	if not has_save:

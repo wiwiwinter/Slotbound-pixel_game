@@ -77,6 +77,8 @@ var _tutorial_skip_btn: Button = null
 var _tutorial_fade_tween: Tween = null
 var _tutorial_step: int = 0
 var combat_log := CombatLog.new()
+var combat_log_overlay: ColorRect = null
+var _combat_log_label: Label = null
 var modal_stack: ModalStack = null
 var _speed_index: int = 0
 const SPEED_OPTIONS := [1.0, 1.5, 2.0]
@@ -84,6 +86,7 @@ const SPEED_LABELS := ["Speed: 1x", "Speed: 1.5x", "Speed: 2x"]
 
 
 func _ready() -> void:
+	ModalBackdrop.attach(guide_overlay, "res://assets/sprites/environment/crypt_arena_bg.png", 0.72)
 	guide_card.add_theme_stylebox_override(
 		"panel",
 		UIPalette.make_pixel_box(UIPalette.BG_HUD, UIPalette.FOCUS_GOLD, 2, 0, 10, 10)
@@ -120,6 +123,14 @@ func _ready() -> void:
 	bottom_equipment_bar.quick_use_consumable_requested.connect(_on_quick_use_consumable_requested)
 	_build_consumable_confirm_modal()
 	_build_tutorial_banner()
+	_build_combat_log_modal()
+	if battle_arena != null and battle_arena.crest_panel != null:
+		battle_arena.crest_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+		battle_arena.crest_panel.tooltip_text = "Tap to open Combat Log (last 30 lines)"
+		battle_arena.crest_panel.gui_input.connect(func(ev: InputEvent) -> void:
+			if ev is InputEventMouseButton and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and (ev as InputEventMouseButton).pressed:
+				open_combat_log()
+		)
 	modal_stack = ModalStack.new()
 	modal_stack.name = "ModalStack"
 	add_child(modal_stack)
@@ -526,6 +537,50 @@ func _apply_saved_settings() -> void:
 	if slot_machine_panel != null and slot_machine_panel.sfx_hooks != null:
 		slot_machine_panel.sfx_hooks.muted = save_manager.saved_sfx_muted
 	HapticsHelper.enabled = save_manager.saved_haptics_enabled
+	UIMotion.reduced_motion = save_manager.saved_reduced_motion
+	if UIMotion.reduced_motion:
+		battle_arena.reduced_screen_shake = true
+	if slot_machine_panel != null:
+		slot_machine_panel.set_lever_on_left(save_manager.saved_lever_on_left)
+	_apply_text_scale(save_manager.saved_text_scale_large)
+
+
+func _apply_text_scale(is_large: bool) -> void:
+	var th := load("res://resources/themes/dark_fantasy_theme.tres") as Theme
+	if th != null:
+		th.default_font_size = 14 if is_large else UIDesignSystem.FONT_BODY
+
+
+func toggle_reduced_motion() -> bool:
+	UIMotion.reduced_motion = not UIMotion.reduced_motion
+	if UIMotion.reduced_motion:
+		battle_arena.reduced_screen_shake = true
+	if save_manager != null:
+		save_manager.saved_reduced_motion = UIMotion.reduced_motion
+		if save_manager.auto_save_enabled:
+			save_manager.save_meta_profile()
+	return UIMotion.reduced_motion
+
+
+func toggle_text_size() -> bool:
+	var next_large := not (save_manager.saved_text_scale_large if save_manager != null else false)
+	if save_manager != null:
+		save_manager.saved_text_scale_large = next_large
+		if save_manager.auto_save_enabled:
+			save_manager.save_meta_profile()
+	_apply_text_scale(next_large)
+	return next_large
+
+
+func toggle_lever_side() -> bool:
+	var next_left := not (save_manager.saved_lever_on_left if save_manager != null else false)
+	if save_manager != null:
+		save_manager.saved_lever_on_left = next_left
+		if save_manager.auto_save_enabled:
+			save_manager.save_meta_profile()
+	if slot_machine_panel != null:
+		slot_machine_panel.set_lever_on_left(next_left)
+	return next_left
 
 
 func toggle_haptics() -> bool:
@@ -590,6 +645,9 @@ func get_settings_state() -> Dictionary:
 		"show_damage_numbers": battle_arena.show_damage_numbers,
 		"reduced_shake": battle_arena.reduced_screen_shake,
 		"haptics_enabled": HapticsHelper.enabled,
+		"reduced_motion": UIMotion.reduced_motion,
+		"text_scale_large": save_manager.saved_text_scale_large if save_manager != null else false,
+		"lever_on_left": save_manager.saved_lever_on_left if save_manager != null else false,
 		"has_run_save": save_manager.has_saved_run() if save_manager != null else false,
 	}
 
@@ -1434,6 +1492,73 @@ func _emit_relic_trigger_callout(relic_or_syn_id: StringName, text: String) -> v
 		tex = UIDesignSystem.get_ui_icon(&"prism")
 	slot_machine_panel.sfx_hooks.play_cue(&"relic_chime")
 	battle_arena.show_relic_trigger_toast(text, tex)
+
+
+func _build_combat_log_modal() -> void:
+	combat_log_overlay = ColorRect.new()
+	combat_log_overlay.name = "CombatLogOverlay"
+	combat_log_overlay.visible = false
+	combat_log_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	combat_log_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	combat_log_overlay.color = Color(0.05, 0.04, 0.09, 0.78)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	combat_log_overlay.add_child(center)
+
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(320, 360)
+	UIDesignSystem.style_card(card, UIPalette.FOCUS_GOLD, UIPalette.BG_HUD, 12, 10)
+	center.add_child(card)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 8)
+	card.add_child(vbox)
+
+	var title := Label.new()
+	title.text = "COMBAT LOG (LAST 30)"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", UIDesignSystem.FONT_BODY)
+	title.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+	vbox.add_child(title)
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vbox.add_child(scroll)
+
+	_combat_log_label = Label.new()
+	_combat_log_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_combat_log_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_combat_log_label.add_theme_font_size_override("font_size", UIDesignSystem.FONT_CAPTION)
+	_combat_log_label.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
+	scroll.add_child(_combat_log_label)
+
+	var close_btn := Button.new()
+	close_btn.custom_minimum_size = Vector2(0, 44)
+	close_btn.text = "Close Log"
+	UIDesignSystem.style_button(close_btn, &"primary")
+	close_btn.pressed.connect(close_combat_log)
+	vbox.add_child(close_btn)
+
+	add_child(combat_log_overlay)
+
+
+func open_combat_log() -> void:
+	if combat_log_overlay == null:
+		return
+	if _combat_log_label != null:
+		_combat_log_label.text = combat_log.get_formatted_text()
+	combat_log_overlay.visible = true
+	if modal_stack != null:
+		modal_stack.push(combat_log_overlay, close_combat_log)
+
+
+func close_combat_log() -> void:
+	if combat_log_overlay != null:
+		combat_log_overlay.visible = false
+	if modal_stack != null:
+		modal_stack.remove(combat_log_overlay)
 
 
 func _build_tutorial_banner() -> void:

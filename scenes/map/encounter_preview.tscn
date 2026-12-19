@@ -32,7 +32,7 @@ theme_override_constants/separation = 2
 [node name="PreviewCategoryLabel" type="Label" parent="VBox/TopRow/TitleBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 9
+theme_override_font_sizes/font_size = 10
 text = "COMBAT SKIRMISH"
 
 [node name="PreviewTitleLabel" type="Label" parent="VBox/TopRow/TitleBox"]
@@ -45,7 +45,7 @@ autowrap_mode = 3
 [node name="PreviewDifficultyLabel" type="Label" parent="VBox/TopRow/TitleBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 9
+theme_override_font_sizes/font_size = 10
 text = "Difficulty: Normal"
 
 [node name="PreviewRewardsLabel" type="Label" parent="VBox"]

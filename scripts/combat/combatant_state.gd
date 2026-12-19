@@ -310,6 +310,7 @@ func check_and_trigger_boss_phase2() -> Dictionary:
 		"title": stats.boss_phase2_title,
 		"atk_bonus": stats.boss_phase2_attack_bonus,
 		"block": stats.boss_phase2_block_gain,
+		"hex": stats.boss_phase2_hex_stacks,
 	}
 
 

@@ -2,6 +2,7 @@ class_name RunProgressionController
 extends Node
 
 signal run_started(floor_num: int, stage_idx: int, total_stages: int)
+signal floor_started(floor_number: int)
 signal map_updated(map_data: DungeonMapData)
 signal encounter_activated(encounter: EncounterNodeData)
 signal merchant_shop_opened(encounter: EncounterNodeData)
@@ -10,6 +11,8 @@ signal run_defeated(summary: Dictionary)
 signal run_victory(summary: Dictionary)
 
 enum RunStep { IN_COMBAT, EVENT_CHOICE, REWARD_SELECTION, PATH_SELECTION, RUN_DEFEAT, ENDLESS_CHOICE, RUN_VICTORY }
+
+const HEAT_STAT_STEP := 0.12
 
 @export var stages_per_floor: int = 8
 
@@ -140,6 +143,7 @@ func start_new_run(
 		prob_config.add_weight_modifier(&"skull", float(heat_level))
 
 	run_started.emit(floor_number, stage_index, stages_per_floor)
+	floor_started.emit(floor_number)
 	var floor_rng := _make_floor_map_rng(floor_number)
 	current_map = DungeonMapManager.generate_floor_map(
 		floor_number, stages_per_floor, floor_rng, generator, use_default_vanguard
@@ -343,6 +347,7 @@ func _advance_to_path_selection(last_effect_note: String, player: CombatantState
 	if cleared_boss:
 		floor_number += 1
 		stage_index = 1
+		floor_started.emit(floor_number)
 		if player != null:
 			# Grant a modest floor-clear recovery before entering the deeper floor.
 			player.heal(maxi(8, roundi(float(player.max_hp) * 0.20)))
@@ -494,14 +499,31 @@ func _enter_encounter(node: EncounterNodeData, player: CombatantState) -> void:
 	if node.is_combat_encounter():
 		if node.base_enemy_stats == null and node.enemy_stats != null:
 			node.base_enemy_stats = node.enemy_stats
-		if heat_level > 0 and node.base_enemy_stats != null:
-			var heat_mult := 1.0 + float(heat_level) * 0.12
+		if node.base_enemy_stats != null:
 			var scaled := node.base_enemy_stats.duplicate() as CombatStatsData
-			scaled.max_hp = maxi(10, roundi(float(scaled.max_hp) * heat_mult))
-			scaled.base_attack = maxi(2, roundi(float(scaled.base_attack) * heat_mult))
+			if heat_level > 0:
+				var heat_mult := 1.0 + float(heat_level) * HEAT_STAT_STEP
+				scaled.max_hp = maxi(10, roundi(float(scaled.max_hp) * heat_mult))
+				scaled.base_attack = maxi(2, roundi(float(scaled.base_attack) * heat_mult))
+			# G2: Deterministic Elite Affixes (zero RNG draws so Daily Run seeds stay stable)
+			if node.encounter_type == EncounterNodeData.EncounterType.ELITE:
+				if node.affix_id.is_empty():
+					var aff_idx := (node.floor_number * 7 + node.stage_index) % EncounterNodeData.ELITE_AFFIXES.size()
+					node.affix_id = EncounterNodeData.ELITE_AFFIXES[aff_idx]
+				match node.affix_id:
+					&"bulwark":
+						scaled.max_hp = roundi(float(scaled.max_hp) * 1.30)
+						scaled.display_name = "Bulwark " + node.base_enemy_stats.display_name
+					&"brutal":
+						scaled.base_attack = roundi(float(scaled.base_attack) * 1.25)
+						scaled.display_name = "Brutal " + node.base_enemy_stats.display_name
+					&"warded":
+						scaled.starting_block = 10 + 3 * node.floor_number
+						scaled.display_name = "Warded " + node.base_enemy_stats.display_name
+					&"mending":
+						scaled.starting_regen_stacks = 2
+						scaled.display_name = "Mending " + node.base_enemy_stats.display_name
 			node.enemy_stats = scaled
-		elif node.base_enemy_stats != null:
-			node.enemy_stats = node.base_enemy_stats
 		step = RunStep.IN_COMBAT
 		encounter_activated.emit(node)
 		return

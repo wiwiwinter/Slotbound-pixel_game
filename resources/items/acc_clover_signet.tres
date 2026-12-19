@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/items/acc_clover_signet.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_script")
+item_id = &"clover_signet"
+display_name = "Clover Signet"
+category = 2
+rarity = 3
+icon = ExtResource("2_icon")
+description = "Emerald four-leaf band granting +6% Crit, +4 Wild weight, and +4 Diamond weight."
+bonus_attack = 1
+bonus_defense = 0
+bonus_max_hp = 4
+bonus_heal_power = 0
+bonus_crit_chance = 0.06
+symbol_weight_bonuses = {
+"wild": 4.0,
+"diamond": 4.0
+}
+use_heal = 0
+use_block = 0
+use_bonus_crit = 0.0
+gold_value = 48

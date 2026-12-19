@@ -331,6 +331,7 @@ var completed_bounties: Array[String] = []
 var saved_lever_on_left: bool = false
 var saved_reduced_motion: bool = false
 var saved_text_scale_large: bool = false
+var saved_colorblind_mode: int = 0
 
 
 func is_achievement_unlocked(ach_id: String) -> bool:
@@ -422,6 +423,7 @@ func reset_meta_profile_in_memory() -> void:
 	saved_lever_on_left = false
 	saved_reduced_motion = false
 	saved_text_scale_large = false
+	saved_colorblind_mode = 0
 	meta_changed.emit()
 
 
@@ -456,6 +458,7 @@ func save_meta_profile() -> bool:
 			"lever_on_left": saved_lever_on_left,
 			"reduced_motion": saved_reduced_motion,
 			"text_scale_large": saved_text_scale_large,
+			"colorblind_mode": saved_colorblind_mode,
 			"class_id": selected_class_id,
 			"heat_level": selected_heat_level,
 		},
@@ -561,6 +564,7 @@ func load_meta_profile() -> bool:
 		saved_lever_on_left = bool(raw_settings.get("lever_on_left", false))
 		saved_reduced_motion = bool(raw_settings.get("reduced_motion", false))
 		saved_text_scale_large = bool(raw_settings.get("text_scale_large", false))
+		saved_colorblind_mode = clampi(int(raw_settings.get("colorblind_mode", 0)), 0, 2)
 		selected_heat_level = clampi(int(raw_settings.get("heat_level", 0)), 0, 5)
 
 	meta_changed.emit()

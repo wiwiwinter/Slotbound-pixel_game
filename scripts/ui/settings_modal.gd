@@ -12,6 +12,7 @@ signal haptics_toggle_requested
 signal reduced_motion_toggle_requested
 signal text_size_toggle_requested
 signal lever_side_toggle_requested
+signal colorblind_cycle_requested
 signal clear_run_save_requested
 signal return_to_menu_requested
 
@@ -35,6 +36,7 @@ signal return_to_menu_requested
 var reduced_motion_btn: Button = null
 var text_size_btn: Button = null
 var lever_side_btn: Button = null
+var colorblind_btn: Button = null
 var _confirming_clear: bool = false
 
 
@@ -52,6 +54,7 @@ func _ready() -> void:
 	reduced_motion_btn.pressed.connect(func() -> void: reduced_motion_toggle_requested.emit())
 	text_size_btn.pressed.connect(func() -> void: text_size_toggle_requested.emit())
 	lever_side_btn.pressed.connect(func() -> void: lever_side_toggle_requested.emit())
+	colorblind_btn.pressed.connect(func() -> void: colorblind_cycle_requested.emit())
 	clear_save_btn.pressed.connect(_on_clear_pressed)
 	return_to_menu_btn.pressed.connect(func() -> void: return_to_menu_requested.emit())
 	close_btn.pressed.connect(close_modal)
@@ -92,8 +95,22 @@ func _build_accessibility_row() -> void:
 	lever_side_btn.text = "Lever: Right"
 	row.add_child(lever_side_btn)
 
+	colorblind_btn = Button.new()
+	colorblind_btn.name = "ColorblindBtn"
+	colorblind_btn.custom_minimum_size = Vector2(96, 44)
+	colorblind_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	colorblind_btn.add_theme_font_size_override("font_size", UIDesignSystem.FONT_FLOOR)
+	colorblind_btn.text = "Palette: Default"
+
+	var row2 := HBoxContainer.new()
+	row2.name = "ColorblindRow"
+	row2.add_theme_constant_override("separation", 6)
+	row2.add_child(colorblind_btn)
+
 	vbox.add_child(row)
 	vbox.move_child(row, parent_row.get_index() + 1)
+	vbox.add_child(row2)
+	vbox.move_child(row2, row.get_index() + 1)
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -111,13 +128,13 @@ func _apply_styles() -> void:
 	for lbl in [audio_section_label, gameplay_section_label, save_section_label]:
 		lbl.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	status_label.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
-	for btn in [music_btn, sfx_btn, master_vol_btn, speed_btn, dmg_num_btn, shake_btn, haptics_btn, reduced_motion_btn, text_size_btn, lever_side_btn]:
+	for btn in [music_btn, sfx_btn, master_vol_btn, speed_btn, dmg_num_btn, shake_btn, haptics_btn, reduced_motion_btn, text_size_btn, lever_side_btn, colorblind_btn]:
 		if btn != null:
 			UIDesignSystem.style_button(btn, &"stone")
 	UIDesignSystem.style_button(clear_save_btn, &"danger")
 	UIDesignSystem.style_button(return_to_menu_btn, &"amber")
 	UIDesignSystem.style_button(close_btn, &"primary")
-	for btn in [music_btn, sfx_btn, master_vol_btn, speed_btn, dmg_num_btn, shake_btn, haptics_btn, reduced_motion_btn, text_size_btn, lever_side_btn, clear_save_btn, return_to_menu_btn, close_btn]:
+	for btn in [music_btn, sfx_btn, master_vol_btn, speed_btn, dmg_num_btn, shake_btn, haptics_btn, reduced_motion_btn, text_size_btn, lever_side_btn, colorblind_btn, clear_save_btn, return_to_menu_btn, close_btn]:
 		if btn != null:
 			UIDesignSystem.attach_press_feedback(btn)
 
@@ -156,6 +173,8 @@ func sync_labels(state: Dictionary) -> void:
 		text_size_btn.text = "Text: Large" if bool(state.get("text_scale_large", false)) else "Text: Normal"
 	if lever_side_btn != null:
 		lever_side_btn.text = "Lever: Left" if bool(state.get("lever_on_left", false)) else "Lever: Right"
+	if colorblind_btn != null:
+		colorblind_btn.text = "Palette: %s" % UIPalette.get_colorblind_mode_name(int(state.get("colorblind_mode", 0)))
 	var has_save := bool(state.get("has_run_save", false))
 	clear_save_btn.disabled = not has_save
 	if not has_save:

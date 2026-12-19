@@ -7,12 +7,15 @@ const NORMAL_ENEMY_PATHS := [
 	"res://resources/combat/enemy_canyon_stalker.tres",
 	"res://resources/combat/enemy_venom_scorpion.tres",
 	"res://resources/combat/enemy_crypt_boneguard.tres",
+	"res://resources/combat/enemy_chain_jailer.tres",
+	"res://resources/combat/enemy_gilded_mimic.tres",
 ]
 
 const ELITE_ENEMY_PATHS := [
 	"res://resources/combat/enemy_iron_executioner.tres",
 	"res://resources/combat/enemy_gilded_reaver.tres",
 	"res://resources/combat/enemy_hexweaver_archon.tres",
+	"res://resources/combat/enemy_void_croupier.tres",
 ]
 
 const BOSS_ENEMY_PATHS := [

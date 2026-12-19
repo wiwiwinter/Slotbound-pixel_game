@@ -25,6 +25,8 @@ const ALL_ITEM_PATHS := [
 	"res://resources/items/acc_diamond_loupe.tres",
 	"res://resources/items/acc_croupiers_ring.tres",
 	"res://resources/items/acc_crown_of_fortune.tres",
+	"res://resources/items/acc_loaded_gauntlets.tres",
+	"res://resources/items/acc_clover_signet.tres",
 	"res://resources/items/con_crimson_vial.tres",
 	"res://resources/items/con_purifying_herbs.tres",
 	"res://resources/items/con_emerald_regen_tonic.tres",
@@ -38,6 +40,7 @@ const ALL_ITEM_PATHS := [
 	"res://resources/items/con_fortune_elixir.tres",
 	"res://resources/items/con_void_blood_nectar.tres",
 	"res://resources/items/con_elixir_of_destiny.tres",
+	"res://resources/items/con_chrono_elixir.tres",
 ]
 
 const RARITY_ROLL_WEIGHTS := {

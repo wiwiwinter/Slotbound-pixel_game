@@ -67,9 +67,11 @@ static func resolve_player_spin(
 
 	match spin.combo_type:
 		SlotSpinResult.ComboType.THREE_OF_A_KIND:
+			report.breakdown.append("3x x%.2f" % TRIPLE_SCALE)
 			_accumulate_symbol(spin.matched_symbol, TRIPLE_SCALE, true, player, acc)
 			_apply_special_triple_jackpot(spin.matched_symbol, player, acc, report)
 		SlotSpinResult.ComboType.PAIR:
+			report.breakdown.append("Pair x%.2f" % PAIR_SCALE)
 			_accumulate_symbol(spin.matched_symbol, PAIR_SCALE, false, player, acc)
 			for idx in range(spin.payline.size()):
 				if not spin.winning_reel_indices.has(idx):
@@ -93,6 +95,7 @@ static func resolve_player_spin(
 	if spin.bonus_line_gold > 0:
 		acc["gold"] = float(acc["gold"]) + float(spin.bonus_line_gold)
 	if spin.wager_active:
+		report.breakdown.append("Wager x1.5")
 		acc["atk"] = float(acc["atk"]) * 1.5
 		acc["block"] = float(acc["block"]) * 1.5
 		acc["heal"] = float(acc["heal"]) * 1.5
@@ -109,12 +112,14 @@ static func resolve_player_spin(
 
 	var was_fever := player.is_in_fever()
 	if was_fever:
+		report.breakdown.append("Fever x1.25")
 		acc["atk"] = float(acc["atk"]) * 1.25
 		acc["gold"] = float(acc["gold"]) + 5.0
 		player.fever_turns = maxi(0, player.fever_turns - 1)
 
 	var hot_mult := get_hot_hand_multiplier(player.win_streak)
 	if hot_mult > 1.0:
+		report.breakdown.append("Hot x%.2f" % hot_mult)
 		acc["atk"] = float(acc["atk"]) * hot_mult
 		acc["block"] = float(acc["block"]) * hot_mult
 		acc["heal"] = float(acc["heal"]) * hot_mult
@@ -498,6 +503,9 @@ static func resolve_enemy_intent(
 	var self_status: StringName = intent.get("self_status", &"")
 	var self_status_stacks: int = int(intent.get("self_status_stacks", 0))
 	var drain_hold: int = int(intent.get("drain_hold", 0))
+	var lock_reel: int = int(intent.get("lock_reel", -1))
+	var lock_reel_spins: int = int(intent.get("lock_reel_spins", 0))
+	var steal_block: int = int(intent.get("steal_block", 0))
 	var move_name: String = String(intent.get("label", "Strike"))
 	var parts: PackedStringArray = []
 
@@ -570,6 +578,17 @@ static func resolve_enemy_intent(
 	if drain_hold > 0 and player.is_alive() and enemy.is_alive():
 		report.bonus_holds_restored = -drain_hold
 		parts.append("-%d Hold" % drain_hold)
+
+	if lock_reel >= 0 and lock_reel_spins > 0 and player.is_alive() and enemy.is_alive():
+		report.lock_reel_index = lock_reel
+		report.lock_reel_spins = lock_reel_spins
+		parts.append("Lock R%d (%d)" % [lock_reel + 1, lock_reel_spins])
+
+	if steal_block > 0 and player.is_alive() and enemy.is_alive() and player.block > 0:
+		var stolen := mini(steal_block, player.block)
+		player.block = maxi(0, player.block - stolen)
+		enemy.add_block(stolen)
+		parts.append("Stole %d Blk" % stolen)
 
 	report.combat_log_line = " | ".join(parts) if not parts.is_empty() else "%s waits." % enemy.display_name
 	if report.player_hp_lost == 0 and report.player_blocked > 0:

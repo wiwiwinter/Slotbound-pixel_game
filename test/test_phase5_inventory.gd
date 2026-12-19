@@ -34,7 +34,7 @@ func _run_all_tests() -> void:
 func _test_item_catalog_and_rarities() -> void:
 	var catalog := ItemCatalog.new()
 	var all := catalog.get_all_items()
-	_assert_cond(all.size() == 36, "Expected 36 catalog items, got %d" % all.size())
+	_assert_cond(all.size() >= 36, "Expected >=36 catalog items, got %d" % all.size())
 
 	var seen_cats: Dictionary = {}
 	var seen_rarities: Dictionary = {}

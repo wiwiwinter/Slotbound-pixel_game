@@ -9,6 +9,8 @@ const MYSTERY_VARIANTS: Array[StringName] = [
 	&"alchemist_cauldron",
 	&"gilded_beggar",
 	&"rune_forge",
+	&"clockwork_smith",
+	&"cursed_shrine",
 ]
 
 const MYSTERY_VARIANT_INFO := {
@@ -17,6 +19,8 @@ const MYSTERY_VARIANT_INFO := {
 	&"alchemist_cauldron": {"title": "Alchemist's Cauldron", "subtitle": "Brew a potion or gulp the mystery draught"},
 	&"gilded_beggar": {"title": "Gilded Beggar", "subtitle": "Gift gold for a blessing or pass by"},
 	&"rune_forge": {"title": "Whispering Rune Forge", "subtitle": "Upgrade a reel symbol at a price"},
+	&"clockwork_smith": {"title": "Clockwork Smith", "subtitle": "Recalibrate a drum symbol or temper your blade"},
+	&"cursed_shrine": {"title": "Cursed Vault Shrine", "subtitle": "Trade vitality for relics or claim a modest tithe"},
 }
 
 var floor_number: int = 1
@@ -25,8 +29,11 @@ var total_stages: int = 8
 var encounter_type: EncounterType = EncounterType.NORMAL
 var title: String = ""
 var subtitle: String = ""
+const ELITE_AFFIXES: Array[StringName] = [&"bulwark", &"brutal", &"warded", &"mending"]
+
 var enemy_stats: CombatStatsData = null
 var base_enemy_stats: CombatStatsData = null
+var affix_id: StringName = &""
 var difficulty_scale: float = 1.0
 var gold_reward: int = 12
 var event_sprite: Texture2D = null

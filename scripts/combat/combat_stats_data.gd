@@ -20,6 +20,9 @@ extends Resource
 @export var boss_phase2_attack_bonus: int = 3
 @export var boss_phase2_block_gain: int = 10
 @export var boss_phase2_regen_gain: int = 0
+@export var boss_phase2_hex_stacks: int = 2
+@export var starting_block: int = 0
+@export var starting_regen_stacks: int = 0
 
 @export_group("Loot Table")
 @export var gold_bounty_min: int = 11

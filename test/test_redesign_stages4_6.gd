@@ -113,7 +113,7 @@ func _test_stage4_bag_and_relics_redesign() -> void:
 	# Verify Relics Collection view
 	inv.toggle_relics_button.pressed.emit()
 	await process_frame
-	_assert_cond(inv.title_label.text.contains("/12"), "Relics view must display collection progress X/12")
+	_assert_cond(inv.title_label.text.contains("/%d" % RelicCatalog.ALL_RELIC_PATHS.size()), "Relics view must display collection progress X/%d" % RelicCatalog.ALL_RELIC_PATHS.size())
 	_assert_cond(inv.tooltip_title_label.text.contains("ACTIVE"), "Relics view must indicate ACTIVE passive status")
 	inv.close_modal()
 
@@ -145,7 +145,7 @@ func _test_stage5_sanctuary_and_codex() -> void:
 
 	hub.set_tab(HubModal.HubTab.SHRINE)
 	await process_frame
-	_assert_cond(hub.content_list.get_child_count() == 12, "Sanctuary Relic Shrine must list all 12 artifacts")
+	_assert_cond(hub.content_list.get_child_count() == RelicCatalog.ALL_RELIC_PATHS.size(), "Sanctuary Relic Shrine must list all %d artifacts" % RelicCatalog.ALL_RELIC_PATHS.size())
 	hub.close_hub()
 
 	# Categorized Help Codex

@@ -231,6 +231,52 @@ static func choose_intent(enemy: CombatantState, turn_idx: int, player: Combatan
 					var d := roundi(float(atk) * 1.35)
 					return _intent(&"dealer_verdict", "Verdict", d, 1, def + 8, &"", 0, "Next: Verdict %d +%d Blk" % [d, def + 8])
 
+		&"chain_jailer":
+			match step:
+				0:
+					var d := maxi(2, atk - 1)
+					var it := _intent(&"iron_shackle", "Shackle", d, 1, 0, &"", 0, "Next: Shackle %d Lock R2" % d)
+					it["lock_reel"] = 1
+					it["lock_reel_spins"] = 1
+					return it
+				1:
+					var blk := def + 5
+					return _intent(&"warden_brace", "Brace", maxi(2, atk - 2), 1, blk, &"", 0, "Next: Brace %d +%d Blk" % [maxi(2, atk - 2), blk])
+				_:
+					var d := roundi(float(atk) * 1.35)
+					return _intent(&"chain_flail", "Flail", d, 1, 0, &"weakened", 2, "Next: Flail %d +2 WKN" % d)
+
+		&"gilded_mimic":
+			match step:
+				0:
+					var d := maxi(3, atk - 1)
+					var it := _intent(&"vault_bite", "Vault Bite", d, 1, 0, &"", 0, "Next: Bite %d Steal Blk" % d)
+					it["steal_block"] = 6
+					return it
+				1:
+					var d := maxi(3, roundi(float(atk) * 0.58))
+					return _intent(&"coin_chatter", "Chatter", d, 2, 0, &"", 0, "Next: Chatter %dx2" % d)
+				_:
+					var blk := def + 6
+					return _intent(&"gilded_snap", "Snap", atk + 2, 1, blk, &"bleed", 2, "Next: Snap %d +%dB" % [atk + 2, blk])
+
+		&"void_croupier":
+			match step:
+				0:
+					var d := maxi(4, atk - 1)
+					var it := _intent(&"rigged_lock", "Rigged Lock", d, 1, 0, &"cursed_reels", 2, "Next: Lock R2 %d +HEX" % d)
+					it["lock_reel"] = 1
+					it["lock_reel_spins"] = 2
+					return it
+				1:
+					var d := maxi(4, roundi(float(atk) * 0.62))
+					var it := _intent(&"house_edge", "House Edge", d, 2, 0, &"vulnerable", 2, "Next: Edge %dx2 -1 Hold" % d)
+					it["drain_hold"] = 1
+					return it
+				_:
+					var d := roundi(float(atk) * 1.45)
+					return _intent(&"abyssal_deal", "Void Deal", d, 1, def + 6, &"", 0, "Next: Void %d +%dB" % [d, def + 6])
+
 	# Default skirmisher pattern (Dune Raider)
 	match step:
 		0:
@@ -266,5 +312,8 @@ static func _intent(
 		"self_status": &"",
 		"self_status_stacks": 0,
 		"drain_hold": 0,
+		"lock_reel": -1,
+		"lock_reel_spins": 0,
+		"steal_block": 0,
 		"display": display,
 	}

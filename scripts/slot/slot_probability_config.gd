@@ -13,6 +13,7 @@ const STANDARD_WEIGHT_CEILING := 120.0
 var _flat_weight_modifiers: Dictionary = {}
 var _equipment_weight_modifiers: Dictionary = {}
 var _relic_weight_modifiers: Dictionary = {}
+var _relic_per_reel_multipliers: Dictionary = {}
 var _weight_overrides: Dictionary = {}
 var _active_luck_points: int = BASELINE_LUCK
 var _temporary_hazard_bonus: float = 0.0
@@ -80,6 +81,19 @@ func set_relic_weight_modifiers(bonuses: Dictionary) -> void:
 
 func clear_relic_weight_modifiers() -> void:
 	_relic_weight_modifiers.clear()
+	_relic_per_reel_multipliers.clear()
+
+
+func set_relic_per_reel_multipliers(mults: Dictionary) -> void:
+	_relic_per_reel_multipliers.clear()
+	for raw_reel in mults.keys():
+		var r_idx := int(raw_reel)
+		var raw_map: Variant = mults[raw_reel]
+		if raw_map is Dictionary:
+			var clean_map: Dictionary = {}
+			for raw_sym in (raw_map as Dictionary).keys():
+				clean_map[StringName(String(raw_sym))] = maxf(0.1, float((raw_map as Dictionary)[raw_sym]))
+			_relic_per_reel_multipliers[r_idx] = clean_map
 
 
 func set_luck_points(luck_pts: int) -> void:
@@ -98,6 +112,7 @@ func reset_runtime_modifiers() -> void:
 	_flat_weight_modifiers.clear()
 	_equipment_weight_modifiers.clear()
 	_relic_weight_modifiers.clear()
+	_relic_per_reel_multipliers.clear()
 	_weight_overrides.clear()
 	_active_luck_points = BASELINE_LUCK
 	_temporary_hazard_bonus = 0.0
@@ -156,6 +171,10 @@ func get_effective_weight(sym: SlotSymbolData, reel_index: int = -1) -> float:
 		var reel_map: Variant = per_reel_weight_multipliers[reel_index]
 		if reel_map is Dictionary and reel_map.has(sym.symbol_id):
 			weight *= float(reel_map[sym.symbol_id])
+	if reel_index >= 0 and _relic_per_reel_multipliers.has(reel_index):
+		var rel_reel_map: Variant = _relic_per_reel_multipliers[reel_index]
+		if rel_reel_map is Dictionary and (rel_reel_map as Dictionary).has(sym.symbol_id):
+			weight *= float((rel_reel_map as Dictionary)[sym.symbol_id])
 
 	if sym.is_hazard:
 		weight = clampf(weight, HAZARD_WEIGHT_FLOOR, STANDARD_WEIGHT_CEILING)

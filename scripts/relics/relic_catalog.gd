@@ -14,6 +14,9 @@ const ALL_RELIC_PATHS := [
 	"res://resources/relics/relic_fever_chalice.tres",
 	"res://resources/relics/relic_croupier_magnet.tres",
 	"res://resources/relics/relic_vampire_fang.tres",
+	"res://resources/relics/relic_weighted_drum.tres",
+	"res://resources/relics/relic_wild_seed.tres",
+	"res://resources/relics/relic_echo_chamber.tres",
 ]
 
 var _all_relics: Array[RelicData] = []

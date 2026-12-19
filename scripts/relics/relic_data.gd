@@ -14,6 +14,9 @@ extends Resource
 @export var symbol_weight_bonuses: Dictionary = {}
 @export var transmute_payline_skull_to: StringName = &""
 @export_range(0.0, 1.0, 0.05) var upgrade_potion_to_wild_chance: float = 0.0
+@export var reel_weight_multipliers: Dictionary = {}
+@export var wild_every_n_spins: int = 0
+@export_range(0.0, 0.15, 0.01) var pair_echo_chance: float = 0.0
 
 @export_group("Passive Combat Abilities")
 @export var battle_start_block: int = 0

@@ -17,9 +17,12 @@ const BESTIARY_ENTRIES := [
 	{"id": "canyon_stalker", "name": "Canyon Stalker", "tier": "Normal", "sprite": "res://assets/sprites/characters/enemy_stalker.png", "desc": "Agile predator using double-hits and Bleed claws."},
 	{"id": "venom_scorpion", "name": "Venom Scorpion", "tier": "Normal", "sprite": "res://assets/sprites/characters/enemy_scorpion.png", "desc": "Armored desert stalker applying piercing Poison stacks."},
 	{"id": "crypt_boneguard", "name": "Crypt Boneguard", "tier": "Normal", "sprite": "res://assets/sprites/characters/enemy_boneguard.png", "desc": "Shield-bearing sentinel that fortifies between slams."},
+	{"id": "chain_jailer", "name": "Chain Jailer", "tier": "Normal", "sprite": "res://assets/sprites/characters/enemy_chain_jailer.png", "desc": "Shackles Reel 2 in place for a spin and weakens with heavy chains."},
+	{"id": "gilded_mimic", "name": "Gilded Mimic", "tier": "Normal", "sprite": "res://assets/sprites/characters/enemy_gilded_mimic.png", "desc": "Greedy chest monster that steals player Block and drops rich gold bounties."},
 	{"id": "iron_executioner", "name": "Iron Executioner", "tier": "Elite", "sprite": "res://assets/sprites/characters/enemy_executioner.png", "desc": "Heavy bruiser inflicting Vulnerable before massive cleaves."},
 	{"id": "gilded_reaver", "name": "Gilded Reaver", "tier": "Elite", "sprite": "res://assets/sprites/characters/enemy_reaver.png", "desc": "Relentless multi-hit champion guarding rich treasure."},
 	{"id": "hexweaver_archon", "name": "Hexweaver Archon", "tier": "Elite", "sprite": "res://assets/sprites/characters/enemy_archon.png", "desc": "Drains Hold charges and floods the drums with Skulls."},
+	{"id": "void_croupier", "name": "Void Croupier", "tier": "Elite", "sprite": "res://assets/sprites/characters/enemy_void_croupier.png", "desc": "Abyssal dealer that locks reels for 2 spins, stacks HEX, and drains Holds."},
 	{"id": "skullvault_warden", "name": "Skullvault Warden", "tier": "Boss F1", "sprite": "res://assets/sprites/characters/enemy_warden_boss.png", "desc": "Floor 1 Boss. Phase 2 unleashes fortified Bleed slams."},
 	{"id": "gilded_automaton", "name": "Gilded Automaton", "tier": "Boss F2", "sprite": "res://assets/sprites/characters/enemy_automaton_boss.png", "desc": "Floor 2 Boss. Phase 2 triggers multi-hit barrages & Regen."},
 	{"id": "croupier_lich", "name": "The Croupier Lich", "tier": "Boss F3", "sprite": "res://assets/sprites/characters/enemy_croupier_boss.png", "desc": "Floor 3 Final Boss. Drains Holds, stacks HEX, and unleashes Soul Storms."},
@@ -55,7 +58,7 @@ static func get_chapter_text(chapter_idx: int, live_odds_summary: String = "") -
 				+ "- Statuses: BLD/PSN (DoT), WKN (-25% Atk), VLN (+30% Dmg Taken), RGN (Heal), HEX (+Skull Wt).\n"
 				+ "- Boss Phase 2: Bosses power up at <=50% HP with multi-hit & Hold drain.\n"
 				+ "- Wager (Bet 10G): 1.5x spin power. Tri-Line Prism adds Top & Bottom paylines.\n"
-				+ "- Heat 0..5: Difficulty setting (+18% enemy HP, +15% Atk, +25% Soul Shards per Heat).\n"
+				+ "- Heat 0..5: Difficulty setting (+%d%% enemy HP & Atk, +1 Skull wt, +25%% Soul Shards per Heat).\n" % roundi(RunProgressionController.HEAT_STAT_STEP * 100.0)
 				+ "- Daily Run: Everyone gets the exact same seeded dungeon for today's date."
 			)
 		_:

@@ -11,37 +11,8 @@ func _run_sim() -> void:
 	var prob_cfg := load("res://resources/slot/default_probabilities.tres") as SlotProbabilityConfig
 	prob_cfg.reset_runtime_modifiers()
 
-	# 1. Exact 729-triple combo odds table at base weights
-	var total_w := prob_cfg.get_total_weight(-1)
-	var odds := {
-		"mixed": 0.0,
-		"pair": 0.0,
-		"triple": 0.0,
-		"hazard_pair": 0.0,
-		"hazard_triple": 0.0,
-		"wild_jackpot": 0.0,
-	}
-	for s0 in prob_cfg.symbols:
-		var p0 := prob_cfg.get_effective_weight(s0, -1) / total_w
-		for s1 in prob_cfg.symbols:
-			var p1 := prob_cfg.get_effective_weight(s1, -1) / total_w
-			for s2 in prob_cfg.symbols:
-				var p2 := prob_cfg.get_effective_weight(s2, -1) / total_w
-				var prob := p0 * p1 * p2
-				var res := SlotComboEvaluator.evaluate_payline([s0, s1, s2])
-				match res.combo_type:
-					SlotSpinResult.ComboType.JACKPOT_WILD:
-						odds["wild_jackpot"] += prob
-					SlotSpinResult.ComboType.HAZARD_TRIPLE:
-						odds["hazard_triple"] += prob
-					SlotSpinResult.ComboType.HAZARD_PAIR:
-						odds["hazard_pair"] += prob
-					SlotSpinResult.ComboType.THREE_OF_A_KIND:
-						odds["triple"] += prob
-					SlotSpinResult.ComboType.PAIR:
-						odds["pair"] += prob
-					_:
-						odds["mixed"] += prob
+	# 1. Exact 729-triple combo odds table at base weights (shared with Codex)
+	var odds := ComboOdds.compute(prob_cfg)
 
 	print("=== EXACT BASE COMBO ODDS (729 triples) ===")
 	for k in odds.keys():

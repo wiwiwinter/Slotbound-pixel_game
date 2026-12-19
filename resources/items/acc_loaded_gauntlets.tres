@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/items/acc_loaded_gauntlets.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_script")
+item_id = &"loaded_gauntlets"
+display_name = "Loaded Gauntlets"
+category = 2
+rarity = 2
+icon = ExtResource("2_icon")
+description = "Weighted iron gauntlets granting +2 Attack and +5 Sword weight."
+bonus_attack = 2
+bonus_defense = 1
+bonus_max_hp = 0
+bonus_heal_power = 0
+bonus_crit_chance = 0.04
+symbol_weight_bonuses = {
+"sword": 5.0
+}
+use_heal = 0
+use_block = 0
+use_bonus_crit = 0.0
+gold_value = 34

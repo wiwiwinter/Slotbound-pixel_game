@@ -111,6 +111,7 @@ func notify_external_luck_or_stat_change() -> void:
 func recalculate_and_sync() -> void:
 	var total_bonus_luck := 0
 	var weight_bonuses: Dictionary = {}
+	var per_reel_mults: Dictionary = {}
 
 	for rel in collected_relics:
 		if rel == null:
@@ -120,11 +121,23 @@ func recalculate_and_sync() -> void:
 		for raw_key in rel.symbol_weight_bonuses.keys():
 			var sym_id := StringName(raw_key)
 			weight_bonuses[sym_id] = float(weight_bonuses.get(sym_id, 0.0)) + float(rel.symbol_weight_bonuses[raw_key]) * mult
+		for raw_reel in rel.reel_weight_multipliers.keys():
+			var r_idx := int(raw_reel)
+			var src_map: Variant = rel.reel_weight_multipliers[raw_reel]
+			if src_map is Dictionary:
+				if not per_reel_mults.has(r_idx):
+					per_reel_mults[r_idx] = {}
+				var dst_map: Dictionary = per_reel_mults[r_idx]
+				for raw_sym in (src_map as Dictionary).keys():
+					var s_id := StringName(String(raw_sym))
+					var m_val := float((src_map as Dictionary)[raw_sym])
+					dst_map[s_id] = float(dst_map.get(s_id, 1.0)) * m_val
 
 	if _player != null:
 		_player.apply_relic_luck_bonus(total_bonus_luck)
 	if _prob_config != null:
 		_prob_config.set_relic_weight_modifiers(weight_bonuses)
+		_prob_config.set_relic_per_reel_multipliers(per_reel_mults)
 		if _player != null:
 			_prob_config.set_luck_points(_player.luck)
 
@@ -170,9 +183,79 @@ func _has_potion_or_heart_gear() -> bool:
 	return false
 
 
+var _battle_spin_counter: int = 0
+
+
+func reset_battle_counters() -> void:
+	_battle_spin_counter = 0
+
+
 func reset_spin_manipulations() -> void:
 	_skull_transmute_used_this_spin = false
 	last_spin_manipulations.clear()
+
+
+func manipulate_payline(
+	windows: Array,
+	locked_mask: Array[bool],
+	cfg: SlotProbabilityConfig,
+	rng: RandomNumberGenerator
+) -> void:
+	_battle_spin_counter += 1
+	if windows.size() < 3 or cfg == null or collected_relics.is_empty():
+		return
+
+	# 1. Wild Seed: every Nth spin, turn one unheld/unlocked center reel Wild (G1).
+	var best_n := 0
+	var seed_name := ""
+	for rel in collected_relics:
+		if rel != null and rel.wild_every_n_spins > 0:
+			if best_n == 0 or rel.wild_every_n_spins < best_n:
+				best_n = rel.wild_every_n_spins
+				seed_name = rel.display_name
+	if best_n > 0 and _battle_spin_counter % best_n == 0:
+		var wild_sym := cfg.get_symbol_by_id(&"wild")
+		if wild_sym != null:
+			var candidates: Array[int] = []
+			for i in range(3):
+				if i < locked_mask.size() and locked_mask[i]:
+					continue
+				var w: Array = windows[i]
+				if w.size() > 1 and w[1] != null and (w[1] as SlotSymbolData).symbol_id != &"wild":
+					candidates.append(i)
+			if not candidates.is_empty():
+				var pick_idx: int = candidates[rng.randi_range(0, candidates.size() - 1)]
+				(windows[pick_idx] as Array)[1] = wild_sym
+				var note := "%s: Reel %d -> Wild" % [seed_name, pick_idx + 1]
+				last_spin_manipulations.append(note)
+				symbol_manipulated.emit(pick_idx, note)
+
+	# 2. Echo Chamber: on a non-hazard Pair, chance (capped at 0.15) to echo odd unheld reel into 3x (G1).
+	var echo_chance := 0.0
+	var echo_name := ""
+	for rel in collected_relics:
+		if rel != null and rel.pair_echo_chance > 0.0:
+			echo_chance += rel.pair_echo_chance
+			echo_name = rel.display_name
+	echo_chance = minf(0.15, echo_chance)
+	if echo_chance > 0.0:
+		var s0: SlotSymbolData = (windows[0] as Array)[1] if (windows[0] as Array).size() > 1 else null
+		var s1: SlotSymbolData = (windows[1] as Array)[1] if (windows[1] as Array).size() > 1 else null
+		var s2: SlotSymbolData = (windows[2] as Array)[1] if (windows[2] as Array).size() > 1 else null
+		if s0 != null and s1 != null and s2 != null:
+			var eval := SlotComboEvaluator.evaluate_payline([s0, s1, s2])
+			if eval.combo_type == SlotSpinResult.ComboType.PAIR and not eval.is_hazard_outcome and eval.matched_symbol != null:
+				var odd_idx := -1
+				for i in range(3):
+					if not eval.winning_reel_indices.has(i):
+						odd_idx = i
+						break
+				if odd_idx >= 0 and (odd_idx >= locked_mask.size() or not locked_mask[odd_idx]):
+					if rng.randf() < echo_chance:
+						(windows[odd_idx] as Array)[1] = eval.matched_symbol
+						var note := "%s: Echo 3x %s!" % [echo_name, eval.matched_symbol.display_name]
+						last_spin_manipulations.append(note)
+						symbol_manipulated.emit(odd_idx, note)
 
 
 func manipulate_rolled_window(

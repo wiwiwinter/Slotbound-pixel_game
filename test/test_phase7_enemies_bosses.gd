@@ -302,7 +302,8 @@ func _test_live_ui_animations_statuses_and_hold_drain() -> void:
 	# Test Boss Phase 2 visual transition and animation settle in BattleArena
 	var warden_stats := load("res://resources/combat/enemy_skullvault_warden.tres") as CombatStatsData
 	cc.start_encounter_battle(warden_stats)
-	cc.player_state.attack = 22
+	cc.rng.seed = 202607
+	cc.player_state.attack = 18
 	cc.player_state.crit_chance = 0.0
 	var burst_spin := _make_spin_grid(cfg, [&"diamond", &"diamond", &"diamond"])
 	cc.notify_spin_started()

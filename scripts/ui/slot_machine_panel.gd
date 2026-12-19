@@ -392,11 +392,33 @@ func set_rng_seed(seed_value: int) -> void:
 	rng.seed = seed_value
 
 
+var enemy_locked_reel: int = -1
+var enemy_lock_spins_remaining: int = 0
+
+
 func reset_battle_charges(max_holds: int = 2, max_rerolls: int = 1) -> void:
 	held_reels = [false, false, false]
+	clear_enemy_reel_lock()
+	if relic_manager != null:
+		relic_manager.reset_battle_counters()
 	hold_charges = maxi(0, max_holds)
 	reroll_charges = maxi(0, max_rerolls)
 	_refresh_manipulation_controls()
+
+
+func lock_reel_for_spins(reel_idx: int, spins: int) -> void:
+	if reel_idx < 0 or reel_idx >= reel_controllers.size() or spins <= 0:
+		return
+	enemy_locked_reel = reel_idx
+	enemy_lock_spins_remaining = spins
+	held_reels[reel_idx] = false
+	readout_label.text = "Reel %d locked for %d spin%s!" % [reel_idx + 1, spins, "s" if spins > 1 else ""]
+	_refresh_manipulation_controls()
+
+
+func clear_enemy_reel_lock() -> void:
+	enemy_locked_reel = -1
+	enemy_lock_spins_remaining = 0
 
 
 func grant_bonus_holds(amount: int) -> void:
@@ -522,16 +544,29 @@ func _start_spin_sequence(source_control: Control, as_reroll: bool) -> bool:
 	else:
 		spin_started.emit()
 
+	var effective_locked: Array[bool] = [false, false, false]
 	for col_idx in range(reel_controllers.size()):
-		if held_reels[col_idx]:
+		var is_enemy_locked := (col_idx == enemy_locked_reel and enemy_lock_spins_remaining > 0)
+		if held_reels[col_idx] or is_enemy_locked:
+			effective_locked[col_idx] = true
 			_pending_windows.append(reel_controllers[col_idx].current_window.duplicate())
 		else:
 			var target_win := probability_config.roll_reel_window(rng, col_idx, 3)
 			if relic_manager != null:
 				target_win = relic_manager.manipulate_rolled_window(col_idx, target_win, probability_config, rng)
 			_pending_windows.append(target_win)
-			reel_controllers[col_idx].start_spin(target_win, probability_config, rng)
+
+	if relic_manager != null:
+		relic_manager.manipulate_payline(_pending_windows, effective_locked, probability_config, rng)
+
+	for col_idx in range(reel_controllers.size()):
+		if not effective_locked[col_idx]:
+			reel_controllers[col_idx].start_spin(_pending_windows[col_idx], probability_config, rng)
 			_spinning_queue.append(col_idx)
+
+	if _spinning_queue.is_empty():
+		_finalize_spin()
+		return true
 
 	_current_leading_reel = _spinning_queue[0]
 	_next_stop_reel_idx = _spinning_queue[0]
@@ -648,6 +683,10 @@ func _finalize_spin() -> void:
 		last_result.summary_text += " (%s)" % ", ".join(relic_manager.last_spin_manipulations)
 
 	held_reels = [false, false, false]
+	if enemy_lock_spins_remaining > 0:
+		enemy_lock_spins_remaining -= 1
+		if enemy_lock_spins_remaining <= 0:
+			enemy_locked_reel = -1
 	_apply_result_presentation(last_result)
 
 	is_spinning = false
@@ -682,16 +721,19 @@ func _apply_result_presentation(result: SlotSpinResult) -> void:
 			status_tag.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 			_set_combo_frame_highlight("win")
 			sfx_hooks.play_cue(&"win_triple")
+			HapticsHelper.jackpot(get_tree() if is_inside_tree() else null)
 		SlotSpinResult.ComboType.PAIR:
 			status_tag.text = "Pair Match"
 			status_tag.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 			_set_combo_frame_highlight("win")
 			sfx_hooks.play_cue(&"win_pair")
+			HapticsHelper.win(get_tree() if is_inside_tree() else null)
 		SlotSpinResult.ComboType.HAZARD_TRIPLE, SlotSpinResult.ComboType.HAZARD_PAIR:
 			status_tag.text = "Skull Omen"
 			status_tag.add_theme_color_override("font_color", UIPalette.TEXT_HP)
 			_set_combo_frame_highlight("hazard")
 			sfx_hooks.play_cue(&"skull_omen")
+			HapticsHelper.heavy()
 		_:
 			status_tag.text = "No Match"
 			status_tag.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
@@ -807,11 +849,18 @@ func _refresh_manipulation_controls() -> void:
 
 	for idx in range(hold_buttons.size()):
 		var btn := hold_buttons[idx]
+		var is_enemy_locked := (idx == enemy_locked_reel and enemy_lock_spins_remaining > 0)
 		var is_held := held_reels[idx]
-		btn.text = ("Held %d" % (idx + 1)) if is_held else ("Hold %d" % (idx + 1))
-		var can_stage_more := staged < MAX_SIMULTANEOUS_HOLDS and staged < hold_charges
-		btn.disabled = locked or (not is_held and not can_stage_more)
-		UIDesignSystem.style_button(btn, &"amber" if is_held else &"stone")
+		if is_enemy_locked:
+			btn.text = "LOCK(%d)" % enemy_lock_spins_remaining
+			btn.disabled = true
+			UIDesignSystem.style_button(btn, &"danger")
+		else:
+			btn.text = ("Held %d" % (idx + 1)) if is_held else ("Hold %d" % (idx + 1))
+			var enemy_locks := 1 if (enemy_locked_reel >= 0 and enemy_lock_spins_remaining > 0) else 0
+			var can_stage_more := (staged + enemy_locks) < MAX_SIMULTANEOUS_HOLDS and staged < hold_charges
+			btn.disabled = locked or (not is_held and not can_stage_more)
+			UIDesignSystem.style_button(btn, &"amber" if is_held else &"stone")
 
 
 func _set_all_controls_disabled(disabled_flag: bool) -> void:

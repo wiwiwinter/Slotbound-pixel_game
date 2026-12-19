@@ -22,6 +22,7 @@ boss_phase2_title = "Phase 2: Unchained Dreadlord!"
 boss_phase2_attack_bonus = 3
 boss_phase2_block_gain = 10
 boss_phase2_regen_gain = 2
+boss_phase2_hex_stacks = 2
 gold_bounty_min = 45
 gold_bounty_max = 55
 preferred_loot_ids = Array[StringName]([&"reaver_axe", &"aegis_plate", &"diamond_loupe", &"phoenix_elixir"])

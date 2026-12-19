@@ -13,7 +13,7 @@
   <img src="docs/media/slot_spin_demo.gif" alt="SLOTBOUND Slot Machine Spin & Jackpot Animation" />
 </p>
 
-Version: `2.0.0` (Android Portrait Ready)
+Version: `2.3.0` (Android Portrait Ready)
 
 ---
 
@@ -181,36 +181,14 @@ When launched interactively, SLOTBOUND opens directly on the **Main Menu** (`Con
 Run any individual headless test suite from the project root using `godot_console` (or `godot --headless`):
 
 ```powershell
-# Core Roadmap Suites (Phases 1 to 11)
-godot_console --path . --headless -s res://test/test_phase1_smoke.gd
-godot_console --path . --headless -s res://test/test_phase2_slot_machine.gd
-godot_console --path . --headless -s res://test/test_phase3_combat.gd
-godot_console --path . --headless -s res://test/test_phase4_progression.gd
-godot_console --path . --headless -s res://test/test_phase5_inventory.gd
-godot_console --path . --headless -s res://test/test_phase6_relics_manipulation.gd
-godot_console --path . --headless -s res://test/test_phase7_enemies_bosses.gd
-godot_console --path . --headless -s res://test/test_phase8_shop_economy.gd
-godot_console --path . --headless -s res://test/test_phase9_save_meta.gd
-godot_console --path . --headless -s res://test/test_phase10_art_audio_polish.gd
-godot_console --path . --headless -s res://test/test_phase11_mobile_release.gd
+# Run all 35 headless automated test suites at once:
+powershell -ExecutionPolicy Bypass -File tools/run_tests.ps1
 
-# UI/UX, Animation, and Mobile App Shell Suites
-godot_console --path . --headless -s res://test/test_stage1_ui_clarity.gd
-godot_console --path . --headless -s res://test/test_stage2_slot_animation.gd
-godot_console --path . --headless -s res://test/test_stage3_physical_combat.gd
-godot_console --path . --headless -s res://test/test_stage4_stage5_effects_polish.gd
-godot_console --path . --headless -s res://test/test_mobile_app_menu_settings.gd
-godot_console --path . --headless -s res://test/test_expansion_gameplay_depth.gd
-godot_console --path . --headless -s res://test/test_redesign_stages1_3.gd
-godot_console --path . --headless -s res://test/test_redesign_stages4_6.gd
-godot_console --path . --headless -s res://test/test_v120_gameplay_juice.gd
-godot_console --path . --headless -s res://test/test_worldmap_stages2_4.gd
-godot_console --path . --headless -s res://test/test_worldmap_stages5_8.gd
-godot_console --path . --headless -s res://test/test_top_hud_nav.gd
-godot_console --path . --headless -s res://test/test_v160_all_improvements.gd
-godot_console --path . --headless -s res://test/test_v170_polish.gd
-godot_console --path . --headless -s res://test/test_v200_expansion.gd
+# Run headless 729-combination odds & 200-fight balance simulation:
+godot --headless --path . --script res://tools/balance_sim.gd
 ```
+
+Or run any individual suite directly with `godot --headless --path . --script res://test/<suite>.gd` (including `test_v220_features.gd`, `test_v230_guide_phase1_2.gd`, and `test_v230_expansion_phase3_4.gd`).
 
 ---
 
@@ -246,8 +224,11 @@ All 11 development phases are complete:
 - **Phase 10 (Completed):** Upgraded hero/enemy/canyon pixel art, grounded shadows, looping dungeon BGM, expanded SFX, and 5-stage UI/combat VFX polish.
 - **Phase 11 (Completed):** Mobile Main Menu, Settings & Pause modal, Android Back & lifecycle auto-save, display-cutout safe areas, `export_presets.cfg`, and `RELEASE_CHECKLIST.md`.
 
-### Post-Launch Expansions (`v1.5.0` - `v2.0.0`)
-- **`v1.5.0`:** Refined Top HUD navigation (`Sanctuary` primary hub, `Guide`, standalone `Settings`), dedicated Hero Stats view, Legendary item tier (30 items), 20 Smith unlocks, 10 Altar blessings, and Crowned Skull adaptive app icon.
-- **`v1.6.0`:** One-tap Quick-Use potion modal with multi-turn buff timers, Active Buffs Pill Bar, Slot Symbol Upgrades (`Lv1 -> Lv3`), Starting Keepsakes, 5 Mystery (`?`) events, 11-entry Bestiary, 6 dynamic pixel-art dungeon backgrounds, and Illustrated Interactive 2D Dungeon Map.
+### Post-Launch Expansions (`v1.5.0` - `v2.3.0`)
+- **`v1.5.0`:** Refined Top HUD navigation (`Sanctuary` primary hub, `Guide`, standalone `Settings`), dedicated Hero Stats view, Legendary item tier, 20 Smith unlocks, 10 Altar blessings, and Crowned Skull adaptive app icon.
+- **`v1.6.0`:** One-tap Quick-Use potion modal with multi-turn buff timers, Active Buffs Pill Bar, Slot Symbol Upgrades (`Lv1 -> Lv3`), Starting Keepsakes, Mystery (`?`) events, Bestiary, dynamic pixel-art dungeon backgrounds, and Illustrated Interactive 2D Dungeon Map.
 - **`v1.7.0`:** Boss Intro splash banners, live Relic & Synergy trigger callouts, Per-Class Mastery & All-Time Personal Records, 3-step first-run guided tutorial, and 4 new retro 16-bit WAV SFX cues.
 - **`v2.0.0`:** 5 signature **Class Ultimate Skills** with standout pulsing `★ ULT READY!` button & charge pips, Daily Run Modifiers ("House Rules") & Daily Streak, 5 unlockable Slot Cabinet Skins, Floor 4+ Abyssal Vault biome & secret endgame boss (*The Arch-Croupier*), and frosted **dimmed/blurred in-game tutorial overlay**.
+- **`v2.1.0`:** Crash-safe atomic JSON saves with versioned migrations, UTC deterministic Daily Runs, static non-rescaling battle HUD, Hot Hand streak & status combos, Floor Biome Modifiers, 2-piece Set Bonuses, Relic Awakening (`+`), Sanctuary Bounty Board, One-Handed Lever Swap, RPG Dungeon Map polish, integer-scaled `ModalBackdrop`, and `CombatLog` modal.
+- **`v2.2.0`:** Live Held `3x: N%` probability badge, enemy HP damage preview slice, gear stat delta comparison, reactive Enemy AI (*Desperate Enrage* / *Guard Shatter*), playable High-Low Casino Mini-Game, Sanctuary Training Dummy, 3 new crossfading BGM tracks (`menu`, `sanctuary`, `boss`), Save Backup (`SB1:...`) export/import, and Custom Seed (`SB-XXXXXX`) codes.
+- **`v2.3.0`:** Spin multiplier breakdown tokens, live exact 729-combination Combo Odds in Codex & `balance_sim.gd`, touch long-press tooltips, Floor Title Cards, deterministic Elite Affixes (`Bulwark`, `Brutal`, `Warded`, `Mending`), Boss Phase 2 HEX & Enemy Reel Locks (`LOCK(N)`), next-two enemy intents preview, 3 Reel-Modifier Relics (*Weighted Drum*, *Wild Seed*, *Echo Chamber* - 15 total), 3 new enemies (*Chain Jailer*, *Gilded Mimic*, *Void Croupier* - 15 total), 3 new items (*Loaded Gauntlets*, *Clover Signet*, *Chrono Elixir* - 39 total), 2 new Mystery Events (*Clockwork Smith*, *Cursed Vault Shrine* - 7 total), Win/Jackpot haptic patterns, Bestiary silhouette unlocks, and Colorblind Palette modes (`Default` / `Deuteranopia` / `Protanopia`) verified across **35** automated test suites.

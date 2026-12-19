@@ -197,6 +197,10 @@ func _ready() -> void:
 	combat_controller.battle_ended.connect(_on_battle_ended)
 
 	progression_controller.run_started.connect(_on_run_started)
+	progression_controller.floor_started.connect(func(fl: int) -> void:
+		if battle_arena != null and DisplayServer.get_name() != "headless":
+			battle_arena.show_floor_title_card(fl)
+	)
 	progression_controller.map_updated.connect(_on_progression_map_updated)
 	progression_controller.encounter_activated.connect(_on_encounter_activated)
 	compact_map_view.expand_map_requested.connect(func() -> void: open_full_map(false))
@@ -542,6 +546,7 @@ func _apply_saved_settings() -> void:
 		battle_arena.reduced_screen_shake = true
 	if slot_machine_panel != null:
 		slot_machine_panel.set_lever_on_left(save_manager.saved_lever_on_left)
+	UIPalette.colorblind_mode = save_manager.saved_colorblind_mode
 	_apply_text_scale(save_manager.saved_text_scale_large)
 
 
@@ -636,6 +641,16 @@ func toggle_damage_numbers() -> bool:
 	return battle_arena.show_damage_numbers
 
 
+func cycle_colorblind_mode() -> int:
+	UIPalette.colorblind_mode = (UIPalette.colorblind_mode + 1) % 3
+	if save_manager != null:
+		save_manager.saved_colorblind_mode = UIPalette.colorblind_mode
+		if save_manager.auto_save_enabled:
+			save_manager.save_meta_profile()
+	_sync_hud_and_arena()
+	return UIPalette.colorblind_mode
+
+
 func get_settings_state() -> Dictionary:
 	return {
 		"music_muted": bgm_player.muted if bgm_player != null else false,
@@ -648,6 +663,7 @@ func get_settings_state() -> Dictionary:
 		"reduced_motion": UIMotion.reduced_motion,
 		"text_scale_large": save_manager.saved_text_scale_large if save_manager != null else false,
 		"lever_on_left": save_manager.saved_lever_on_left if save_manager != null else false,
+		"colorblind_mode": UIPalette.colorblind_mode,
 		"has_run_save": save_manager.has_saved_run() if save_manager != null else false,
 	}
 
@@ -1007,7 +1023,8 @@ func _on_battle_started(player: CombatantState, enemy: CombatantState) -> void:
 
 
 func _on_turn_updated(turn_num: int, enemy_intent: Dictionary) -> void:
-	battle_arena.set_enemy_intent_text(String(enemy_intent.get("display", "Next: Strike")))
+	var next_disp := String(combat_controller.next_intent_preview.get("display", ""))
+	battle_arena.set_enemy_intent_text(String(enemy_intent.get("display", "Next: Strike")), next_disp)
 	if turn_num == 1 and not progression_enabled:
 		battle_arena.set_combat_banner("Turn 1: Spin to engage")
 	_sync_hud_and_arena()
@@ -1017,8 +1034,10 @@ func _on_boss_phase_shifted(phase_info: Dictionary) -> void:
 	slot_machine_panel.sfx_hooks.play_cue(&"skull_omen", 0.88)
 	if bgm_player != null:
 		bgm_player.set_intensity(&"overdrive")
+	var next_disp := String(combat_controller.next_intent_preview.get("display", ""))
 	battle_arena.set_enemy_intent_text(
-		String(combat_controller.current_enemy_intent.get("display", "Next: Strike"))
+		String(combat_controller.current_enemy_intent.get("display", "Next: Strike")),
+		next_disp
 	)
 	_sync_hud_and_arena()
 	battle_arena.play_boss_phase_transition(String(phase_info.get("title", "Boss Phase 2!")))
@@ -1033,6 +1052,8 @@ func _on_round_resolved(
 		slot_machine_panel.grant_bonus_holds(player_report.bonus_holds_restored)
 	if enemy_report != null and enemy_report.bonus_holds_restored < 0:
 		slot_machine_panel.drain_hold_charges(-enemy_report.bonus_holds_restored)
+	if enemy_report != null and enemy_report.lock_reel_index >= 0 and enemy_report.lock_reel_spins > 0:
+		slot_machine_panel.lock_reel_for_spins(enemy_report.lock_reel_index, enemy_report.lock_reel_spins)
 	_sync_hud_and_arena()
 	slot_machine_panel.show_combat_outcome_cue(player_report)
 	if (
@@ -1122,7 +1143,8 @@ func _on_round_resolved(
 
 	var banner_parts: PackedStringArray = []
 	if player_report != null and not player_report.combat_log_line.is_empty():
-		var p_line := "T%d You: %s" % [combat_controller.turn_number, player_report.combat_log_line]
+		var bd_suffix := (" [%s]" % " | ".join(player_report.breakdown)) if not player_report.breakdown.is_empty() else ""
+		var p_line := "T%d You: %s%s" % [combat_controller.turn_number, player_report.combat_log_line, bd_suffix]
 		combat_log.add_line(p_line)
 		banner_parts.append("You: " + player_report.combat_log_line)
 	if enemy_report != null and not enemy_report.combat_log_line.is_empty():
@@ -1464,20 +1486,24 @@ func _rebuild_bestiary_list() -> void:
 		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		if kills == 0:
-			ic.modulate = Color(0.45, 0.45, 0.52, 0.9)
+			ic.modulate = Color(0.08, 0.08, 0.12, 0.92)
 		hbox.add_child(ic)
 		var lbl := Label.new()
 		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		lbl.add_theme_font_size_override("font_size", 9)
-		lbl.text = "[%s] %s  (Slain: %d)\n%s" % [
-			String(entry["tier"]),
-			String(entry["name"]),
-			kills,
-			String(entry["desc"]),
-		]
-		lbl.add_theme_color_override("font_color", UIPalette.TEXT_GOLD if is_boss else UIPalette.TEXT_PRIMARY)
+		lbl.add_theme_font_size_override("font_size", UIDesignSystem.FONT_FLOOR)
+		if kills == 0:
+			lbl.text = "[%s] ???  (Unmet)\nDefeat in the dungeon to unlock Bestiary entry." % String(entry["tier"])
+			lbl.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
+		else:
+			lbl.text = "[%s] %s  (Slain: %d)\n%s" % [
+				String(entry["tier"]),
+				String(entry["name"]),
+				kills,
+				String(entry["desc"]),
+			]
+			lbl.add_theme_color_override("font_color", UIPalette.TEXT_GOLD if is_boss else UIPalette.TEXT_PRIMARY)
 		hbox.add_child(lbl)
 		bestiary_vbox.add_child(card)
 
@@ -1834,6 +1860,8 @@ func _refresh_guide_odds_text() -> void:
 		+ SymbolGuide.build_paytable_text(cfg)
 		+ "\n\nLive Odds:\n"
 		+ ", ".join(odds_parts)
+		+ "\n\n"
+		+ ComboOdds.format_summary(cfg)
 		+ "\n\nTip: Tap any symbol on the reels to inspect its effect."
 	)
 

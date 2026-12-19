@@ -101,13 +101,25 @@ func _ready() -> void:
 	if enemy_intent_panel != null:
 		enemy_intent_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 		enemy_intent_panel.gui_input.connect(_on_enemy_intent_panel_input)
+		LongPressHint.attach(enemy_intent_panel, func() -> String:
+			var cur := enemy_intent_label.text if enemy_intent_label != null else "Unknown"
+			if not _next_intent_preview_text.is_empty():
+				return "Now: %s\nThen: %s" % [cur, _next_intent_preview_text]
+			return "Enemy Intent: %s" % cur
+		)
 	set_view_state(ViewState.READY)
+
+
+var _next_intent_preview_text: String = ""
 
 
 func _on_enemy_intent_panel_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and (event as InputEventMouseButton).pressed:
 		var intent_txt := enemy_intent_label.text if enemy_intent_label != null else "Unknown"
-		set_combat_banner("Enemy Intent: %s (acts after your spin)" % intent_txt)
+		if not _next_intent_preview_text.is_empty():
+			set_combat_banner("Intent: %s | Then: %s" % [intent_txt, _next_intent_preview_text])
+		else:
+			set_combat_banner("Enemy Intent: %s (acts after your spin)" % intent_txt)
 
 
 func _init_enemy_damage_preview() -> void:
@@ -138,6 +150,48 @@ func set_enemy_damage_preview(preview_dmg: int, cur_hp: int, max_hp: int) -> voi
 	_enemy_dmg_preview.position = Vector2(bar_w * after_frac, 0.0)
 	_enemy_dmg_preview.size = Vector2(maxf(2.0, bar_w * (cur_frac - after_frac)), bar_h)
 	_enemy_dmg_preview.visible = true
+
+
+func show_floor_title_card(floor_num: int) -> void:
+	if not is_inside_tree() or vfx_layer == null:
+		return
+	var existing := vfx_layer.get_node_or_null("FloorTitleCard")
+	if existing != null:
+		existing.queue_free()
+	var biome_idx := clampi(floor_num - 1, 0, UIPalette.MAP_BIOME_NAMES.size() - 1)
+	var bname := UIPalette.MAP_BIOME_NAMES[biome_idx]
+	var bmod := RunProgressionController.get_biome_modifier(floor_num)
+	var card := PanelContainer.new()
+	card.name = "FloorTitleCard"
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.custom_minimum_size = Vector2(240, 0)
+	UIDesignSystem.style_card(card, UIPalette.FOCUS_GOLD, Color(0.11, 0.08, 0.16, 0.94), 10, 8)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 2)
+	card.add_child(vb)
+	var l1 := Label.new()
+	l1.text = "FLOOR %d - %s" % [floor_num, bname.to_upper()]
+	l1.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l1.add_theme_font_size_override("font_size", UIDesignSystem.FONT_BODY)
+	l1.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+	vb.add_child(l1)
+	var l2 := Label.new()
+	l2.text = "%s: %s" % [String(bmod["title"]), String(bmod["desc"])]
+	l2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l2.add_theme_font_size_override("font_size", UIDesignSystem.FONT_FLOOR)
+	l2.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
+	vb.add_child(l2)
+	vfx_layer.add_child(card)
+	card.position = Vector2(maxf(8.0, (vfx_layer.size.x - 240.0) * 0.5), 34.0)
+	UIMotion.pop_in(card)
+	var hold_sec := 0.8 if UIMotion.reduced_motion else 1.4
+	var tw := create_tween()
+	tw.tween_interval(hold_sec)
+	tw.tween_property(card, "modulate:a", 0.0, 0.22)
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(card):
+			card.queue_free()
+	)
 
 
 func play_kill_cam_shatter(is_boss_or_elite: bool = true) -> void:
@@ -407,8 +461,15 @@ func _refresh_player_buff_pills(player: CombatantState) -> void:
 		UIMotion.pop_badge(pill)
 
 
-func set_enemy_intent_text(intent_text: String) -> void:
+func set_enemy_intent_text(intent_text: String, next_intent_text: String = "") -> void:
 	enemy_intent_label.text = intent_text
+	_next_intent_preview_text = next_intent_text
+	if enemy_intent_panel != null:
+		enemy_intent_panel.tooltip_text = (
+			"Now: %s\nThen: %s" % [intent_text, next_intent_text]
+			if not next_intent_text.is_empty()
+			else "Now: %s" % intent_text
+		)
 	var is_danger := intent_text.begins_with("P2:") or intent_text.contains("Cleave") or intent_text.contains("Cataclysm") or intent_text.contains("Ruin") or intent_text.contains("Meltdown")
 	if enemy_intent_icon != null:
 		var low := intent_text.to_lower()

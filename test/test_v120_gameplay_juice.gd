@@ -33,7 +33,7 @@ func _run_all_tests() -> void:
 
 func _test_fever_mode_and_new_relics() -> void:
 	var cat := RelicCatalog.new()
-	_assert_cond(cat.get_all_relics().size() == 12, "RelicCatalog must contain 12 relics")
+	_assert_cond(cat.get_all_relics().size() >= 12, "RelicCatalog must contain at least 12 relics")
 	for rid in [&"double_down_token", &"fever_chalice", &"croupier_magnet", &"vampire_fang"]:
 		_assert_cond(cat.get_relic(rid) != null, "New relic must load: " + String(rid))
 

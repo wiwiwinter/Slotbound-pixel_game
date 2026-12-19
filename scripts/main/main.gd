@@ -48,6 +48,7 @@ func _connect_menu_and_settings() -> void:
 	settings_modal.reduced_motion_toggle_requested.connect(_on_settings_toggle_reduced_motion)
 	settings_modal.text_size_toggle_requested.connect(_on_settings_toggle_text_size)
 	settings_modal.lever_side_toggle_requested.connect(_on_settings_toggle_lever_side)
+	settings_modal.colorblind_cycle_requested.connect(_on_settings_cycle_colorblind)
 	settings_modal.clear_run_save_requested.connect(_on_settings_clear_save)
 	settings_modal.return_to_menu_requested.connect(_on_settings_return_to_menu)
 	settings_modal.closed.connect(_on_settings_closed)
@@ -292,6 +293,11 @@ func _on_settings_toggle_text_size() -> void:
 
 func _on_settings_toggle_lever_side() -> void:
 	battle_screen.toggle_lever_side()
+	settings_modal.sync_labels(battle_screen.get_settings_state())
+
+
+func _on_settings_cycle_colorblind() -> void:
+	battle_screen.cycle_colorblind_mode()
 	settings_modal.sync_labels(battle_screen.get_settings_state())
 
 

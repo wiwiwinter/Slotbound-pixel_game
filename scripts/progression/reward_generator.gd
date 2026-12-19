@@ -503,6 +503,58 @@ static func _build_mystery_options(
 			})
 			return opts
 
+		&"clockwork_smith":
+			var opts: Array[Dictionary] = []
+			if player != null:
+				var cand := pick_upgrade_candidate(player, use_rng)
+				if not cand.is_empty():
+					opts.append(make_symbol_upgrade_option(cand, "Calibrate Drum", 16 + (f - 1) * 4, 0))
+			var temper_cost := 14 + (f - 1) * 3
+			opts.append({
+				"id": &"smith_temper",
+				"label": "Oil the Gears (+2 Attack & +1 Defense) [%dG]" % temper_cost,
+				"kind": &"attack",
+				"amount": 2,
+				"cost": temper_cost,
+			})
+			opts.append({
+				"id": &"smith_scrap",
+				"label": "Salvage Brass Cogs (+18 Gold)",
+				"kind": &"gold",
+				"amount": 18,
+				"cost": 0,
+			})
+			return opts
+
+		&"cursed_shrine":
+			var opts: Array[Dictionary] = []
+			if relic_mgr != null:
+				var shrine_rel := relic_mgr.catalog.roll_unowned_relic(use_rng, relic_mgr.get_owned_relic_ids(), ItemData.Rarity.RARE)
+				if shrine_rel != null:
+					var tithe := 22 + (f - 1) * 6
+					opts.append({
+						"id": &"shrine_relic",
+						"label": "Claim Offering (%dG): [%s] %s" % [tithe, shrine_rel.get_rarity_name(), shrine_rel.display_name],
+						"kind": &"relic_drop",
+						"relic": shrine_rel,
+						"cost": tithe,
+					})
+			opts.append({
+				"id": &"shrine_blood",
+				"label": "Blood Pact (-8 Max HP for +3 Attack & -2 Skull Wt)",
+				"kind": &"blood_altar",
+				"amount": 3,
+				"cost": 0,
+			})
+			opts.append({
+				"id": &"shrine_rest",
+				"label": "Pray in Silence (Heal +16 HP)",
+				"kind": &"heal",
+				"amount": 16,
+				"cost": 0,
+			})
+			return opts
+
 		_:
 			var ante := maxi(10, roundi(float(player.gold) * 0.5)) if player != null else 10
 			var opts: Array[Dictionary] = [

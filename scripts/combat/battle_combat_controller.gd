@@ -25,6 +25,7 @@ var rng := RandomNumberGenerator.new()
 var phase: BattlePhase = BattlePhase.PLAYER_READY
 var turn_number: int = 1
 var current_enemy_intent: Dictionary = {}
+var next_intent_preview: Dictionary = {}
 var total_damage_dealt: int = 0
 var gold_earned_this_battle: int = 0
 var _block_stale: bool = false
@@ -93,7 +94,13 @@ func _begin_initialized_battle() -> void:
 	if relic_manager != null and relic_manager.get_battle_start_block() > 0:
 		player_state.add_block(relic_manager.get_battle_start_block())
 		_block_stale = false
+	if enemy_state != null and enemy_state.stats != null:
+		if enemy_state.stats.starting_block > 0:
+			enemy_state.add_block(enemy_state.stats.starting_block)
+		if enemy_state.stats.starting_regen_stacks > 0:
+			enemy_state.add_status(&"regen", enemy_state.stats.starting_regen_stacks)
 	current_enemy_intent = _build_enemy_intent(turn_number)
+	next_intent_preview = EnemyBehaviorAI.choose_intent(enemy_state, turn_number + 1)
 
 	battle_started.emit(player_state, enemy_state)
 	turn_updated.emit(turn_number, current_enemy_intent)
@@ -214,6 +221,7 @@ func resolve_spin_turn(spin_result: SlotSpinResult) -> void:
 
 	turn_number += 1
 	current_enemy_intent = _build_enemy_intent(turn_number)
+	next_intent_preview = EnemyBehaviorAI.choose_intent(enemy_state, turn_number + 1)
 	phase = BattlePhase.PLAYER_READY
 	turn_updated.emit(turn_number, current_enemy_intent)
 
@@ -239,7 +247,12 @@ func _check_boss_phase_shift(player_report: CombatActionReport) -> void:
 		return
 	var shift := enemy_state.check_and_trigger_boss_phase2()
 	if bool(shift.get("triggered", false)):
+		var hex_stacks := int(shift.get("hex", 0))
+		if hex_stacks > 0 and player_state != null and player_state.is_alive():
+			player_state.add_status(&"cursed_reels", hex_stacks)
+			_sync_cursed_reels_hazard()
 		current_enemy_intent = _build_enemy_intent(turn_number)
+		next_intent_preview = EnemyBehaviorAI.choose_intent(enemy_state, turn_number + 1)
 		if player_report != null:
 			player_report.combat_log_line += " | " + String(shift.get("title", "Phase 2!"))
 		boss_phase_shifted.emit(shift)

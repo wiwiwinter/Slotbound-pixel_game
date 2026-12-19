@@ -29,6 +29,13 @@ const FOCUS_GOLD := Color("#F5B942")
 
 const TEXT_PRIMARY := Color("#F2E7CC")
 
+const MAP_BIOME_NAMES: Array[String] = [
+	"Ochre Badlands",
+	"Ashen Crypt",
+	"Gilded Vault",
+	"Abyssal Vault",
+]
+
 const MAP_BIOME_PALETTES: Array[Dictionary] = [
 	{
 		"bg": Color("#2B201B"),
@@ -64,6 +71,63 @@ const TEXT_ON_CRIMSON := Color("#FFF6E8")
 const TEXT_GOLD := Color("#F5C76B")
 const TEXT_HP := Color("#FF8A80")
 const TEXT_MANA := Color("#8CCBFF")
+
+# Colorblind-accessible semantic palette (H4).
+enum ColorblindMode { OFF, DEUTERANOPIA, PROTANOPIA }
+static var colorblind_mode: int = ColorblindMode.OFF
+
+
+static func get_colorblind_mode_name(mode: int = -1) -> String:
+	var m := colorblind_mode if mode < 0 else mode
+	match m:
+		ColorblindMode.DEUTERANOPIA:
+			return "Deuter."
+		ColorblindMode.PROTANOPIA:
+			return "Protan."
+	return "Default"
+
+
+static func semantic_color(role: StringName) -> Color:
+	if colorblind_mode == ColorblindMode.DEUTERANOPIA:
+		match role:
+			&"hp", &"bleed":
+				return Color("#E69F00")
+			&"heal", &"poison":
+				return Color("#56B4E9")
+			&"block":
+				return Color("#0072B2")
+			&"gold", &"legendary":
+				return Color("#F0E442")
+			&"epic":
+				return Color("#CC79A7")
+			&"rare":
+				return Color("#56B4E9")
+	elif colorblind_mode == ColorblindMode.PROTANOPIA:
+		match role:
+			&"hp", &"bleed":
+				return Color("#F0E442")
+			&"heal", &"poison":
+				return Color("#56B4E9")
+			&"block":
+				return Color("#0072B2")
+			&"gold", &"legendary":
+				return Color("#E69F00")
+			&"epic":
+				return Color("#CC79A7")
+			&"rare":
+				return Color("#56B4E9")
+	match role:
+		&"hp", &"bleed":
+			return TEXT_HP
+		&"heal", &"poison":
+			return Color("#85E09A")
+		&"block", &"rare":
+			return TEXT_MANA
+		&"gold", &"legendary":
+			return TEXT_GOLD
+		&"epic":
+			return Color("#C278FF")
+	return TEXT_PRIMARY
 
 
 static func make_pixel_box(

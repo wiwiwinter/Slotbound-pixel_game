@@ -22,6 +22,7 @@ boss_phase2_title = "Phase 2: Overclocked Core!"
 boss_phase2_attack_bonus = 3
 boss_phase2_block_gain = 10
 boss_phase2_regen_gain = 3
+boss_phase2_hex_stacks = 2
 gold_bounty_min = 48
 gold_bounty_max = 58
 preferred_loot_ids = Array[StringName]([&"diamond_loupe", &"aegis_plate", &"stormblade", &"phoenix_elixir"])

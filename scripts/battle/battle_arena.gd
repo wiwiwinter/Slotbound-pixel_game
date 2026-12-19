@@ -185,13 +185,10 @@ func show_floor_title_card(floor_num: int) -> void:
 	card.position = Vector2(maxf(8.0, (vfx_layer.size.x - 240.0) * 0.5), 34.0)
 	UIMotion.pop_in(card)
 	var hold_sec := 0.8 if UIMotion.reduced_motion else 1.4
-	var tw := create_tween()
+	var tw := card.create_tween()
 	tw.tween_interval(hold_sec)
 	tw.tween_property(card, "modulate:a", 0.0, 0.22)
-	tw.tween_callback(func() -> void:
-		if is_instance_valid(card):
-			card.queue_free()
-	)
+	tw.tween_callback(card.queue_free)
 
 
 func play_kill_cam_shatter(is_boss_or_elite: bool = true) -> void:
@@ -211,13 +208,10 @@ func play_kill_cam_shatter(is_boss_or_elite: bool = true) -> void:
 		var angle := (TAU / float(count)) * float(i) + randf_range(-0.2, 0.2)
 		var dist := randf_range(26.0, 56.0)
 		var target := origin + Vector2(cos(angle), sin(angle)) * dist
-		var tw := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		var tw := shard.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		tw.tween_property(shard, "position", target, 0.34)
 		tw.parallel().tween_property(shard, "modulate:a", 0.0, 0.34)
-		tw.tween_callback(func() -> void:
-			if is_instance_valid(shard):
-				shard.queue_free()
-		)
+		tw.tween_callback(shard.queue_free)
 
 
 func _apply_styles() -> void:
@@ -501,6 +495,20 @@ func set_enemy_intent_text(intent_text: String, next_intent_text: String = "") -
 
 func set_combat_banner(banner_text: String) -> void:
 	encounter_label.text = banner_text
+
+
+func play_impact_flash(tint: Color = Color(1.0, 0.85, 0.35, 0.24), duration: float = 0.22) -> void:
+	if not is_inside_tree() or vfx_layer == null or UIMotion.reduced_motion:
+		return
+	var flash := ColorRect.new()
+	flash.name = "ImpactFlash"
+	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	flash.set_anchors_preset(Control.PRESET_FULL_RECT)
+	flash.color = tint
+	vfx_layer.add_child(flash)
+	var tw := flash.create_tween()
+	tw.tween_property(flash, "modulate:a", 0.0, duration)
+	tw.tween_callback(flash.queue_free)
 
 
 func _setup_ambient_motes() -> void:
@@ -1020,17 +1028,11 @@ func _spawn_pixel_afterimage(src_sprite: TextureRect, tint: Color) -> void:
 	ghost.modulate = tint
 	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vfx_layer.add_child(ghost)
-	var gtw := create_tween()
+	var gtw := ghost.create_tween()
 	gtw.tween_interval(0.05)
-	gtw.tween_callback(func() -> void:
-		if is_instance_valid(ghost):
-			ghost.modulate.a = tint.a * 0.45
-	)
+	gtw.tween_property(ghost, "modulate:a", tint.a * 0.45, 0.0)
 	gtw.tween_interval(0.05)
-	gtw.tween_callback(func() -> void:
-		if is_instance_valid(ghost):
-			ghost.queue_free()
-	)
+	gtw.tween_callback(ghost.queue_free)
 
 
 func _queue_enemy_attack_animation(has_player_hit: bool) -> void:
@@ -1222,10 +1224,7 @@ func play_boss_intro_banner(boss_name: String, floor_num: int) -> void:
 	tw.parallel().tween_property(banner, "modulate:a", 1.0, 0.14 / spd)
 	tw.tween_interval(1.15 / spd)
 	tw.tween_property(banner, "modulate:a", 0.0, 0.22 / spd)
-	tw.tween_callback(func() -> void:
-		if is_instance_valid(banner):
-			banner.queue_free()
-	)
+	tw.tween_callback(banner.queue_free)
 
 
 func show_relic_trigger_toast(title: String, icon_tex: Texture2D = null) -> void:
@@ -1268,7 +1267,4 @@ func show_relic_trigger_toast(title: String, icon_tex: Texture2D = null) -> void
 	tw.tween_property(pill, "position:y", start_pos.y - 14.0, 0.22 / spd)
 	tw.tween_interval(0.85 / spd)
 	tw.tween_property(pill, "modulate:a", 0.0, 0.20 / spd)
-	tw.tween_callback(func() -> void:
-		if is_instance_valid(pill):
-			pill.queue_free()
-	)
+	tw.tween_callback(pill.queue_free)

@@ -102,6 +102,19 @@ static func resolve_player_spin(
 		if int(acc["self_dmg"]) > 0:
 			acc["self_dmg"] = roundi(float(acc["self_dmg"]) * 1.5)
 
+	if spin.hazard_bonus_damage > 0:
+		acc["atk"] = float(acc["atk"]) + float(spin.hazard_bonus_damage)
+	if spin.hazard_block_bonus > 0:
+		acc["block"] = float(acc["block"]) + float(spin.hazard_block_bonus)
+	if spin.hazard_heal_bonus > 0:
+		acc["heal"] = float(acc["heal"]) + float(spin.hazard_heal_bonus)
+	if spin.hazard_self_damage > 0:
+		acc["self_dmg"] = int(acc["self_dmg"]) + spin.hazard_self_damage
+	if spin.hazard_frost_penalty > 0.0:
+		var frost_mult := maxf(0.70, 1.0 - spin.hazard_frost_penalty)
+		acc["atk"] = float(acc["atk"]) * frost_mult
+		report.breakdown.append("Frost x%.2f" % frost_mult)
+
 	# Class passives for Paladin (Holy Ward) and Warlock (Blood Pact on Hazard Pair).
 	if player.hero_class_id == "paladin" and (float(acc["heal"]) > 0.0 or float(acc["block"]) > 0.0):
 		acc["block"] = float(acc["block"]) + 3.0
@@ -506,6 +519,8 @@ static func resolve_enemy_intent(
 	var lock_reel: int = int(intent.get("lock_reel", -1))
 	var lock_reel_spins: int = int(intent.get("lock_reel_spins", 0))
 	var steal_block: int = int(intent.get("steal_block", 0))
+	var corrupt_kind: StringName = intent.get("corrupt_cell", &"")
+	var corrupt_turns: int = int(intent.get("corrupt_turns", 0))
 	var move_name: String = String(intent.get("label", "Strike"))
 	var parts: PackedStringArray = []
 
@@ -589,6 +604,11 @@ static func resolve_enemy_intent(
 		player.block = maxi(0, player.block - stolen)
 		enemy.add_block(stolen)
 		parts.append("Stole %d Blk" % stolen)
+
+	if not corrupt_kind.is_empty() and corrupt_turns > 0 and player.is_alive() and enemy.is_alive():
+		report.corrupt_cell_kind = corrupt_kind
+		report.corrupt_cell_turns = corrupt_turns
+		parts.append("%s Cell (%dT)" % [String(corrupt_kind).capitalize(), corrupt_turns])
 
 	report.combat_log_line = " | ".join(parts) if not parts.is_empty() else "%s waits." % enemy.display_name
 	if report.player_hp_lost == 0 and report.player_blocked > 0:

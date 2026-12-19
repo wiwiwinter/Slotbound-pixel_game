@@ -2,7 +2,11 @@ class_name SlotComboEvaluator
 extends RefCounted
 
 
-static func evaluate_grid(reel_windows: Array, multi_line_enabled: bool = false) -> SlotSpinResult:
+static func evaluate_grid(
+	reel_windows: Array,
+	multi_line_enabled: bool = false,
+	cell_hazards: Dictionary = {}
+) -> SlotSpinResult:
 	var payline: Array[SlotSymbolData] = []
 	for col_idx in range(mini(3, reel_windows.size())):
 		var col: Array = reel_windows[col_idx]
@@ -23,23 +27,151 @@ static func evaluate_grid(reel_windows: Array, multi_line_enabled: bool = false)
 				if sub_res.is_winning_spin and sub_res.matched_symbol != null:
 					var is_triple := sub_res.matched_count >= 3
 					var tag := "Top" if row_idx == 0 else "Bot"
-					match sub_res.matched_symbol.symbol_id:
-						&"shield", &"heart", &"potion":
-							var blk := 10 if is_triple else 5
-							res.bonus_line_block += blk
-							res.bonus_line_notes.append("%s +%d Blk" % [tag, blk])
-						&"gold":
-							var gld := 14 if is_triple else 6
-							res.bonus_line_gold += gld
-							res.bonus_line_notes.append("%s +%dG" % [tag, gld])
-						_:
-							var dmg := 14 if is_triple else 6
-							res.bonus_line_damage += dmg
-							res.bonus_line_notes.append("%s +%d Dmg" % [tag, dmg])
-		if not res.bonus_line_notes.is_empty():
-			res.summary_text += " | Tri-Line: " + ", ".join(res.bonus_line_notes)
+					_award_grid_bonus(res, sub_res.matched_symbol, tag, 14 if is_triple else 6, 10 if is_triple else 5, 14 if is_triple else 6)
+
+	# 3x3 Grid Patterns (always active): Diagonals / X-Cross, Vertical Column Flushes, and 4-Corners.
+	if reel_windows.size() >= 3 and _grid_is_complete(reel_windows):
+		var diag_a := _eval_pattern_cells(reel_windows, [Vector2i(0, 0), Vector2i(1, 1), Vector2i(2, 2)])
+		var diag_b := _eval_pattern_cells(reel_windows, [Vector2i(0, 2), Vector2i(1, 1), Vector2i(2, 0)])
+		if diag_a != null and diag_b != null:
+			res.grid_pattern_names.append("X-Cross")
+			_add_unique_cells(res.grid_pattern_cells, [Vector2i(0, 0), Vector2i(1, 1), Vector2i(2, 2), Vector2i(0, 2), Vector2i(2, 0)])
+			_award_grid_bonus(res, diag_a, "X-Cross", 14, 12, 18)
+		else:
+			if diag_a != null:
+				res.grid_pattern_names.append("Diag \\")
+				_add_unique_cells(res.grid_pattern_cells, [Vector2i(0, 0), Vector2i(1, 1), Vector2i(2, 2)])
+				_award_grid_bonus(res, diag_a, "Diag \\", 8, 7, 10)
+			if diag_b != null:
+				res.grid_pattern_names.append("Diag /")
+				_add_unique_cells(res.grid_pattern_cells, [Vector2i(0, 2), Vector2i(1, 1), Vector2i(2, 0)])
+				_award_grid_bonus(res, diag_b, "Diag /", 8, 7, 10)
+
+		for col_idx in range(3):
+			var col_cells: Array[Vector2i] = [Vector2i(col_idx, 0), Vector2i(col_idx, 1), Vector2i(col_idx, 2)]
+			var col_sym := _eval_pattern_cells(reel_windows, col_cells)
+			if col_sym != null:
+				var cname := "Col %d Flush" % (col_idx + 1)
+				res.grid_pattern_names.append(cname)
+				_add_unique_cells(res.grid_pattern_cells, col_cells)
+				_award_grid_bonus(res, col_sym, cname, 7, 6, 9)
+
+		var corner_cells: Array[Vector2i] = [Vector2i(0, 0), Vector2i(2, 0), Vector2i(0, 2), Vector2i(2, 2)]
+		var corner_sym := _eval_pattern_cells(reel_windows, corner_cells)
+		if corner_sym != null:
+			res.grid_pattern_names.append("4-Corners")
+			_add_unique_cells(res.grid_pattern_cells, corner_cells)
+			_award_grid_bonus(res, corner_sym, "4-Corners", 12, 10, 15)
+
+		if not cell_hazards.is_empty():
+			_evaluate_cell_hazards(res, reel_windows, cell_hazards)
+
+	if not res.bonus_line_notes.is_empty():
+		var prefix := " | Tri-Line: " if multi_line_enabled else " | Grid: "
+		res.summary_text += prefix + ", ".join(res.bonus_line_notes)
+	if not res.hazard_notes.is_empty():
+		res.summary_text += " | " + ", ".join(res.hazard_notes)
 
 	return res
+
+
+static func _grid_is_complete(reel_windows: Array) -> bool:
+	for c in range(3):
+		var col: Array = reel_windows[c]
+		if col.size() < 3:
+			return false
+		for r in range(3):
+			if not (col[r] is SlotSymbolData):
+				return false
+	return true
+
+
+static func _eval_pattern_cells(reel_windows: Array, cells: Array[Vector2i]) -> SlotSymbolData:
+	var target: SlotSymbolData = null
+	var any_wild: SlotSymbolData = null
+	for cell in cells:
+		var sym := (reel_windows[cell.x] as Array)[cell.y] as SlotSymbolData
+		if sym == null or sym.is_hazard:
+			return null
+		if sym.is_wild:
+			any_wild = sym
+			continue
+		if target == null:
+			target = sym
+		elif sym.symbol_id != target.symbol_id:
+			return null
+	if target != null:
+		if any_wild != null and not target.allows_wild_match:
+			return null
+		return target
+	return any_wild
+
+
+static func _add_unique_cells(dst: Array[Vector2i], src: Array[Vector2i]) -> void:
+	for c in src:
+		if not dst.has(c):
+			dst.append(c)
+
+
+static func _award_grid_bonus(
+	res: SlotSpinResult,
+	sym: SlotSymbolData,
+	tag: String,
+	dmg_amt: int,
+	blk_amt: int,
+	gold_amt: int
+) -> void:
+	match sym.symbol_id:
+		&"shield", &"heart", &"potion":
+			res.bonus_line_block += blk_amt
+			res.bonus_line_notes.append("%s +%d Blk" % [tag, blk_amt])
+		&"gold":
+			res.bonus_line_gold += gold_amt
+			res.bonus_line_notes.append("%s +%dG" % [tag, gold_amt])
+		_:
+			res.bonus_line_damage += dmg_amt
+			res.bonus_line_notes.append("%s +%d Dmg" % [tag, dmg_amt])
+
+
+static func _evaluate_cell_hazards(
+	res: SlotSpinResult,
+	reel_windows: Array,
+	cell_hazards: Dictionary
+) -> void:
+	for raw_cell in cell_hazards.keys():
+		if not (raw_cell is Vector2i):
+			continue
+		var cell := raw_cell as Vector2i
+		if cell.x < 0 or cell.x > 2 or cell.y < 0 or cell.y > 2:
+			continue
+		var entry: Variant = cell_hazards[raw_cell]
+		var kind: StringName = StringName(entry.get("kind", &"")) if entry is Dictionary else StringName(String(entry))
+		var sym := (reel_windows[cell.x] as Array)[cell.y] as SlotSymbolData
+		if sym == null:
+			continue
+		var active_cell := (cell.y == 1) or res.grid_pattern_cells.has(cell)
+		match kind:
+			&"burn":
+				if active_cell and not sym.is_hazard:
+					res.hazard_bonus_damage += 3
+					res.hazard_self_damage += 2
+					res.hazard_notes.append("Burn Cell +3 Dmg/-2 HP")
+			&"frost":
+				if cell.y == 1:
+					if sym.symbol_id == &"heart" or sym.symbol_id == &"potion":
+						res.hazard_block_bonus += 3
+						res.hazard_notes.append("Frost +3 Blk")
+					else:
+						res.hazard_frost_penalty = minf(0.30, res.hazard_frost_penalty + 0.15)
+						res.hazard_notes.append("Frozen -15%")
+			&"curse":
+				if sym.is_wild or sym.symbol_id == &"heart":
+					res.purified_cells.append(cell)
+					res.hazard_heal_bonus += 3
+					res.hazard_notes.append("Purified +3 HP")
+				elif sym.is_hazard:
+					res.hazard_self_damage += 2
+					res.hazard_notes.append("Cursed Skull -2 HP")
 
 
 static func evaluate_payline(payline: Array[SlotSymbolData]) -> SlotSpinResult:

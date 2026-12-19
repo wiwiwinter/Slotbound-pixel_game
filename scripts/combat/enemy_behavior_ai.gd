@@ -31,7 +31,10 @@ static func choose_intent(enemy: CombatantState, turn_idx: int, player: Combatan
 					return _intent(&"hex_bolt", "Hex Bolt", d, 1, 0, &"weakened", 2, "Next: Hex %d +2 WKN" % d)
 				1:
 					var d := maxi(2, atk - 2)
-					return _intent(&"skull_chant", "Chant", d, 1, def, &"cursed_reels", 1, "Next: Chant %d +HEX" % d)
+					var it := _intent(&"skull_chant", "Chant", d, 1, def, &"cursed_reels", 1, "Next: Chant %d +HEX" % d)
+					it["corrupt_cell"] = &"curse"
+					it["corrupt_turns"] = 2
+					return it
 				_:
 					var d := atk + 1
 					var it := _intent(&"soul_siphon", "Siphon", d, 1, 0, &"", 0, "Next: Siphon %d +Heal" % d)
@@ -65,7 +68,10 @@ static func choose_intent(enemy: CombatantState, turn_idx: int, player: Combatan
 					return it
 				_:
 					var d := atk + 1
-					return _intent(&"acid_tail", "Acid Tail", d, 1, 0, &"vulnerable", 2, "Next: Acid %d +2 VLN" % d)
+					var it := _intent(&"acid_tail", "Acid Tail", d, 1, 0, &"vulnerable", 2, "Next: Acid %d +2 VLN" % d)
+					it["corrupt_cell"] = &"burn"
+					it["corrupt_turns"] = 2
+					return it
 
 		&"crypt_boneguard":
 			match step:
@@ -275,7 +281,10 @@ static func choose_intent(enemy: CombatantState, turn_idx: int, player: Combatan
 					return it
 				_:
 					var d := roundi(float(atk) * 1.45)
-					return _intent(&"abyssal_deal", "Void Deal", d, 1, def + 6, &"", 0, "Next: Void %d +%dB" % [d, def + 6])
+					var it := _intent(&"abyssal_deal", "Void Deal", d, 1, def + 6, &"", 0, "Next: Void %d +%dB" % [d, def + 6])
+					it["corrupt_cell"] = &"frost"
+					it["corrupt_turns"] = 2
+					return it
 
 	# Default skirmisher pattern (Dune Raider)
 	match step:
@@ -315,5 +324,7 @@ static func _intent(
 		"lock_reel": -1,
 		"lock_reel_spins": 0,
 		"steal_block": 0,
+		"corrupt_cell": &"",
+		"corrupt_turns": 0,
 		"display": display,
 	}

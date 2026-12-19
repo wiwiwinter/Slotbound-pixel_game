@@ -25,6 +25,15 @@ var bonus_line_damage: int = 0
 var bonus_line_block: int = 0
 var bonus_line_gold: int = 0
 var bonus_line_notes: Array[String] = []
+var grid_pattern_cells: Array[Vector2i] = []
+var grid_pattern_names: PackedStringArray = []
+var hazard_bonus_damage: int = 0
+var hazard_self_damage: int = 0
+var hazard_heal_bonus: int = 0
+var hazard_block_bonus: int = 0
+var hazard_frost_penalty: float = 0.0
+var purified_cells: Array[Vector2i] = []
+var hazard_notes: PackedStringArray = []
 var summary_text: String = ""
 
 

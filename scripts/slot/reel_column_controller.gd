@@ -23,6 +23,9 @@ var _clip_box: Control
 var _cells: Array[PanelContainer] = []
 var _icons: Array[TextureRect] = []
 var _boost_badges: Array[Label] = []
+var _hazard_badges: Array[Label] = []
+var _row_hazards: Dictionary = {}
+var _pattern_rows: Array[int] = []
 var _spin_streak_overlay: Control
 var _drum_top_shade: ColorRect
 var _drum_bottom_shade: ColorRect
@@ -97,9 +100,25 @@ func _build_reel_strip_nodes() -> void:
 		boost_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cell_layer.add_child(boost_badge)
 
+		var haz_badge := Label.new()
+		haz_badge.name = "HazardBadge"
+		haz_badge.text = ""
+		haz_badge.visible = false
+		haz_badge.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+		haz_badge.offset_left = 2.0
+		haz_badge.offset_top = -12.0
+		haz_badge.offset_right = 32.0
+		haz_badge.offset_bottom = 0.0
+		haz_badge.add_theme_font_size_override("font_size", 10)
+		haz_badge.add_theme_color_override("font_outline_color", UIPalette.BORDER_IRON_DARK)
+		haz_badge.add_theme_constant_override("outline_size", 2)
+		haz_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cell_layer.add_child(haz_badge)
+
 		_cells.append(cell)
 		_icons.append(icon)
 		_boost_badges.append(boost_badge)
+		_hazard_badges.append(haz_badge)
 
 	# Cylindrical drum shadow bands at top/bottom give the reel window 3D arcade depth.
 	_drum_top_shade = ColorRect.new()
@@ -205,6 +224,18 @@ func is_busy() -> bool:
 
 func set_payline_highlight(mode: String) -> void:
 	_apply_idle_cell_styles(mode)
+
+
+func set_row_hazards(hazards: Dictionary) -> void:
+	_row_hazards = hazards.duplicate()
+	if state == ReelState.IDLE:
+		_apply_idle_cell_styles("none")
+
+
+func set_pattern_rows(rows: Array[int]) -> void:
+	_pattern_rows = rows.duplicate()
+	if state == ReelState.IDLE:
+		_apply_idle_cell_styles("none")
 
 
 func play_payline_highlight_animation(mode: String) -> void:
@@ -373,6 +404,7 @@ func _apply_spinning_cell_styles() -> void:
 
 func _apply_idle_cell_styles(highlight_mode: String) -> void:
 	for i in range(_cells.size()):
+		var row := i - 1
 		var is_payline := i == 2
 		var bg := Color("#ECE9E1") if is_payline else UIPalette.REEL_STONE_SHADE
 		var border := UIPalette.ACCENT_CRIMSON if is_payline else Color("#7A776E")
@@ -386,6 +418,37 @@ func _apply_idle_cell_styles(highlight_mode: String) -> void:
 				bg = Color("#F5D8D8")
 				border = UIPalette.ACCENT_CRIMSON
 				border_px = 2
+		if row >= 0 and _pattern_rows.has(row):
+			bg = Color("#FFF4D2")
+			border = UIPalette.FOCUS_GOLD
+			border_px = 2
+		var haz_kind: StringName = _row_hazards.get(row, &"") if row >= 0 else &""
+		if i < _hazard_badges.size():
+			var hb := _hazard_badges[i]
+			match haz_kind:
+				&"burn":
+					bg = Color("#F8D4B8")
+					border = Color("#E86A24")
+					border_px = 2
+					hb.text = "BRN"
+					hb.add_theme_color_override("font_color", Color("#FF8A38"))
+					hb.visible = true
+				&"frost":
+					bg = Color("#CBEBF8")
+					border = Color("#38B6E8")
+					border_px = 2
+					hb.text = "FRZ"
+					hb.add_theme_color_override("font_color", Color("#7CE0FF"))
+					hb.visible = true
+				&"curse":
+					bg = Color("#DEC8F2")
+					border = Color("#9B4DE0")
+					border_px = 2
+					hb.text = "HEX"
+					hb.add_theme_color_override("font_color", Color("#D294FF"))
+					hb.visible = true
+				_:
+					hb.visible = false
 		_cells[i].add_theme_stylebox_override(
 			"panel",
 			UIPalette.make_pixel_box(bg, border, border_px, 0, 2, 2)

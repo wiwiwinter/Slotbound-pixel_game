@@ -21,6 +21,8 @@ var jackpot_name: String = ""
 var bonus_holds_restored: int = 0
 var lock_reel_index: int = -1
 var lock_reel_spins: int = 0
+var corrupt_cell_kind: StringName = &""
+var corrupt_cell_turns: int = 0
 var thorns_damage_to_enemy: int = 0
 
 var combat_log_line: String = ""

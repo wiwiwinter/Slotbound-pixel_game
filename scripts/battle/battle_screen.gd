@@ -1041,6 +1041,7 @@ func _on_boss_phase_shifted(phase_info: Dictionary) -> void:
 	)
 	_sync_hud_and_arena()
 	battle_arena.play_boss_phase_transition(String(phase_info.get("title", "Boss Phase 2!")))
+	battle_arena.play_impact_flash(Color(0.95, 0.22, 0.28, 0.30), 0.28)
 
 
 func _on_round_resolved(
@@ -1048,12 +1049,17 @@ func _on_round_resolved(
 	player_report: CombatActionReport,
 	enemy_report: CombatActionReport
 ) -> void:
+	if player_report != null and (player_report.was_critical_hit or not player_report.jackpot_name.is_empty()):
+		var flash_col := Color(1.0, 0.86, 0.35, 0.26) if not player_report.jackpot_name.is_empty() else Color(0.98, 0.72, 0.25, 0.18)
+		battle_arena.play_impact_flash(flash_col, 0.22)
 	if player_report != null and player_report.bonus_holds_restored > 0:
 		slot_machine_panel.grant_bonus_holds(player_report.bonus_holds_restored)
 	if enemy_report != null and enemy_report.bonus_holds_restored < 0:
 		slot_machine_panel.drain_hold_charges(-enemy_report.bonus_holds_restored)
 	if enemy_report != null and enemy_report.lock_reel_index >= 0 and enemy_report.lock_reel_spins > 0:
 		slot_machine_panel.lock_reel_for_spins(enemy_report.lock_reel_index, enemy_report.lock_reel_spins)
+	if enemy_report != null and not enemy_report.corrupt_cell_kind.is_empty() and enemy_report.corrupt_cell_turns > 0:
+		slot_machine_panel.corrupt_random_cell(enemy_report.corrupt_cell_kind, enemy_report.corrupt_cell_turns)
 	_sync_hud_and_arena()
 	slot_machine_panel.show_combat_outcome_cue(player_report)
 	if (
@@ -1205,14 +1211,11 @@ func show_milestone_toast(title: String, shards: int) -> void:
 	toast.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	toast.position = Vector2((size.x - 240.0) * 0.5, -40.0)
 	toast.custom_minimum_size = Vector2(240.0, 32.0)
-	var tw := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	var tw := toast.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_property(toast, "position:y", 10.0, 0.16)
 	tw.tween_interval(1.9)
 	tw.tween_property(toast, "modulate:a", 0.0, 0.20)
-	tw.tween_callback(func() -> void:
-		if is_instance_valid(toast):
-			toast.queue_free()
-	)
+	tw.tween_callback(toast.queue_free)
 
 
 func _on_battle_ended(is_victory: bool, summary: Dictionary) -> void:
@@ -1823,14 +1826,11 @@ func play_flying_coins_to_hud(gold_amount: int) -> void:
 		coin.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		coin.global_position = origin + Vector2(randf_range(-24.0, 24.0), randf_range(-14.0, 14.0))
 		add_child(coin)
-		var tw := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+		var tw := coin.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
 		tw.tween_interval(float(i) * 0.045)
 		tw.tween_property(coin, "global_position", target, 0.34 / maxf(0.5, battle_arena.animation_speed_scale))
 		tw.parallel().tween_property(coin, "scale", Vector2(0.75, 0.75), 0.34 / maxf(0.5, battle_arena.animation_speed_scale))
-		tw.tween_callback(func() -> void:
-			if is_instance_valid(coin):
-				coin.queue_free()
-		)
+		tw.tween_callback(coin.queue_free)
 
 
 func _refresh_guide_odds_text() -> void:

@@ -394,16 +394,56 @@ func set_rng_seed(seed_value: int) -> void:
 
 var enemy_locked_reel: int = -1
 var enemy_lock_spins_remaining: int = 0
+var cell_hazards: Dictionary = {}  # Vector2i(col, row) -> {"kind": StringName, "turns": int}
 
 
 func reset_battle_charges(max_holds: int = 2, max_rerolls: int = 1) -> void:
 	held_reels = [false, false, false]
 	clear_enemy_reel_lock()
+	clear_cell_hazards()
 	if relic_manager != null:
 		relic_manager.reset_battle_counters()
 	hold_charges = maxi(0, max_holds)
 	reroll_charges = maxi(0, max_rerolls)
 	_refresh_manipulation_controls()
+
+
+func set_cell_hazard(cell: Vector2i, kind: StringName, turns: int) -> void:
+	if cell.x < 0 or cell.x > 2 or cell.y < 0 or cell.y > 2 or turns <= 0 or kind.is_empty():
+		return
+	cell_hazards[cell] = {"kind": kind, "turns": turns}
+	_sync_reel_cell_hazards()
+
+
+func corrupt_random_cell(kind: StringName, turns: int) -> Vector2i:
+	if kind.is_empty() or turns <= 0:
+		return Vector2i(-1, -1)
+	var candidates: Array[Vector2i] = []
+	for c in range(3):
+		for r in range(3):
+			var pos := Vector2i(c, r)
+			if not cell_hazards.has(pos):
+				candidates.append(pos)
+	var pick := candidates[rng.randi_range(0, candidates.size() - 1)] if not candidates.is_empty() else Vector2i(rng.randi_range(0, 2), rng.randi_range(0, 2))
+	set_cell_hazard(pick, kind, turns)
+	return pick
+
+
+func clear_cell_hazards() -> void:
+	cell_hazards.clear()
+	for rc in reel_controllers:
+		rc.set_pattern_rows([])
+	_sync_reel_cell_hazards()
+
+
+func _sync_reel_cell_hazards() -> void:
+	for c in range(reel_controllers.size()):
+		var row_map: Dictionary = {}
+		for r in range(3):
+			var pos := Vector2i(c, r)
+			if cell_hazards.has(pos):
+				row_map[r] = cell_hazards[pos]["kind"]
+		reel_controllers[c].set_row_hazards(row_map)
 
 
 func lock_reel_for_spins(reel_idx: int, spins: int) -> void:
@@ -675,10 +715,21 @@ func _finalize_spin() -> void:
 	for rc in reel_controllers:
 		final_grid.append(rc.current_window.duplicate())
 
-	last_result = SlotComboEvaluator.evaluate_grid(final_grid, multi_line_enabled)
+	last_result = SlotComboEvaluator.evaluate_grid(final_grid, multi_line_enabled, cell_hazards)
 	last_result.wager_active = wager_armed and not is_last_spin_reroll
 	if not is_last_spin_reroll:
 		wager_armed = false
+	for pcell in last_result.purified_cells:
+		cell_hazards.erase(pcell)
+	var expired: Array[Vector2i] = []
+	for k in cell_hazards.keys():
+		var h: Dictionary = cell_hazards[k]
+		h["turns"] = int(h.get("turns", 1)) - 1
+		if int(h["turns"]) <= 0:
+			expired.append(k as Vector2i)
+	for ek in expired:
+		cell_hazards.erase(ek)
+	_sync_reel_cell_hazards()
 	if relic_manager != null and not relic_manager.last_spin_manipulations.is_empty():
 		last_result.summary_text += " (%s)" % ", ".join(relic_manager.last_spin_manipulations)
 
@@ -706,6 +757,11 @@ func _finalize_spin() -> void:
 
 func _apply_result_presentation(result: SlotSpinResult) -> void:
 	for col_idx in range(reel_controllers.size()):
+		var p_rows: Array[int] = []
+		for pcell in result.grid_pattern_cells:
+			if pcell.x == col_idx:
+				p_rows.append(pcell.y)
+		reel_controllers[col_idx].set_pattern_rows(p_rows)
 		var mode := "none"
 		if result.winning_reel_indices.has(col_idx):
 			mode = "hazard" if result.is_hazard_outcome else "win"

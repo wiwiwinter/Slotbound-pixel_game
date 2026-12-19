@@ -131,13 +131,10 @@ func _spawn_landing_dust(center: Vector2) -> void:
 		puff.position = center + Vector2(randf_range(-4.0, 4.0), 6.0)
 		map_canvas.add_child(puff)
 		var dir := Vector2(cos(float(i) * PI / 3.0), sin(float(i) * PI / 3.0) * 0.45)
-		var tw := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		var tw := puff.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		tw.tween_property(puff, "position", puff.position + dir * 16.0, 0.22)
 		tw.parallel().tween_property(puff, "modulate:a", 0.0, 0.22)
-		tw.tween_callback(func() -> void:
-			if is_instance_valid(puff):
-				puff.queue_free()
-		)
+		tw.tween_callback(puff.queue_free)
 
 
 func _build_icon_legend() -> void:

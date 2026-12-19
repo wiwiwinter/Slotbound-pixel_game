@@ -88,17 +88,11 @@ func _spawn_pixel_trail_chunk(is_crit: bool) -> void:
 		blk.color = col
 		blk.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		sparks_root.add_child(blk)
-		var btw := create_tween()
+		var btw := blk.create_tween()
 		btw.tween_interval(0.06)
-		btw.tween_callback(func() -> void:
-			if is_instance_valid(blk):
-				blk.modulate.a = 0.4
-		)
+		btw.tween_property(blk, "modulate:a", 0.4, 0.0)
 		btw.tween_interval(0.05)
-		btw.tween_callback(func() -> void:
-			if is_instance_valid(blk):
-				blk.queue_free()
-		)
+		btw.tween_callback(blk.queue_free)
 
 
 func _on_impact(is_crit: bool) -> void:

@@ -190,6 +190,59 @@ func _apply_consumable_effects(item: ItemData) -> String:
 	return "Used %s (%s)" % [item.display_name, detail]
 
 
+const SET_DEFS := [
+	{
+		"id": &"stormcaller_set",
+		"name": "Stormcaller Set (2pc)",
+		"keywords": ["storm", "thunder", "lightning", "tempest"],
+		"desc": "+12% Crit Chance",
+		"crit": 0.12,
+		"atk": 0,
+		"hp": 0,
+	},
+	{
+		"id": &"gilded_sovereign_set",
+		"name": "Gilded Sovereign Set (2pc)",
+		"keywords": ["gold", "gilded", "crown", "sovereign", "midas"],
+		"desc": "+4 Attack, +6 Max HP",
+		"crit": 0.0,
+		"atk": 4,
+		"hp": 6,
+	},
+	{
+		"id": &"blood_oath_set",
+		"name": "Blood Oath Set (2pc)",
+		"keywords": ["blood", "crimson", "vampire", "cursed"],
+		"desc": "+3 Attack, +12 Max HP",
+		"crit": 0.0,
+		"atk": 3,
+		"hp": 12,
+	},
+]
+
+
+func get_active_set_bonuses() -> Array[Dictionary]:
+	var active: Array[Dictionary] = []
+	for sdef in SET_DEFS:
+		var matches := 0
+		var kws: Array = sdef["keywords"]
+		for idx in range(EQUIP_SLOT_COUNT):
+			var it := equipped[idx]
+			if it == null or it.is_consumable():
+				continue
+			var hay := (String(it.item_id) + " " + it.display_name).to_lower()
+			var matched := false
+			for kw in kws:
+				if hay.contains(String(kw)):
+					matched = true
+					break
+			if matched:
+				matches += 1
+		if matches >= 2:
+			active.append(sdef)
+	return active
+
+
 func recalculate_and_apply_bonuses() -> void:
 	var total_atk := 0
 	var total_def := 0
@@ -210,6 +263,11 @@ func recalculate_and_apply_bonuses() -> void:
 		for raw_key in item.symbol_weight_bonuses.keys():
 			var sym_id := StringName(raw_key)
 			weight_bonuses[sym_id] = float(weight_bonuses.get(sym_id, 0.0)) + float(item.symbol_weight_bonuses[raw_key])
+
+	for sdef in get_active_set_bonuses():
+		total_atk += int(sdef.get("atk", 0))
+		total_hp += int(sdef.get("hp", 0))
+		total_crit += float(sdef.get("crit", 0.0))
 
 	if _player != null:
 		_player.apply_equipment_bonuses(total_atk, total_def, total_hp, total_heal, total_crit)

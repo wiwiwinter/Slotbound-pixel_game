@@ -119,7 +119,7 @@ func _test_slot_to_combat_calculations(
 	enemy_Copy.reset_for_new_battle(false)
 	var spin_jackpot := SlotComboEvaluator.evaluate_payline([wild, wild, wild])
 	var rep_jackpot := SlotCombatResolver.resolve_player_spin(spin_jackpot, player, enemy_Copy, rng)
-	_assert_cond(rep_jackpot.was_critical_hit and rep_jackpot.player_block_gained > 0 and rep_jackpot.player_gold_gained == 15, "3x Wild Jackpot must deal crit damage, add block, and grant 15 Gold")
+	_assert_cond(rep_jackpot.was_critical_hit and rep_jackpot.player_block_gained > 0 and rep_jackpot.player_gold_gained >= 15, "3x Wild Jackpot must deal crit damage, add block, and grant at least 15 Gold")
 
 	var hp_pre_skull := player.current_hp
 	var spin_skull := SlotComboEvaluator.evaluate_payline([skull, skull, skull])

@@ -82,7 +82,7 @@ func _setup_filter_buttons() -> void:
 	for entry in filters:
 		var fid := int(entry["id"])
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(0, 32)
+		btn.custom_minimum_size = Vector2(0, 44)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.add_theme_font_size_override("font_size", 10)
 		btn.text = String(entry["label"])

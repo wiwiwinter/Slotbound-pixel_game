@@ -1,28 +1,37 @@
-# SLOTBOUND Android Release Checklist
+# SLOTBOUND Android Release Checklist (`v2.0.0`, Version Code `9`)
 
-## Pre-Export Configuration (Verified in Repo)
-- **Version:** `1.0.0` (`version/code = 1`) in `project.godot` and `export_presets.cfg`.
-- **Package ID:** `com.slotbound.roguelike` (Portrait orientation locked, `360x640` base canvas with `canvas_items` + `expand`, safe-area cutout padding enabled on mobile).
-- **Rendering & Battery:** Forward Mobile renderer with OpenGL3 fallback, nearest-neighbor pixel filtering, 2D pixel snapping, ETC2/ASTC texture compression enabled, and `max_fps = 60`.
-- **Touch & Lifecycle:** All interactive buttons `>= 44x44 px`, `emulate_mouse_from_touch` enabled, Android hardware Back button handled (`NOTIFICATION_WM_GO_BACK_REQUEST`), and automatic save persistence on pause/background/exit (`NOTIFICATION_APPLICATION_PAUSED`, `NOTIFICATION_APPLICATION_FOCUS_OUT`, `NOTIFICATION_WM_CLOSE_REQUEST`).
-- **Test Exclusion:** `export_presets.cfg` excludes `test/*` and `*.md` from packaged APK/AAB builds.
+## 1. Project & Export Configuration
+- **App ID:** `com.slotbound.roguelike`
+- **Version:** `2.1.0` (`version/code = 10`) - sync `project.godot` and `export_presets.cfg` using `tools/bump_version.ps1`.
+- **Android SDK:** Release AAB preset (`use_gradle_build=true`) targets `min_sdk = 24`, `target_sdk = 36` (Google Play requirement since Aug 31, 2026). Debug APK preset uses the prebuilt Godot template (`use_gradle_build=false`) with `permissions/vibrate=true`.
+- **Architectures:** `arm64-v8a` + `armeabi-v7a`.
+- **Permissions:** `permissions/vibrate=true` enabled for `HapticsHelper`.
+- **Renderer:** Godot `4.7.2` Mobile renderer (`rendering_method="mobile"`), `60 FPS` cap, ETC2/ASTC texture compression. *(Benchmark Compatibility renderer on low-end devices before shipping widely; verify `tutorial_blur_dim.gdshader` `hint_screen_texture` output.)*
+- **Exclusions:** `exclude_filter="test/*,*.md,docs/*"`.
+- **Licensing & Provenance:** Verify `LICENSE` and `ASSETS.md` are up to date before store upload.
 
-## Building Locally for Android (Godot 4.7+)
-1. Open the project in Godot Editor (`godot -e --path .`).
-2. Install **Godot Android Export Templates** via `Editor -> Manage Export Templates`.
-3. Configure Android SDK & JDK paths under `Editor -> Editor Settings -> Export -> Android`.
-4. **Debug APK (Device Testing):**
-   ```powershell
-   mkdir build\android -Force
-   godot --headless --path . --export-debug "Android Debug APK" build/android/slotbound-debug.apk
-   ```
-5. **Release AAB (Google Play):**
-   - Generate a release keystore (`keytool -genkey -v -keystore release.keystore -alias slotbound -keyalg RSA -keysize 2048 -validity 10000`).
-   - Assign the keystore path/alias/password locally in `Project -> Export -> Android Release AAB (Google Play)` (never commit `.keystore` files to Git).
-   - Export via `Project -> Export -> Export Project`.
+## 2. Build & 16 KB Page-Size Verification
+```powershell
+# Bump version across project.godot and export_presets.cfg
+powershell -ExecutionPolicy Bypass -File tools/bump_version.ps1 -VersionName "2.0.1" -VersionCode 10
 
-## Device Verification Steps
-- Install APK via `adb install -r build/android/slotbound-debug.apk`.
-- Confirm launch opens directly on the **SLOTBOUND Main Menu** in portrait orientation.
-- Verify touch responsiveness on **Spin Reels**, **Pull** lever, **Hold 1..3**, **Reroll**, tap-to-inspect reel symbols, **Bag**, **Shop**, **Sanctuary Hub**, and **Settings**.
-- Background the app mid-run, force-close it, relaunch, and verify **Continue Run (Floor X, Stage Y/8)** restores exact HP, Gold, items, relics, and floor progress while preserving permanent Soul Shards and upgrades.
+# Export Debug APK
+godot --headless --path . --export-debug "Android Debug APK" build/android/slotbound-debug.apk
+
+# Verify 16 KB page alignment (Google Play requirement for Android 15+ native binaries)
+& "$env:ANDROID_HOME\build-tools\35.0.1\zipalign.exe" -c -P 16 -v 4 build/android/slotbound-debug.apk
+```
+For Google Play AAB release:
+```powershell
+godot --headless --path . --export-release "Android Release AAB (Google Play)" build/android/slotbound-release.aab
+bundletool dump config --bundle=build/android/slotbound-release.aab
+# Confirm PAGE_ALIGNMENT_16K is present
+```
+
+## 3. Mandatory On-Device QA Checks
+1. **Crash-Safe Lifecycle Autosave (`P0-3`):** Background the app mid-run, force-stop it immediately, relaunch, and verify both `meta_profile.json` and `active_run.json` load intact (or recover from `.bak`).
+2. **Hero Class & Heat Cold Resume (`P0-1`):** Start a Warlock run at Heat 3, force-close, relaunch, tap **Continue Run**, and confirm Warlock sprite/passives/holds and Heat 3 enemy stats persist.
+3. **Mid-Encounter & Reward Resume (`P0-7`):** Save & cold-resume on an **Elite** fight, a **Merchant** shop, and a **Victory Reward** modal; verify none downgrade to a Normal fight.
+4. **Daily Run UTC Determinism (`P0-5`):** Launch Daily Run on two devices in different time zones on the same UTC date and confirm identical Floor 1/2 maps and House Rule.
+5. **Haptics & Audio Focus (`P5-6`, `P5-7`):** Confirm tactile vibration triggers on Spin/Crit when `Vibe: On`, and verify BGM pauses/resumes cleanly when backgrounded or interrupted by a phone call.
+6. **Play Store Policy:** Complete Data Safety form (offline-only, no network calls), answer simulated-gambling content rating questionnaire accurately, and never link simulated slots to real-money gambling or gambling ads.

@@ -76,6 +76,8 @@ var _tutorial_next_btn: Button = null
 var _tutorial_skip_btn: Button = null
 var _tutorial_fade_tween: Tween = null
 var _tutorial_step: int = 0
+var combat_log := CombatLog.new()
+var modal_stack: ModalStack = null
 var _speed_index: int = 0
 const SPEED_OPTIONS := [1.0, 1.5, 2.0]
 const SPEED_LABELS := ["Speed: 1x", "Speed: 1.5x", "Speed: 2x"]
@@ -118,6 +120,9 @@ func _ready() -> void:
 	bottom_equipment_bar.quick_use_consumable_requested.connect(_on_quick_use_consumable_requested)
 	_build_consumable_confirm_modal()
 	_build_tutorial_banner()
+	modal_stack = ModalStack.new()
+	modal_stack.name = "ModalStack"
+	add_child(modal_stack)
 
 	inventory_modal.bind_inventory(inventory_manager)
 	inventory_modal.bind_relic_manager(relic_manager)
@@ -224,7 +229,9 @@ func set_progression_enabled(enabled: bool) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
-		if tutorial_dimmer != null and tutorial_dimmer.visible:
+		if modal_stack != null and modal_stack.pop_top():
+			get_viewport().set_input_as_handled()
+		elif tutorial_dimmer != null and tutorial_dimmer.visible:
 			dismiss_tutorial()
 			get_viewport().set_input_as_handled()
 		elif consumable_confirm_overlay != null and consumable_confirm_overlay.visible:
@@ -920,6 +927,7 @@ func _on_run_victory(summary: Dictionary) -> void:
 
 
 func _on_battle_started(player: CombatantState, enemy: CombatantState) -> void:
+	combat_log.clear()
 	outcome_overlay.visible = false
 	slot_machine_panel.set_combat_locked(false)
 	var cdef := HeroClassData.get_class_def(progression_controller.active_class_id)
@@ -980,6 +988,22 @@ func _on_round_resolved(
 	)
 	if combat_controller.player_state != null and combat_controller.player_state.is_alive():
 		combat_controller.player_state.add_ultimate_charge(1)
+		# Floor Biome Modifiers (Category B #9)
+		if progression_enabled and progression_controller != null:
+			var bmod := RunProgressionController.get_biome_modifier(progression_controller.floor_number)
+			match bmod["id"]:
+				&"badlands_gold":
+					if spin != null and spin.is_winning_spin:
+						combat_controller.player_state.add_gold(2)
+				&"crypt_bleed":
+					if player_report != null and player_report.was_critical_hit and combat_controller.enemy_state != null and combat_controller.enemy_state.is_alive():
+						combat_controller.enemy_state.add_status(&"bleed", 1)
+				&"abyssal_charge":
+					if spin != null:
+						for sym in spin.payline:
+							if sym != null and sym.is_wild:
+								combat_controller.player_state.add_ultimate_charge(1)
+								break
 	if progression_controller != null and progression_controller.run_stats != null:
 		progression_controller.run_stats.record_round(spin, player_report, enemy_report, enemy_defeated)
 	battle_arena.play_exchange_feedback(player_report, enemy_report, enemy_defeated, spin)
@@ -1024,16 +1048,7 @@ func _on_round_resolved(
 			bgm_player.set_intensity(&"overdrive")
 		_try_award_milestone("fever_master")
 	if save_manager != null and player_report != null:
-		if player_report.damage_to_enemy >= 45:
-			_try_award_milestone("high_roller_100")
-		if spin != null and spin.combo_type == SlotSpinResult.ComboType.JACKPOT_WILD:
-			_try_award_milestone("wild_jackpot")
-		if enemy_defeated and combat_controller.enemy_state != null and combat_controller.enemy_state.stats != null and combat_controller.enemy_state.stats.is_boss:
-			_try_award_milestone("first_boss")
-			if combat_controller.enemy_state.stats.unit_id == &"croupier_lich":
-				_try_award_milestone("floor3_victor")
-			if progression_controller != null and progression_controller.heat_level >= 3:
-				_try_award_milestone("heat3_clear")
+		_check_combat_milestones(player_report, spin, enemy_defeated)
 
 	if player_report != null and player_report.player_gold_gained > 0:
 		slot_machine_panel.sfx_hooks.play_cue(&"coin_burst")
@@ -1041,11 +1056,34 @@ func _on_round_resolved(
 
 	var banner_parts: PackedStringArray = []
 	if player_report != null and not player_report.combat_log_line.is_empty():
+		var p_line := "T%d You: %s" % [combat_controller.turn_number, player_report.combat_log_line]
+		combat_log.add_line(p_line)
 		banner_parts.append("You: " + player_report.combat_log_line)
 	if enemy_report != null and not enemy_report.combat_log_line.is_empty():
+		var e_line := "T%d %s" % [combat_controller.turn_number, enemy_report.combat_log_line]
+		combat_log.add_line(e_line)
 		banner_parts.append(enemy_report.combat_log_line)
 	if not banner_parts.is_empty():
 		battle_arena.set_combat_banner("  ||  ".join(banner_parts))
+
+
+func _check_combat_milestones(
+	player_report: CombatActionReport,
+	spin: SlotSpinResult,
+	enemy_defeated: bool
+) -> void:
+	if save_manager == null or player_report == null:
+		return
+	if player_report.damage_to_enemy >= 45:
+		_try_award_milestone("high_roller_100")
+	if spin != null and spin.combo_type == SlotSpinResult.ComboType.JACKPOT_WILD:
+		_try_award_milestone("wild_jackpot")
+	if enemy_defeated and combat_controller.enemy_state != null and combat_controller.enemy_state.stats != null and combat_controller.enemy_state.stats.is_boss:
+		_try_award_milestone("first_boss")
+		if combat_controller.enemy_state.stats.unit_id == &"croupier_lich":
+			_try_award_milestone("floor3_victor")
+		if progression_controller != null and progression_controller.heat_level >= 3:
+			_try_award_milestone("heat3_clear")
 
 
 func _try_award_milestone(ach_id: String) -> void:
@@ -1243,19 +1281,30 @@ func _on_ultimate_requested() -> void:
 
 	battle_arena.show_relic_trigger_toast(msg.left(28), UIDesignSystem.get_ui_icon(&"prism"))
 	battle_arena.set_combat_banner(msg)
+	combat_log.add_line("T%d %s" % [combat_controller.turn_number, msg])
 	var killed := e != null and not e.is_alive()
+	if progression_controller != null and progression_controller.run_stats != null:
+		progression_controller.run_stats.record_round(null, rep, null, killed)
+	_check_combat_milestones(rep, null, killed)
 	battle_arena.play_exchange_feedback(rep, null, killed, null)
 	_sync_hud_and_arena()
-	if killed:
-		combat_controller.phase = BattleCombatController.BattlePhase.VICTORY
-		combat_controller.battle_ended.emit(true, {
-			"enemy_name": e.display_name,
-			"turns": combat_controller.turn_number,
-			"player_hp": p.current_hp,
-			"player_max_hp": p.max_hp,
-			"damage_dealt": rep.enemy_hp_lost,
-			"gold_earned": rep.player_gold_gained,
-		})
+	combat_controller.apply_ultimate(rep)
+
+
+func sync_hud_and_arena() -> void:
+	_sync_hud_and_arena()
+
+
+func toggle_music() -> void:
+	_on_toggle_music()
+
+
+func cycle_anim_speed() -> void:
+	_on_cycle_anim_speed()
+
+
+func toggle_screen_shake() -> void:
+	_on_toggle_screen_shake()
 
 
 func _sync_hud_and_arena() -> void:
@@ -1275,7 +1324,7 @@ func _setup_codex_tabs() -> void:
 	_codex_tab_buttons.clear()
 	for idx in range(CODEX_DATA.CHAPTER_TITLES.size()):
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(0, 32)
+		btn.custom_minimum_size = Vector2(0, 44)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.add_theme_font_size_override("font_size", 10)
 		btn.text = CODEX_DATA.CHAPTER_TITLES[idx]
@@ -1471,7 +1520,7 @@ func _build_tutorial_banner() -> void:
 	vbox.add_child(btn_row)
 
 	_tutorial_skip_btn = Button.new()
-	_tutorial_skip_btn.custom_minimum_size = Vector2(76, 36)
+	_tutorial_skip_btn.custom_minimum_size = Vector2(80, 44)
 	_tutorial_skip_btn.add_theme_font_size_override("font_size", 10)
 	_tutorial_skip_btn.text = "Skip"
 	UIDesignSystem.style_button(_tutorial_skip_btn, &"stone")
@@ -1480,7 +1529,7 @@ func _build_tutorial_banner() -> void:
 
 	_tutorial_next_btn = Button.new()
 	_tutorial_next_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_tutorial_next_btn.custom_minimum_size = Vector2(130, 36)
+	_tutorial_next_btn.custom_minimum_size = Vector2(130, 44)
 	_tutorial_next_btn.add_theme_font_size_override("font_size", 10)
 	_tutorial_next_btn.text = "Next Tip"
 	UIDesignSystem.style_button(_tutorial_next_btn, &"amber")

@@ -32,7 +32,7 @@ Version: `2.0.0` (Android Portrait Ready)
 ## Quick Start
 
 ### Requirements
-- **Godot Engine 4.3+** (built and verified on **Godot 4.7.2**)
+- **Godot Engine 4.7.x** (built and verified on **Godot 4.7.2**)
 
 ### Play Immediately
 ```powershell
@@ -216,7 +216,7 @@ godot_console --path . --headless -s res://test/test_v200_expansion.gd
 
 ## Exporting for Android
 
-Android export presets are pre-configured in `export_presets.cfg` (`com.slotbound.roguelike`, `arm64-v8a` + `armeabi-v7a`, SDK 24-34, portrait immersive mode, excluding `test/*` and `*.md`).
+Android export presets are pre-configured in `export_presets.cfg` (`com.slotbound.roguelike`, `arm64-v8a` + `armeabi-v7a`, SDK 24-36, `permissions/vibrate=true`, portrait immersive mode, excluding `test/*`, `*.md`, and `docs/*`).
 
 1. Open the project in **Godot Editor** and install the Android Export Templates (`Editor -> Manage Export Templates`).
 2. Configure your Android SDK and JDK paths in `Editor -> Editor Settings -> Export -> Android`.

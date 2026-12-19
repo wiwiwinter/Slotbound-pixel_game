@@ -2,6 +2,9 @@ class_name SlotProbabilityConfig
 extends Resource
 
 const BASELINE_LUCK := 3
+const HAZARD_WEIGHT_FLOOR := 2.0
+const WILD_WEIGHT_CEILING := 18.0
+const STANDARD_WEIGHT_CEILING := 120.0
 
 @export var symbols: Array[SlotSymbolData] = []
 @export var per_reel_weight_multipliers: Dictionary = {}
@@ -44,6 +47,19 @@ func clear_weight_override(symbol_id: StringName) -> void:
 func add_weight_modifier(symbol_id: StringName, delta: float) -> void:
 	var current: float = float(_flat_weight_modifiers.get(symbol_id, 0.0))
 	_flat_weight_modifiers[symbol_id] = current + delta
+
+
+func get_flat_weight_modifiers() -> Dictionary:
+	var out: Dictionary = {}
+	for k in _flat_weight_modifiers.keys():
+		out[String(k)] = float(_flat_weight_modifiers[k])
+	return out
+
+
+func set_flat_weight_modifiers(mods: Dictionary) -> void:
+	_flat_weight_modifiers.clear()
+	for raw_key in mods.keys():
+		_flat_weight_modifiers[StringName(String(raw_key))] = float(mods[raw_key])
 
 
 func set_equipment_weight_modifiers(bonuses: Dictionary) -> void:
@@ -140,6 +156,13 @@ func get_effective_weight(sym: SlotSymbolData, reel_index: int = -1) -> float:
 		var reel_map: Variant = per_reel_weight_multipliers[reel_index]
 		if reel_map is Dictionary and reel_map.has(sym.symbol_id):
 			weight *= float(reel_map[sym.symbol_id])
+
+	if sym.is_hazard:
+		weight = clampf(weight, HAZARD_WEIGHT_FLOOR, STANDARD_WEIGHT_CEILING)
+	elif sym.is_wild:
+		weight = clampf(weight, 0.0, WILD_WEIGHT_CEILING)
+	else:
+		weight = clampf(weight, 0.0, STANDARD_WEIGHT_CEILING)
 	return maxf(0.0, weight)
 
 

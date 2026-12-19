@@ -257,27 +257,31 @@ func buy_stock_entry(
 		return {"ok": false, "message": "Not enough Gold (%dG needed)." % price, "cost": 0}
 
 	var kind: StringName = entry.get("kind", &"")
-	if kind == &"item" and inventory != null and inventory.backpack.size() >= inventory.max_backpack_size:
-		return {"ok": false, "message": "Backpack full. Sell an item first.", "cost": 0}
-
-	player.gold -= price
-	player.gold_changed.emit(player.gold)
-	total_gold_spent += price
-	items_bought_count += 1
-	entry["sold"] = true
+	if kind == &"item":
+		var check_item := entry.get("item") as ItemData
+		if check_item == null or inventory == null:
+			return {"ok": false, "message": "Item unavailable.", "cost": 0}
+		if inventory.backpack.size() >= inventory.max_backpack_size:
+			return {"ok": false, "message": "Backpack full. Sell an item first.", "cost": 0}
+	elif kind == &"relic":
+		var check_rel := entry.get("relic") as RelicData
+		if check_rel == null or relic_manager == null:
+			return {"ok": false, "message": "Relic unavailable.", "cost": 0}
+		if relic_manager.has_relic(check_rel.relic_id):
+			return {"ok": false, "message": "Relic already owned.", "cost": 0}
 
 	var msg := ""
 	match kind:
 		&"item":
 			var item := entry.get("item") as ItemData
-			if item != null and inventory != null:
-				inventory.add_item(item)
-				msg = "Bought %s for %dG." % [item.display_name, price]
+			if not inventory.add_item(item):
+				return {"ok": false, "message": "Backpack full. Sell an item first.", "cost": 0}
+			msg = "Bought %s for %dG." % [item.display_name, price]
 		&"relic":
 			var rel := entry.get("relic") as RelicData
-			if rel != null and relic_manager != null:
-				relic_manager.add_relic(rel)
-				msg = "Bound Relic %s for %dG." % [rel.display_name, price]
+			if not relic_manager.add_relic(rel):
+				return {"ok": false, "message": "Relic already owned.", "cost": 0}
+			msg = "Bound Relic %s for %dG." % [rel.display_name, price]
 		&"service_heal":
 			var healed := player.heal(int(entry.get("amount", 24)))
 			msg = "Field Surgery restored +%d HP for %dG." % [healed, price]
@@ -313,6 +317,12 @@ func buy_stock_entry(
 		&"upgrade_stock":
 			extra_stock_slots = mini(economy_config.max_extra_stock_slots, extra_stock_slots + 1)
 			msg = "Expanded Cart active! Future shops carry +%d item." % extra_stock_slots
+
+	player.gold -= price
+	player.gold_changed.emit(player.gold)
+	total_gold_spent += price
+	items_bought_count += 1
+	entry["sold"] = true
 
 	shop_updated.emit()
 	return {"ok": true, "message": msg, "cost": price}

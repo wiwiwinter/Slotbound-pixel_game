@@ -28,6 +28,37 @@ const ACCENT_CRIMSON_PRESSED := Color("#6E1A1A")
 const FOCUS_GOLD := Color("#F5B942")
 
 const TEXT_PRIMARY := Color("#F2E7CC")
+
+const MAP_BIOME_PALETTES: Array[Dictionary] = [
+	{
+		"bg": Color("#2B201B"),
+		"inner": Color("#352721"),
+		"frame": Color("#9E7A48"),
+		"landmark": Color("#46352C"),
+		"landmark_hi": Color("#614A3D"),
+	},
+	{
+		"bg": Color("#1E1A2B"),
+		"inner": Color("#272138"),
+		"frame": Color("#6B5B8E"),
+		"landmark": Color("#342C4A"),
+		"landmark_hi": Color("#4D426E"),
+	},
+	{
+		"bg": Color("#2A1722"),
+		"inner": Color("#361C2B"),
+		"frame": Color("#D8A23E"),
+		"landmark": Color("#4C2436"),
+		"landmark_hi": Color("#7A3A48"),
+	},
+	{
+		"bg": Color("#121024"),
+		"inner": Color("#1B1636"),
+		"frame": Color("#58C4DD"),
+		"landmark": Color("#2B224D"),
+		"landmark_hi": Color("#84E0FF"),
+	},
+]
 const TEXT_MUTED := Color("#D4C8B4")
 const TEXT_ON_CRIMSON := Color("#FFF6E8")
 const TEXT_GOLD := Color("#F5C76B")

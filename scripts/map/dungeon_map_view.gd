@@ -72,8 +72,8 @@ func _build_camera_jump_buttons() -> void:
 	var header_row := close_map_button.get_parent()
 	_jump_boss_button = Button.new()
 	_jump_boss_button.name = "JumpBossButton"
-	_jump_boss_button.custom_minimum_size = Vector2(44, 36)
-	_jump_boss_button.add_theme_font_size_override("font_size", 9)
+	_jump_boss_button.custom_minimum_size = Vector2(44, 44)
+	_jump_boss_button.add_theme_font_size_override("font_size", 10)
 	_jump_boss_button.text = "Boss"
 	_jump_boss_button.tooltip_text = "Scroll to Floor Boss summit"
 	UIDesignSystem.style_button(_jump_boss_button, &"danger")
@@ -84,8 +84,8 @@ func _build_camera_jump_buttons() -> void:
 
 	_jump_me_button = Button.new()
 	_jump_me_button.name = "JumpMeButton"
-	_jump_me_button.custom_minimum_size = Vector2(44, 36)
-	_jump_me_button.add_theme_font_size_override("font_size", 9)
+	_jump_me_button.custom_minimum_size = Vector2(44, 44)
+	_jump_me_button.add_theme_font_size_override("font_size", 10)
 	_jump_me_button.text = "Me"
 	_jump_me_button.tooltip_text = "Scroll to your current location"
 	UIDesignSystem.style_button(_jump_me_button, &"amber")
@@ -307,15 +307,22 @@ func _tween_scroll_to(target_y: int) -> void:
 
 
 class _MapPathCanvas extends Control:
+	const REDRAW_INTERVAL := 1.0 / 15.0  # Throttle parchment redraws to 15 Hz (P3-3)
 	var _map: DungeonMapData = null
 	var _centers: Dictionary = {}
 	var _selected_id: String = ""
 	var _anim_phase: float = 0.0
+	var _redraw_accum: float = 0.0
 
 	func _process(delta: float) -> void:
+		if UIMotion.reduced_motion:
+			return
 		if is_visible_in_tree() and _map != null:
 			_anim_phase = fmod(_anim_phase + delta * 1.4, 1.0)
-			queue_redraw()
+			_redraw_accum += delta
+			if _redraw_accum >= REDRAW_INTERVAL:
+				_redraw_accum = 0.0
+				queue_redraw()
 
 	func set_graph(m: DungeonMapData, c: Dictionary) -> void:
 		_map = m
@@ -327,13 +334,14 @@ class _MapPathCanvas extends Control:
 		queue_redraw()
 
 	func _draw() -> void:
-		var floor_idx := maxi(0, (_map.floor_number if _map != null else 1) - 1) % 4
-		# 1. Biome-themed illustrated dark-fantasy parchment backdrop
-		var bg_col := Color("#2B201B") if floor_idx == 0 else (Color("#1E1A2B") if floor_idx == 1 else (Color("#2A1722") if floor_idx == 2 else Color("#121024")))
-		var inner_col := Color("#352721") if floor_idx == 0 else (Color("#272138") if floor_idx == 1 else (Color("#361C2B") if floor_idx == 2 else Color("#1B1636")))
-		var frame_col := Color("#9E7A48") if floor_idx == 0 else (Color("#6B5B8E") if floor_idx == 1 else (Color("#D8A23E") if floor_idx == 2 else Color("#58C4DD")))
-		var landmark_col := Color("#46352C") if floor_idx == 0 else (Color("#342C4A") if floor_idx == 1 else (Color("#4C2436") if floor_idx == 2 else Color("#2B224D")))
-		var landmark_hi := Color("#614A3D") if floor_idx == 0 else (Color("#4D426E") if floor_idx == 1 else (Color("#7A3A48") if floor_idx == 2 else Color("#84E0FF")))
+		var floor_idx := maxi(0, (_map.floor_number if _map != null else 1) - 1) % UIPalette.MAP_BIOME_PALETTES.size()
+		# 1. Biome-themed illustrated dark-fantasy parchment backdrop from UIPalette (P4-6)
+		var pal: Dictionary = UIPalette.MAP_BIOME_PALETTES[floor_idx]
+		var bg_col: Color = pal["bg"]
+		var inner_col: Color = pal["inner"]
+		var frame_col: Color = pal["frame"]
+		var landmark_col: Color = pal["landmark"]
+		var landmark_hi: Color = pal["landmark_hi"]
 
 		draw_rect(Rect2(Vector2.ZERO, size), bg_col, true)
 		draw_rect(Rect2(Vector2(6, 6), size - Vector2(12, 12)), inner_col, true)

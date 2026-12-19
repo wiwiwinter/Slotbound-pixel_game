@@ -44,7 +44,10 @@ func _run_all_tests() -> void:
 	_assert_cond(mod.has("id") and mod.has("title"), "Daily modifier must return valid rule dict")
 	main_node._on_daily_run_requested()
 	await process_frame
-	_assert_cond(sm.daily_streak == 1 and not sm.last_daily_date.is_empty(), "Daily Run must increment daily_streak and record date")
+	_assert_cond(sm.daily_streak == 0 and bs.progression_controller.is_daily_run, "Daily Run must not credit streak just for starting")
+	bs.progression_controller.current_encounter = bs.progression_controller.generator.build_encounter_of_type(EncounterNodeData.EncounterType.BOSS, 1, 8, 8, bs.progression_controller.rng)
+	bs.progression_controller.on_combat_finished(true, {"enemy_name": "Daily Boss", "turns": 3}, p)
+	_assert_cond(sm.daily_streak == 1 and not sm.last_daily_date.is_empty(), "Defeating Daily Boss must increment daily_streak and record date")
 	evidence.append("Daily Run Modifiers -> verified deterministic daily rule '%s' and streak tracking" % String(mod["title"]))
 
 	# 3. Verify Unlockable Slot Machine Cabinet Skins

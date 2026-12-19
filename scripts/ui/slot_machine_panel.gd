@@ -81,6 +81,13 @@ func bind_relic_manager(rm: RelicManager) -> void:
 	relic_manager = rm
 
 
+func set_lever_on_left(on_left: bool) -> void:
+	if lever_button == null or lever_button.get_parent() == null:
+		return
+	var body_row := lever_button.get_parent()
+	body_row.move_child(lever_button, 0 if on_left else body_row.get_child_count() - 1)
+
+
 func _apply_styles() -> void:
 	add_theme_stylebox_override(
 		"panel",
@@ -634,7 +641,8 @@ func _finalize_spin() -> void:
 
 	last_result = SlotComboEvaluator.evaluate_grid(final_grid, multi_line_enabled)
 	last_result.wager_active = wager_armed and not is_last_spin_reroll
-	wager_armed = false
+	if not is_last_spin_reroll:
+		wager_armed = false
 	if relic_manager != null and not relic_manager.last_spin_manipulations.is_empty():
 		last_result.summary_text += " (%s)" % ", ".join(relic_manager.last_spin_manipulations)
 

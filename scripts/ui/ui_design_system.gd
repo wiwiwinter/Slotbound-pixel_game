@@ -3,6 +3,18 @@ extends RefCounted
 
 # Centralized 3D-bevel dark-fantasy pixel-art UI design system for SLOTBOUND.
 
+const FONT_BODY := 12
+const FONT_CAPTION := 11
+const FONT_FLOOR := 10
+
+const RARITY_BADGES := {
+	0: "C",
+	1: "U",
+	2: "R",
+	3: "E",
+	4: "L*",
+}
+
 const RARITY_COLORS := {
 	0: Color("#9AA3AD"), # Common (Steel)
 	1: Color("#4CC970"), # Uncommon (Emerald)

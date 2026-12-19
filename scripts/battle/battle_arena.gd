@@ -91,7 +91,42 @@ func _ready() -> void:
 		enemy_animator.set_sprite_sheet(default_e, 4)
 	_fit_sprite(player_sprite, player_sprite_slot)
 	_fit_sprite(enemy_sprite, enemy_sprite_slot)
+	if enemy_intent_panel != null:
+		enemy_intent_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+		enemy_intent_panel.gui_input.connect(_on_enemy_intent_panel_input)
 	set_view_state(ViewState.READY)
+
+
+func _on_enemy_intent_panel_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and (event as InputEventMouseButton).pressed:
+		var intent_txt := enemy_intent_label.text if enemy_intent_label != null else "Unknown"
+		set_combat_banner("Enemy Intent: %s (acts after your spin)" % intent_txt)
+
+
+func play_kill_cam_shatter(is_boss_or_elite: bool = true) -> void:
+	if not is_inside_tree() or vfx_layer == null or enemy_sprite == null:
+		return
+	if UIMotion.reduced_motion or reduced_screen_shake:
+		return
+	var origin := enemy_sprite.get_global_rect().get_center() - vfx_layer.get_global_rect().position
+	var count := 14 if is_boss_or_elite else 8
+	for i in range(count):
+		var shard := ColorRect.new()
+		shard.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		shard.size = Vector2(4, 4)
+		shard.color = UIPalette.FOCUS_GOLD if (i % 2 == 0) else UIPalette.ACCENT_CRIMSON_HOVER
+		shard.position = origin - Vector2(2, 2)
+		vfx_layer.add_child(shard)
+		var angle := (TAU / float(count)) * float(i) + randf_range(-0.2, 0.2)
+		var dist := randf_range(26.0, 56.0)
+		var target := origin + Vector2(cos(angle), sin(angle)) * dist
+		var tw := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(shard, "position", target, 0.34)
+		tw.parallel().tween_property(shard, "modulate:a", 0.0, 0.34)
+		tw.tween_callback(func() -> void:
+			if is_instance_valid(shard):
+				shard.queue_free()
+		)
 
 
 func _apply_styles() -> void:

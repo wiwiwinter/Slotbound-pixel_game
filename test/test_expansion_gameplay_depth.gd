@@ -114,7 +114,7 @@ func _test_classes_heat_daily_haptics_and_ui_bounds() -> void:
 
 	# 3. Verify Floor Themes & Haptics toggle in SettingsModal
 	bs.battle_arena.apply_floor_theme(2)
-	_assert_cond(not bs.battle_arena.backdrop_rect.modulate.is_equal_approx(Color.WHITE), "Floor 2 Ashen Crypt theme must tint arena backdrop")
+	_assert_cond(bs.battle_arena.active_environment_id == &"crypt", "Floor 2 Ashen Crypt theme must apply crypt backdrop")
 	main_node.open_settings(false)
 	await process_frame
 	main_node.settings_modal.haptics_btn.pressed.emit()

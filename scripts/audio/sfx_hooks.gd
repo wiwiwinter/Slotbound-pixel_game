@@ -62,6 +62,8 @@ func _build_player_pool() -> void:
 	for _i in range(maxi(1, pool_size)):
 		var player := AudioStreamPlayer.new()
 		player.volume_db = volume_db
+		if AudioServer.get_bus_index(&"SFX") >= 0:
+			player.bus = &"SFX"
 		add_child(player)
 		_players.append(player)
 

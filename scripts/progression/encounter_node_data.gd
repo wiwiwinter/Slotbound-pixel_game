@@ -26,6 +26,7 @@ var encounter_type: EncounterType = EncounterType.NORMAL
 var title: String = ""
 var subtitle: String = ""
 var enemy_stats: CombatStatsData = null
+var base_enemy_stats: CombatStatsData = null
 var difficulty_scale: float = 1.0
 var gold_reward: int = 12
 var event_sprite: Texture2D = null

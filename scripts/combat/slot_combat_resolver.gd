@@ -7,6 +7,16 @@ const KICKER_SCALE := 0.40
 const MIXED_CHIP_SCALE := 0.38
 
 
+static func get_hot_hand_multiplier(win_streak: int) -> float:
+	if win_streak >= 4:
+		return 1.60
+	if win_streak == 3:
+		return 1.35
+	if win_streak == 2:
+		return 1.15
+	return 1.0
+
+
 static func resolve_player_spin(
 	spin: SlotSpinResult,
 	player: CombatantState,
@@ -19,11 +29,13 @@ static func resolve_player_spin(
 		return report
 
 	if spin.combo_type == SlotSpinResult.ComboType.JACKPOT_WILD:
-		return _resolve_wild_jackpot(player, enemy, report, relic_mgr)
+		return _resolve_wild_jackpot(spin, player, enemy, report, relic_mgr)
 
 	if spin.combo_type == SlotSpinResult.ComboType.HAZARD_TRIPLE:
 		player.clear_block()
-		var doom := player.apply_damage(10, false, true)
+		player.win_streak = 0
+		var skull_raw := roundi(10.0 * (1.5 if spin.wager_active else 1.0))
+		var doom := player.apply_damage(skull_raw, false, true)
 		report.player_self_damage = int(doom["hp_lost"])
 		if player.hero_class_id == "warlock" and enemy != null and enemy.is_alive():
 			var hex_hit := enemy.apply_damage(14, false, true)
@@ -33,7 +45,8 @@ static func resolve_player_spin(
 			report.player_healed += siphon
 			report.combat_log_line = "Blood Pact! -%d HP -> Hex %d dmg (+%d HP)" % [report.player_self_damage, report.enemy_hp_lost, siphon]
 		else:
-			report.combat_log_line = "Triple Skull Curse! -%d HP & Guard broken" % report.player_self_damage
+			var wager_tag := " (WAGER x1.5!)" if spin.wager_active else ""
+			report.combat_log_line = "Triple Skull Curse!%s -%d HP & Guard broken" % [wager_tag, report.player_self_damage]
 		report.sfx_cue = &"skull_omen"
 		return report
 
@@ -83,6 +96,8 @@ static func resolve_player_spin(
 		acc["atk"] = float(acc["atk"]) * 1.5
 		acc["block"] = float(acc["block"]) * 1.5
 		acc["heal"] = float(acc["heal"]) * 1.5
+		if int(acc["self_dmg"]) > 0:
+			acc["self_dmg"] = roundi(float(acc["self_dmg"]) * 1.5)
 
 	# Class passives for Paladin (Holy Ward) and Warlock (Blood Pact on Hazard Pair).
 	if player.hero_class_id == "paladin" and (float(acc["heal"]) > 0.0 or float(acc["block"]) > 0.0):
@@ -98,9 +113,28 @@ static func resolve_player_spin(
 		acc["gold"] = float(acc["gold"]) + 5.0
 		player.fever_turns = maxi(0, player.fever_turns - 1)
 
+	var hot_mult := get_hot_hand_multiplier(player.win_streak)
+	if hot_mult > 1.0:
+		acc["atk"] = float(acc["atk"]) * hot_mult
+		acc["block"] = float(acc["block"]) * hot_mult
+		acc["heal"] = float(acc["heal"]) * hot_mult
+
+	# Elemental & Status Combos (Category A #4)
+	var status_combo_tags: PackedStringArray = []
+	if bool(acc["touched_lightning"]) and enemy.get_status(&"vulnerable") > 0:
+		acc["atk"] = float(acc["atk"]) + 6.0
+		status_combo_tags.append("CHAIN SHOCK +6!")
+	if float(acc["block"]) > 0.0 and (player.get_status(&"bleed") > 0 or player.get_status(&"poison") > 0):
+		acc["heal"] = float(acc["heal"]) + 4.0
+		status_combo_tags.append("CAUTERIZE +4HP!")
+
 	var log_parts: PackedStringArray = []
 	if was_fever:
 		log_parts.append("FEVER x1.25!")
+	if hot_mult > 1.0:
+		log_parts.append("HOT HAND x%.2f!" % hot_mult)
+	for tag in status_combo_tags:
+		log_parts.append(tag)
 	if spin.wager_active:
 		log_parts.append("WAGER x1.5!")
 	if not report.jackpot_name.is_empty():
@@ -192,6 +226,20 @@ static func resolve_player_spin(
 			if player.cleanse_negative_status(1) > 0:
 				log_parts.append("Cleansed!")
 
+		# Necrosis Burst: Bleed + Poison on enemy triggers +10 piercing damage and consumes 1 stack each.
+		if enemy.is_alive() and enemy.get_status(&"bleed") > 0 and enemy.get_status(&"poison") > 0:
+			var nec := enemy.apply_damage(10, false, true)
+			var nec_lost := int(nec["hp_lost"])
+			report.damage_to_enemy += int(nec["incoming"])
+			report.enemy_hp_lost += nec_lost
+			enemy.statuses[&"bleed"] = maxi(0, enemy.get_status(&"bleed") - 1)
+			if enemy.statuses[&"bleed"] <= 0:
+				enemy.statuses.erase(&"bleed")
+			enemy.statuses[&"poison"] = maxi(0, enemy.get_status(&"poison") - 1)
+			if enemy.statuses[&"poison"] <= 0:
+				enemy.statuses.erase(&"poison")
+			log_parts.append("NECROSIS +%d!" % nec_lost)
+
 		var next_buff := float(acc["next_crit_buff"])
 		if next_buff > 0.0:
 			player.add_bonus_crit(next_buff)
@@ -279,11 +327,13 @@ static func _apply_relic_and_synergy_modifiers(
 		acc["gold"] = float(acc["gold"]) + float(relic_mgr.get_extra_gold_on_gold_symbol())
 
 	if relic_mgr.has_gold_scaling_damage() and (bool(acc["touched_gold"]) or float(acc["atk"]) > 0.0):
+		@warning_ignore("integer_division")
 		acc["atk"] = float(acc["atk"]) + float(mini(10, player.gold / 8))
 
 	if relic_mgr.has_synergy(&"golden_highroller") and spin.is_winning_spin:
 		acc["gold"] = float(acc["gold"]) + 3.0
 		if float(acc["atk"]) > 0.0:
+			@warning_ignore("integer_division")
 			acc["atk"] = float(acc["atk"]) + float(mini(12, player.gold / 10))
 
 	if relic_mgr.has_synergy(&"crimson_alchemist") and float(acc["heal"]) > 0.0:
@@ -297,6 +347,7 @@ static func _apply_relic_and_synergy_modifiers(
 
 
 static func _resolve_wild_jackpot(
+	spin: SlotSpinResult,
 	player: CombatantState,
 	enemy: CombatantState,
 	report: CombatActionReport,
@@ -306,22 +357,42 @@ static func _resolve_wild_jackpot(
 	if relic_mgr != null and relic_mgr.has_synergy(&"storm_executioner"):
 		crit_mult += 0.25
 
-	var dmg := maxi(1, roundi(float(player.attack) * 2.2 * crit_mult))
-	var blk := maxi(1, roundi(float(player.defense) * 1.8))
-	var heal_amt := maxi(1, roundi(float(player.heal_power) * 1.5))
+	var dmg_f := float(player.attack) * 2.2 * crit_mult
+	var blk_f := float(player.defense) * 1.8
+	var heal_f := float(player.heal_power) * 1.5
 	var gold_amt := 15
 
 	if relic_mgr != null:
 		if relic_mgr.has_super_jackpot():
-			dmg += 8
-			blk += 6
+			dmg_f += 8.0
+			blk_f += 6.0
 			gold_amt += 5
 		if relic_mgr.has_synergy(&"golden_highroller"):
 			gold_amt += 3
-			dmg += mini(12, player.gold / 10)
+			@warning_ignore("integer_division")
+			dmg_f += float(mini(12, player.gold / 10))
 		if relic_mgr.has_synergy(&"crimson_alchemist"):
-			heal_amt = roundi(float(heal_amt) * 1.25)
-			blk += 3
+			heal_f *= 1.25
+			blk_f += 3.0
+
+	if spin != null:
+		dmg_f += float(spin.bonus_line_damage)
+		blk_f += float(spin.bonus_line_block)
+		gold_amt += spin.bonus_line_gold
+		if spin.wager_active:
+			dmg_f *= 1.5
+			blk_f *= 1.5
+			heal_f *= 1.5
+
+	var was_fever := player.is_in_fever()
+	if was_fever:
+		dmg_f *= 1.25
+		gold_amt += 5
+		player.fever_turns = maxi(0, player.fever_turns - 1)
+
+	var dmg := maxi(1, roundi(dmg_f))
+	var blk := maxi(1, roundi(blk_f))
+	var heal_amt := maxi(1, roundi(heal_f))
 
 	player.consume_bonus_crit()
 	var hit := enemy.apply_damage(dmg, true, true)
@@ -335,7 +406,21 @@ static func _resolve_wild_jackpot(
 		report.player_healed += player.heal(relic_mgr.get_on_crit_heal())
 	report.player_gold_gained = player.add_gold(gold_amt)
 	report.jackpot_name = "Slotbound Grand Jackpot!"
-	report.combat_log_line = "Jackpot Crit! %d dmg | +%d Blk | +%d HP | +%dG" % [
+
+	# Shared Fever streak increment on winning Jackpot.
+	player.win_streak += 1
+	var fever_req := 2 if (relic_mgr != null and relic_mgr.has_relic(&"fever_chalice")) else 3
+	if player.win_streak >= fever_req and not player.is_in_fever():
+		player.fever_turns = 2
+		player.win_streak = 0
+
+	var prefix := ""
+	if was_fever:
+		prefix += "FEVER x1.25! | "
+	if spin != null and spin.wager_active:
+		prefix += "WAGER x1.5! | "
+	report.combat_log_line = "%sJackpot Crit! %d dmg | +%d Blk | +%d HP | +%dG" % [
+		prefix,
 		report.enemy_hp_lost,
 		report.player_block_gained,
 		report.player_healed,

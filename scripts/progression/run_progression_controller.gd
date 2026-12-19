@@ -23,6 +23,9 @@ var encounters_cleared: int = 0
 var heat_level: int = 0
 var active_class_id: String = "ironclad"
 var is_daily_run: bool = false
+var run_seed: int = 0
+var daily_date_key: String = ""
+var daily_streak_credited: bool = false
 var endless_mode: bool = false
 var run_stats := RunStats.new()
 var current_encounter: EncounterNodeData = null
@@ -56,8 +59,31 @@ func _ready() -> void:
 	rng.randomize()
 
 
+static func get_biome_modifier(target_floor: int) -> Dictionary:
+	if target_floor <= 1:
+		return {"id": &"badlands_gold", "title": "Badlands Bounty", "desc": "+2G on winning spins"}
+	if target_floor == 2:
+		return {"id": &"crypt_bleed", "title": "Ashen Curse", "desc": "+1 Bleed on critical hits"}
+	if target_floor == 3:
+		return {"id": &"vault_wealth", "title": "Gilded Treasury", "desc": "+20% combat gold bounty"}
+	return {"id": &"abyssal_charge", "title": "Abyssal Surge", "desc": "Wilds grant +1 extra Ult charge"}
+
+
+static func derive_subseed(base_seed: int, tag: String) -> int:
+	return hash("%d:%s" % [base_seed, tag])
+
+
 func set_rng_seed(seed_value: int) -> void:
-	rng.seed = seed_value
+	run_seed = seed_value
+	rng.seed = derive_subseed(seed_value, "rewards")
+
+
+func _make_floor_map_rng(target_floor: int) -> RandomNumberGenerator:
+	if run_seed != 0:
+		var floor_rng := RandomNumberGenerator.new()
+		floor_rng.seed = derive_subseed(run_seed, "floor:%d" % target_floor)
+		return floor_rng
+	return rng
 
 
 func get_stages_until_boss() -> int:
@@ -95,15 +121,18 @@ func start_new_run(
 	HeroClassData.apply_class_to_run(active_class_id, player, _inventory, prob_config)
 	if _save_manager != null:
 		_save_manager.apply_meta_bonuses_to_new_run(player, prob_config, _inventory)
+	if heat_level > 0 and prob_config != null:
+		prob_config.add_weight_modifier(&"skull", float(heat_level))
 
 	run_started.emit(floor_number, stage_index, stages_per_floor)
+	var floor_rng := _make_floor_map_rng(floor_number)
 	current_map = DungeonMapManager.generate_floor_map(
-		floor_number, stages_per_floor, rng, generator, use_default_vanguard
+		floor_number, stages_per_floor, floor_rng, generator, use_default_vanguard
 	)
 	map_updated.emit(current_map)
 	var start_node := current_map.get_current_node()
 	var opening := start_node.encounter_data if (start_node != null and start_node.encounter_data != null) else generator.create_opening_encounter(
-		floor_number, stages_per_floor, rng, use_default_vanguard
+		floor_number, stages_per_floor, floor_rng, use_default_vanguard
 	)
 	_enter_encounter(opening, player)
 
@@ -122,8 +151,14 @@ func on_combat_finished(
 		fail_summary["encounters_cleared"] = encounters_cleared
 		fail_summary["gold"] = player.gold if player != null else 0
 		fail_summary["endless_mode"] = endless_mode
+		fail_summary["class_id"] = active_class_id
+		fail_summary["heat_level"] = heat_level
+		fail_summary["is_daily_run"] = is_daily_run
 		fail_summary["is_victory"] = false
 		fail_summary.merge(run_stats.to_dict(), true)
+		if is_daily_run and not daily_streak_credited and encounters_cleared > 0 and _save_manager != null and not daily_date_key.is_empty():
+			daily_streak_credited = true
+			_save_manager.record_daily_run_started(daily_date_key)
 		if _save_manager != null:
 			fail_summary["shards_earned"] = _save_manager.record_run_result(fail_summary)
 		run_defeated.emit(fail_summary)
@@ -136,6 +171,8 @@ func on_combat_finished(
 		if (_shop_manager != null and _shop_manager.economy_config != null)
 		else raw_bounty
 	)
+	if floor_number == 3:
+		bounty = roundi(float(bounty) * 1.20)
 	if player != null and bounty > 0:
 		player.add_gold(bounty)
 
@@ -148,6 +185,9 @@ func on_combat_finished(
 	var defeated_stats := current_encounter.enemy_stats if current_encounter != null else null
 	if _save_manager != null and defeated_stats != null and not defeated_stats.unit_id.is_empty():
 		_save_manager.record_enemy_kill(String(defeated_stats.unit_id))
+	if is_daily_run and not daily_streak_credited and enc_type == EncounterNodeData.EncounterType.BOSS and _save_manager != null and not daily_date_key.is_empty():
+		daily_streak_credited = true
+		_save_manager.record_daily_run_started(daily_date_key)
 	_pending_options = RewardGenerator.generate_combat_rewards(
 		enc_type, floor_number, rng, 3, cat, _relic_manager, defeated_stats, player
 	)
@@ -194,9 +234,15 @@ func choose_modal_option(
 				"encounters_cleared": encounters_cleared,
 				"gold": player.gold if player != null else 0,
 				"endless_mode": false,
+				"class_id": active_class_id,
+				"heat_level": heat_level,
+				"is_daily_run": is_daily_run,
 				"is_victory": true,
 			}
 			win_summary.merge(run_stats.to_dict(), true)
+			if is_daily_run and not daily_streak_credited and _save_manager != null and not daily_date_key.is_empty():
+				daily_streak_credited = true
+				_save_manager.record_daily_run_started(daily_date_key)
 			if _save_manager != null:
 				win_summary["shards_earned"] = _save_manager.record_run_result(win_summary)
 			run_victory.emit(win_summary)
@@ -285,8 +331,9 @@ func _advance_to_path_selection(last_effect_note: String, player: CombatantState
 		if player != null:
 			# Grant a modest floor-clear recovery before entering the deeper floor.
 			player.heal(maxi(8, roundi(float(player.max_hp) * 0.20)))
+		var next_floor_rng := _make_floor_map_rng(floor_number)
 		current_map = DungeonMapManager.generate_floor_map(
-			floor_number, stages_per_floor, rng, generator, false
+			floor_number, stages_per_floor, next_floor_rng, generator, false
 		)
 		map_updated.emit(current_map)
 		var opening_node := current_map.get_current_node()
@@ -334,18 +381,112 @@ func _advance_to_path_selection(last_effect_note: String, player: CombatantState
 	modal_choices_ready.emit(step, title, body, entries)
 
 
+func resume_from_saved_state(
+	saved_step: int,
+	saved_enc_type: int,
+	saved_node_id: String,
+	saved_map: Dictionary,
+	player: CombatantState
+) -> void:
+	# Restore map FIRST so node lookups and encounter data are available before entering.
+	if not saved_map.is_empty():
+		current_map = DungeonMapData.from_dict(saved_map)
+		DungeonMapManager.rebuild_missing_encounters(current_map, rng, generator)
+		map_updated.emit(current_map)
+	else:
+		current_map = null
+
+	var resume_node: EncounterNodeData = null
+	if current_map != null:
+		var mnode: DungeonMapNode = (
+			current_map.get_node(saved_node_id)
+			if not saved_node_id.is_empty()
+			else current_map.get_current_node()
+		)
+		if mnode != null and mnode.encounter_data != null:
+			var ed := mnode.encounter_data
+			var matches_pos := (ed.floor_number == floor_number and ed.stage_index == stage_index)
+			var matches_type := (saved_enc_type < 0 or int(ed.encounter_type) == saved_enc_type)
+			if matches_pos and matches_type:
+				resume_node = ed
+
+	if resume_node == null:
+		var fallback_type: EncounterNodeData.EncounterType = (
+			saved_enc_type as EncounterNodeData.EncounterType
+			if saved_enc_type >= 0
+			else (
+				EncounterNodeData.EncounterType.BOSS
+				if stage_index >= stages_per_floor
+				else EncounterNodeData.EncounterType.NORMAL
+			)
+		)
+		resume_node = generator.build_encounter_of_type(
+			fallback_type,
+			floor_number,
+			stage_index,
+			stages_per_floor,
+			rng
+		)
+
+	match saved_step:
+		RunStep.REWARD_SELECTION:
+			current_encounter = resume_node
+			var cat := _inventory.catalog if _inventory != null else null
+			var defeated_stats := current_encounter.enemy_stats if current_encounter != null else null
+			_pending_options = RewardGenerator.generate_combat_rewards(
+				current_encounter.encounter_type, floor_number, rng, 3, cat, _relic_manager, defeated_stats, player
+			)
+			step = RunStep.REWARD_SELECTION
+			modal_choices_ready.emit(
+				step,
+				"Victory! Choose Your Reward",
+				"Resumed on reward selection.\nChoose 1 reward before advancing:",
+				_format_option_entries(_pending_options, player)
+			)
+		RunStep.ENDLESS_CHOICE:
+			current_encounter = resume_node
+			_offer_endless_or_cashout("", player)
+		RunStep.PATH_SELECTION:
+			current_encounter = resume_node
+			_pending_path_nodes.clear()
+			if current_map != null:
+				for avail_node in current_map.get_available_nodes():
+					if avail_node.encounter_data != null:
+						_pending_path_nodes.append(avail_node.encounter_data)
+			if _pending_path_nodes.is_empty():
+				_pending_path_nodes = generator.generate_stage_choices(
+					floor_number, stage_index, stages_per_floor, rng, 2
+				)
+			step = RunStep.PATH_SELECTION
+			var entries: Array = []
+			for pnode in _pending_path_nodes:
+				entries.append({"label": pnode.get_choice_button_label(), "enabled": true})
+			modal_choices_ready.emit(
+				step,
+				"Floor %d - Stage %d/%d" % [floor_number, stage_index, stages_per_floor],
+				"Resumed on path selection.\nSelect your next dungeon encounter:",
+				entries
+			)
+		_:
+			_enter_encounter(resume_node, player)
+
+
 func _enter_encounter(node: EncounterNodeData, player: CombatantState) -> void:
 	current_encounter = node
 	floor_number = node.floor_number
 	stage_index = node.stage_index
 
 	if node.is_combat_encounter():
-		if heat_level > 0 and node.enemy_stats != null:
+		if node.base_enemy_stats == null and node.enemy_stats != null:
+			node.base_enemy_stats = node.enemy_stats
+		if heat_level > 0 and node.base_enemy_stats != null:
 			var heat_mult := 1.0 + float(heat_level) * 0.12
-			var scaled := node.enemy_stats.duplicate() as CombatStatsData
+			var scaled := node.base_enemy_stats.duplicate() as CombatStatsData
 			scaled.max_hp = maxi(10, roundi(float(scaled.max_hp) * heat_mult))
 			scaled.base_attack = maxi(2, roundi(float(scaled.base_attack) * heat_mult))
 			node.enemy_stats = scaled
+		elif node.base_enemy_stats != null:
+			node.enemy_stats = node.base_enemy_stats
 		step = RunStep.IN_COMBAT
 		encounter_activated.emit(node)
 		return

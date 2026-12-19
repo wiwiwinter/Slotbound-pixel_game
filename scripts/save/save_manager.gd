@@ -7,6 +7,17 @@ signal run_save_changed(has_save: bool)
 const META_FILE_NAME := "meta_profile.json"
 const RUN_FILE_NAME := "active_run.json"
 const MAX_HISTORY_ENTRIES := 12
+const CURRENT_META_VERSION := 2
+const CURRENT_RUN_VERSION := 2
+const UNKNOWN_ITEM_GOLD_COMPENSATION := 15
+const UNKNOWN_RELIC_GOLD_COMPENSATION := 30
+
+# Sanctuary Bounty Board Run Contracts (Category D #19)
+const BOUNTY_DEFS := [
+	{"id": "bounty_jackpots", "title": "Jackpot Hunter", "desc": "Land 2+ Jackpots in a single run.", "reward": 15},
+	{"id": "bounty_big_hit", "title": "Heavy Hitter", "desc": "Deal 45+ damage in a single hit.", "reward": 15},
+	{"id": "bounty_floor2", "title": "Crypt Delver", "desc": "Reach Floor 2 or deeper in a run.", "reward": 20},
+]
 
 const UPGRADE_DEFS := [
 	{
@@ -316,6 +327,8 @@ var unlocked_skins: Array[String] = ["classic"]
 var selected_skin_id: String = "classic"
 var daily_streak: int = 0
 var last_daily_date: String = ""
+var completed_bounties: Array[String] = []
+var saved_lever_on_left: bool = false
 
 
 func is_achievement_unlocked(ach_id: String) -> bool:
@@ -403,6 +416,8 @@ func reset_meta_profile_in_memory() -> void:
 	selected_skin_id = "classic"
 	daily_streak = 0
 	last_daily_date = ""
+	completed_bounties.clear()
+	saved_lever_on_left = false
 	meta_changed.emit()
 
 
@@ -410,7 +425,7 @@ func save_meta_profile() -> bool:
 	if not _ensure_save_dir():
 		return false
 	var payload := {
-		"version": 1,
+		"version": CURRENT_META_VERSION,
 		"soul_shards": soul_shards,
 		"permanent_upgrades": permanent_upgrades.duplicate(),
 		"unlocked_equipment": unlocked_equipment.duplicate(),
@@ -424,6 +439,7 @@ func save_meta_profile() -> bool:
 		"daily_streak": daily_streak,
 		"last_daily_date": last_daily_date,
 		"unlocked_achievements": unlocked_achievements.duplicate(),
+		"completed_bounties": completed_bounties.duplicate(),
 		"run_history": run_history.duplicate(true),
 		"settings": {
 			"speed_index": saved_speed_index,
@@ -433,32 +449,23 @@ func save_meta_profile() -> bool:
 			"haptics_enabled": saved_haptics_enabled,
 			"master_volume_pct": saved_master_volume_pct,
 			"show_damage_numbers": saved_show_damage_numbers,
+			"lever_on_left": saved_lever_on_left,
 			"class_id": selected_class_id,
 			"heat_level": selected_heat_level,
 		},
 	}
-	var file := FileAccess.open(get_meta_path(), FileAccess.WRITE)
-	if file == null:
-		return false
-	file.store_string(JSON.stringify(payload, "\t"))
-	file.close()
-	return true
+	return JsonStore.write_json_safe(get_meta_path(), payload)
 
 
 func load_meta_profile() -> bool:
-	var path := get_meta_path()
-	if not FileAccess.file_exists(path):
+	var raw_data := JsonStore.read_json_safe(get_meta_path())
+	if raw_data.is_empty():
 		return false
-	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null:
+	var from_version := int(raw_data.get("version", 0))
+	if from_version > CURRENT_META_VERSION:
+		push_warning("SaveManager: refusing meta profile with unsupported future version %d (max %d)" % [from_version, CURRENT_META_VERSION])
 		return false
-	var text := file.get_as_text()
-	file.close()
-
-	var parsed: Variant = JSON.parse_string(text)
-	if not (parsed is Dictionary):
-		return false
-	var data: Dictionary = parsed
+	var data := _migrate_meta(raw_data, from_version)
 
 	soul_shards = maxi(0, int(data.get("soul_shards", 0)))
 	unlocked_achievements.clear()
@@ -468,6 +475,13 @@ func load_meta_profile() -> bool:
 			var sid := String(a)
 			if not sid.is_empty() and not unlocked_achievements.has(sid):
 				unlocked_achievements.append(sid)
+	completed_bounties.clear()
+	var raw_bnt: Variant = data.get("completed_bounties", [])
+	if raw_bnt is Array:
+		for b in raw_bnt:
+			var bid := String(b)
+			if not bid.is_empty() and not completed_bounties.has(bid):
+				completed_bounties.append(bid)
 
 	var raw_upg: Variant = data.get("permanent_upgrades", {})
 	if raw_upg is Dictionary:
@@ -538,6 +552,7 @@ func load_meta_profile() -> bool:
 		saved_sfx_muted = bool(raw_settings.get("sfx_muted", false))
 		saved_haptics_enabled = bool(raw_settings.get("haptics_enabled", true))
 		selected_class_id = String(raw_settings.get("class_id", "ironclad"))
+		saved_lever_on_left = bool(raw_settings.get("lever_on_left", false))
 		selected_heat_level = clampi(int(raw_settings.get("heat_level", 0)), 0, 5)
 
 	meta_changed.emit()
@@ -755,6 +770,31 @@ func apply_meta_bonuses_to_new_run(
 					inventory.equip_from_backpack(bag_idx)
 
 
+func evaluate_bounties_for_run(summary: Dictionary) -> int:
+	var bonus_shards := 0
+	var jackpots := int(summary.get("jackpots", 0))
+	var best_hit := int(summary.get("best_hit", 0))
+	var floor_num := int(summary.get("floor_number", 1))
+	for bdef in BOUNTY_DEFS:
+		var bid := String(bdef["id"])
+		if completed_bounties.has(bid):
+			continue
+		var met := false
+		match bid:
+			"bounty_jackpots":
+				met = jackpots >= 2
+			"bounty_big_hit":
+				met = best_hit >= 45
+			"bounty_floor2":
+				met = floor_num >= 2
+		if met:
+			completed_bounties.append(bid)
+			var rw := int(bdef["reward"])
+			soul_shards += rw
+			bonus_shards += rw
+	return bonus_shards
+
+
 func record_run_result(summary: Dictionary) -> int:
 	var floor_num := maxi(1, int(summary.get("floor_number", 1)))
 	var stage_idx := maxi(1, int(summary.get("stage_index", 1)))
@@ -763,7 +803,8 @@ func record_run_result(summary: Dictionary) -> int:
 	var gold_end := maxi(0, int(summary.get("gold", 0)))
 	var is_victory := bool(summary.get("is_victory", false))
 	var is_endless := bool(summary.get("endless_mode", false))
-	var heat_mult := 1.0 + float(selected_heat_level) * 0.25
+	var run_heat := clampi(int(summary.get("heat_level", selected_heat_level)), 0, 5)
+	var heat_mult := 1.0 + float(run_heat) * 0.25
 	var harvest_mult := 1.0 + float(get_upgrade_level("soul_harvester")) * 0.15
 	var endless_mult := 2.0 if is_endless else 1.0
 	var victory_bonus := 30 if is_victory else 0
@@ -775,7 +816,7 @@ func record_run_result(summary: Dictionary) -> int:
 	personal_records["total_jackpots"] = int(personal_records.get("total_jackpots", 0)) + maxi(0, int(summary.get("jackpots", 0)))
 	if is_victory:
 		personal_records["total_victories"] = int(personal_records.get("total_victories", 0)) + 1
-		personal_records["best_heat_cleared"] = maxi(int(personal_records.get("best_heat_cleared", 0)), selected_heat_level)
+		personal_records["best_heat_cleared"] = maxi(int(personal_records.get("best_heat_cleared", 0)), run_heat)
 	var cid := String(summary.get("class_id", selected_class_id))
 	var cm: Dictionary = class_mastery.get(cid, {"best_floor": 0, "victories": 0})
 	cm["best_floor"] = maxi(int(cm.get("best_floor", 0)), floor_num)
@@ -805,16 +846,44 @@ func record_run_result(summary: Dictionary) -> int:
 	return shards_earned
 
 
+func _migrate_meta(data: Dictionary, from_version: int) -> Dictionary:
+	var migrated := data.duplicate(true)
+	var v := from_version
+	if v < 1:
+		v = 1
+	if v < 2:
+		# v1 -> v2: additive fields (all read with defaults).
+		v = 2
+	migrated["version"] = CURRENT_META_VERSION
+	return migrated
+
+
+func _migrate_run(data: Dictionary, from_version: int) -> Dictionary:
+	var migrated := data.duplicate(true)
+	var v := from_version
+	if v < 1:
+		v = 1
+	if v < 2:
+		# v1 -> v2: additive run class_id, heat_level, is_daily_run, step, node & RNG seed fields.
+		if not migrated.has("class_id"):
+			migrated["class_id"] = "ironclad"
+		if not migrated.has("heat_level"):
+			migrated["heat_level"] = 0
+		if not migrated.has("is_daily_run"):
+			migrated["is_daily_run"] = false
+		v = 2
+	migrated["version"] = CURRENT_RUN_VERSION
+	return migrated
+
+
 # --- Active Run Save / Load (strictly separated from meta_profile.json) ---
 
 func has_saved_run() -> bool:
-	return FileAccess.file_exists(get_run_path())
+	return JsonStore.has_any_save(get_run_path())
 
 
 func clear_active_run() -> void:
-	var path := get_run_path()
-	if FileAccess.file_exists(path):
-		DirAccess.remove_absolute(path)
+	JsonStore.clear_json_with_backup(get_run_path())
 	run_save_changed.emit(false)
 
 
@@ -849,17 +918,23 @@ func save_active_run(
 			if rel != null:
 				rel_ids.append(String(rel.relic_id))
 
-	var flat_weights: Dictionary = {}
-	if prob_cfg != null:
-		for k in prob_cfg._flat_weight_modifiers.keys():
-			flat_weights[String(k)] = float(prob_cfg._flat_weight_modifiers[k])
+	var flat_weights: Dictionary = prob_cfg.get_flat_weight_modifiers() if prob_cfg != null else {}
 
 	var sym_lvs: Dictionary = {}
 	for k in player.symbol_levels.keys():
 		sym_lvs[String(k)] = int(player.symbol_levels[k])
 
 	var payload := {
-		"version": 1,
+		"version": CURRENT_RUN_VERSION,
+		"class_id": pc.active_class_id,
+		"heat_level": pc.heat_level,
+		"is_daily_run": pc.is_daily_run,
+		"run_seed": pc.run_seed,
+		"daily_date_key": pc.daily_date_key,
+		"daily_streak_credited": pc.daily_streak_credited,
+		"step": int(pc.step),
+		"current_encounter_type": int(pc.current_encounter.encounter_type) if pc.current_encounter != null else -1,
+		"current_map_node_id": pc.current_map.current_node_id if pc.current_map != null else "",
 		"floor_number": pc.floor_number,
 		"stage_index": pc.stage_index,
 		"encounters_cleared": pc.encounters_cleared,
@@ -888,26 +963,21 @@ func save_active_run(
 		"dungeon_map": pc.current_map.to_dict() if pc.current_map != null else {},
 	}
 
-	var file := FileAccess.open(get_run_path(), FileAccess.WRITE)
-	if file == null:
-		return false
-	file.store_string(JSON.stringify(payload, "\t"))
-	file.close()
-	run_save_changed.emit(true)
-	return true
+	var ok := JsonStore.write_json_safe(get_run_path(), payload)
+	if ok:
+		run_save_changed.emit(true)
+	return ok
 
 
 func load_active_run_data() -> Dictionary:
-	var path := get_run_path()
-	if not FileAccess.file_exists(path):
+	var raw := JsonStore.read_json_safe(get_run_path())
+	if raw.is_empty():
 		return {}
-	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null:
+	var from_version := int(raw.get("version", 0))
+	if from_version > CURRENT_RUN_VERSION:
+		push_warning("SaveManager: refusing active run with unsupported future version %d (max %d)" % [from_version, CURRENT_RUN_VERSION])
 		return {}
-	var text := file.get_as_text()
-	file.close()
-	var parsed: Variant = JSON.parse_string(text)
-	return parsed if parsed is Dictionary else {}
+	return _migrate_run(raw, from_version)
 
 
 func apply_active_run(
@@ -927,6 +997,7 @@ func apply_active_run(
 	player.reset_for_new_battle(false)
 
 	# Restore equipment & backpack first so stat deltas reconcile cleanly.
+	var missing_compensation_gold: int = 0
 	if inv != null:
 		for i in range(InventoryManager.EQUIP_SLOT_COUNT):
 			inv.equipped[i] = null
@@ -936,13 +1007,24 @@ func apply_active_run(
 			for i in range(mini(InventoryManager.EQUIP_SLOT_COUNT, raw_eq.size())):
 				var iid := String(raw_eq[i])
 				if not iid.is_empty():
-					inv.equipped[i] = inv.catalog.get_item(StringName(iid))
+					var found_eq := inv.catalog.get_item(StringName(iid))
+					if found_eq != null:
+						inv.equipped[i] = found_eq
+					else:
+						push_warning("SaveManager: unknown equipped item id '%s' on load; compensating +%dG" % [iid, UNKNOWN_ITEM_GOLD_COMPENSATION])
+						missing_compensation_gold += UNKNOWN_ITEM_GOLD_COMPENSATION
 		var raw_bag: Variant = data.get("backpack_ids", [])
 		if raw_bag is Array:
 			for raw_id in raw_bag:
-				var it := inv.catalog.get_item(StringName(String(raw_id)))
+				var bid := String(raw_id)
+				if bid.is_empty():
+					continue
+				var it := inv.catalog.get_item(StringName(bid))
 				if it != null:
 					inv.backpack.append(it)
+				else:
+					push_warning("SaveManager: unknown backpack item id '%s' on load; compensating +%dG" % [bid, UNKNOWN_ITEM_GOLD_COMPENSATION])
+					missing_compensation_gold += UNKNOWN_ITEM_GOLD_COMPENSATION
 		inv.recalculate_and_apply_bonuses()
 		inv.inventory_changed.emit()
 
@@ -952,15 +1034,20 @@ func apply_active_run(
 		var raw_rels: Variant = data.get("relic_ids", [])
 		if raw_rels is Array:
 			for raw_rid in raw_rels:
-				var rel := rm.catalog.get_relic(StringName(String(raw_rid)))
+				var rid := String(raw_rid)
+				if rid.is_empty():
+					continue
+				var rel := rm.catalog.get_relic(StringName(rid))
 				if rel != null:
 					rm.add_relic(rel)
+				else:
+					push_warning("SaveManager: unknown relic id '%s' on load; compensating +%dG" % [rid, UNKNOWN_RELIC_GOLD_COMPENSATION])
+					missing_compensation_gold += UNKNOWN_RELIC_GOLD_COMPENSATION
 
 	# Restore saved flat reel weights
 	var raw_fw: Variant = data.get("flat_weight_modifiers", {})
 	if prob_cfg != null and raw_fw is Dictionary:
-		for k in raw_fw.keys():
-			prob_cfg.add_weight_modifier(StringName(String(k)), float(raw_fw[k]))
+		prob_cfg.set_flat_weight_modifiers(raw_fw as Dictionary)
 
 	# Restore exact run player stats & Gold
 	var pdata: Variant = data.get("player", {})
@@ -972,7 +1059,7 @@ func apply_active_run(
 		player.heal_power = maxi(0, int(pdata.get("heal_power", player.heal_power)))
 		player.crit_chance = clampf(float(pdata.get("crit_chance", player.crit_chance)), 0.0, 0.95)
 		player.luck = maxi(0, int(pdata.get("luck", player.luck)))
-		player.gold = maxi(0, int(pdata.get("gold", 0)))
+		player.gold = maxi(0, int(pdata.get("gold", 0))) + missing_compensation_gold
 		player.ultimate_charge = clampi(int(pdata.get("ultimate_charge", 0)), 0, CombatantState.ULTIMATE_MAX_CHARGE)
 		player.symbol_levels.clear()
 		var raw_lvs: Variant = pdata.get("symbol_levels", {})
@@ -993,7 +1080,25 @@ func apply_active_run(
 			sm.discount_level = maxi(0, int(sdata.get("discount_level", 0)))
 			sm.extra_stock_slots = maxi(0, int(sdata.get("extra_stock_slots", 0)))
 
-	# Restore dungeon floor/stage and enter an encounter at that stage
+	# Restore run class, Heat, Daily flag & RNG seed BEFORE restoring player & entering encounter.
+	pc.active_class_id = String(data.get("class_id", "ironclad"))
+	pc.heat_level = clampi(int(data.get("heat_level", 0)), 0, 5)
+	pc.is_daily_run = bool(data.get("is_daily_run", false))
+	pc.daily_date_key = String(data.get("daily_date_key", ""))
+	pc.daily_streak_credited = bool(data.get("daily_streak_credited", false))
+	var saved_seed := int(data.get("run_seed", 0))
+	if saved_seed != 0:
+		pc.set_rng_seed(saved_seed)
+		if sm != null:
+			sm.set_rng_seed(RunProgressionController.derive_subseed(saved_seed, "shop"))
+		RewardGenerator.set_event_rng_seed(RunProgressionController.derive_subseed(saved_seed, "events"))
+	else:
+		pc.run_seed = 0
+	var class_def: Dictionary = HeroClassData.get_class_def(pc.active_class_id)
+	player.hero_class_id = pc.active_class_id
+	player.display_name = String(class_def.get("name", "Ironclad"))
+
+	# Restore dungeon floor/stage, map, and exact saved encounter/step
 	pc.floor_number = maxi(1, int(data.get("floor_number", 1)))
 	pc.stage_index = clampi(int(data.get("stage_index", 1)), 1, pc.stages_per_floor)
 	pc.encounters_cleared = maxi(0, int(data.get("encounters_cleared", 0)))
@@ -1001,17 +1106,10 @@ func apply_active_run(
 	var raw_stats: Variant = data.get("run_stats", {})
 	if pc.run_stats != null and raw_stats is Dictionary:
 		pc.run_stats.from_dict(raw_stats as Dictionary)
-	var resume_node := pc.generator.build_encounter_of_type(
-		EncounterNodeData.EncounterType.BOSS if pc.stage_index >= pc.stages_per_floor else EncounterNodeData.EncounterType.NORMAL,
-		pc.floor_number,
-		pc.stage_index,
-		pc.stages_per_floor,
-		pc.rng
-	)
-	pc._enter_encounter(resume_node, player)
+	var saved_step := int(data.get("step", int(RunProgressionController.RunStep.IN_COMBAT)))
+	var saved_enc_type := int(data.get("current_encounter_type", -1))
+	var saved_node_id := String(data.get("current_map_node_id", ""))
 	var raw_map: Variant = data.get("dungeon_map", {})
-	if raw_map is Dictionary and not (raw_map as Dictionary).is_empty():
-		pc.current_map = DungeonMapData.from_dict(raw_map as Dictionary)
-		DungeonMapManager.rebuild_missing_encounters(pc.current_map, pc.rng, pc.generator)
-		pc.map_updated.emit(pc.current_map)
+	var saved_map_dict: Dictionary = raw_map as Dictionary if raw_map is Dictionary else {}
+	pc.resume_from_saved_state(saved_step, saved_enc_type, saved_node_id, saved_map_dict, player)
 	return true

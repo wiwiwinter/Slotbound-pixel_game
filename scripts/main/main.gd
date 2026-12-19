@@ -111,16 +111,18 @@ func _on_heat_cycle_requested() -> void:
 
 
 func _on_daily_run_requested() -> void:
-	var d := Time.get_date_dict_from_system()
+	var d := Time.get_date_dict_from_system(true)  # UTC so all time zones share one Daily seed
 	var daily_seed := int(d.get("year", 2026)) * 10000 + int(d.get("month", 1)) * 100 + int(d.get("day", 1))
 	var date_key := "%04d-%02d-%02d" % [int(d.get("year", 2026)), int(d.get("month", 1)), int(d.get("day", 1))]
 	var mod := SaveManager.get_daily_modifier_for_seed(daily_seed)
-	if battle_screen.save_manager != null:
-		battle_screen.save_manager.record_daily_run_started(date_key)
 	battle_screen.progression_controller.is_daily_run = true
+	battle_screen.progression_controller.daily_date_key = date_key
+	battle_screen.progression_controller.daily_streak_credited = false
 	battle_screen.progression_controller.set_rng_seed(daily_seed)
-	battle_screen.combat_controller.set_rng_seed(daily_seed)
-	battle_screen.slot_machine_panel.set_rng_seed(daily_seed)
+	battle_screen.combat_controller.set_rng_seed(RunProgressionController.derive_subseed(daily_seed, "combat"))
+	battle_screen.slot_machine_panel.set_rng_seed(RunProgressionController.derive_subseed(daily_seed, "slot"))
+	battle_screen.shop_manager.set_rng_seed(RunProgressionController.derive_subseed(daily_seed, "shop"))
+	RewardGenerator.set_event_rng_seed(RunProgressionController.derive_subseed(daily_seed, "events"))
 	main_menu.close_menu()
 	battle_screen.progression_controller.start_new_run(
 		battle_screen.combat_controller.player_state,
@@ -147,7 +149,7 @@ func _on_daily_run_requested() -> void:
 		"cursed_drums":
 			if cfg != null:
 				cfg.add_weight_modifier(&"skull", 4.0)
-	battle_screen._sync_hud_and_arena()
+	battle_screen.sync_hud_and_arena()
 	battle_screen.battle_arena.set_combat_banner("Daily #%d [%s]: %s" % [daily_seed, String(mod["title"]), String(mod["desc"])])
 	battle_screen.slot_machine_panel.spin_button.grab_focus()
 	battle_screen.maybe_start_tutorial()
@@ -155,6 +157,9 @@ func _on_daily_run_requested() -> void:
 
 func _on_play_new_run() -> void:
 	battle_screen.progression_controller.is_daily_run = false
+	battle_screen.progression_controller.run_seed = 0
+	battle_screen.progression_controller.daily_date_key = ""
+	battle_screen.progression_controller.daily_streak_credited = false
 	main_menu.close_menu()
 	battle_screen.progression_controller.start_new_run(
 		battle_screen.combat_controller.player_state,
@@ -176,8 +181,12 @@ func _on_continue_run() -> void:
 		battle_screen.shop_manager,
 		battle_screen.slot_machine_panel.probability_config
 	):
+		if battle_screen.progression_controller.run_seed != 0:
+			var s := battle_screen.progression_controller.run_seed
+			battle_screen.combat_controller.set_rng_seed(RunProgressionController.derive_subseed(s, "combat"))
+			battle_screen.slot_machine_panel.set_rng_seed(RunProgressionController.derive_subseed(s, "slot"))
 		main_menu.close_menu()
-		battle_screen._sync_hud_and_arena()
+		battle_screen.sync_hud_and_arena()
 		battle_screen.slot_machine_panel.spin_button.grab_focus()
 		battle_screen.maybe_start_tutorial()
 	else:
@@ -203,7 +212,7 @@ func _reopen_menu_after_submodal() -> void:
 
 
 func _on_settings_toggle_music() -> void:
-	battle_screen._on_toggle_music()
+	battle_screen.toggle_music()
 	settings_modal.sync_labels(battle_screen.get_settings_state())
 
 
@@ -213,7 +222,7 @@ func _on_settings_toggle_sfx() -> void:
 
 
 func _on_settings_cycle_speed() -> void:
-	battle_screen._on_cycle_anim_speed()
+	battle_screen.cycle_anim_speed()
 	settings_modal.sync_labels(battle_screen.get_settings_state())
 
 
@@ -228,7 +237,7 @@ func _on_settings_toggle_dmg_nums() -> void:
 
 
 func _on_settings_toggle_shake() -> void:
-	battle_screen._on_toggle_screen_shake()
+	battle_screen.toggle_screen_shake()
 	settings_modal.sync_labels(battle_screen.get_settings_state())
 
 

@@ -37,6 +37,8 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 9
 text = "Hold: 2  Reroll: 1"
+clip_text = true
+text_overrun_behavior = 3
 
 [node name="SkullCrest" type="TextureRect" parent="CabinetVBox/CabinetHeader/HeaderRow"]
 custom_minimum_size = Vector2(28, 18)
@@ -46,13 +48,14 @@ stretch_mode = 5
 
 [node name="UltimateButton" type="Button" parent="CabinetVBox/CabinetHeader/HeaderRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(92, 28)
+custom_minimum_size = Vector2(96, 44)
 layout_mode = 2
 focus_mode = 2
 disabled = true
 tooltip_text = "Class Ultimate Skill (Charges +1 per spin; ready at 5/5)"
-theme_override_font_sizes/font_size = 9
+theme_override_font_sizes/font_size = 10
 text = "ULT □□□□□"
+clip_text = true
 
 [node name="CostTag" type="Label" parent="CabinetVBox/CabinetHeader/HeaderRow"]
 unique_name_in_owner = true
@@ -61,6 +64,8 @@ size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 10
 text = "Ready"
 horizontal_alignment = 2
+clip_text = true
+text_overrun_behavior = 3
 
 [node name="MachineBodyRow" type="HBoxContainer" parent="CabinetVBox"]
 layout_mode = 2
@@ -171,6 +176,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 2
 text = "Spin Reels"
+clip_text = true
 
 [node name="WagerButton" type="Button" parent="CabinetVBox/SpinActionRow"]
 unique_name_in_owner = true
@@ -180,6 +186,7 @@ focus_mode = 2
 tooltip_text = "Push-Your-Luck Bet: wager 10G for +50% Spin power"
 theme_override_font_sizes/font_size = 10
 text = "Bet 10G"
+clip_text = true
 
 [node name="RerollButton" type="Button" parent="CabinetVBox/SpinActionRow"]
 unique_name_in_owner = true
@@ -189,15 +196,21 @@ focus_mode = 2
 tooltip_text = "Free Bonus Reroll of unheld reels without triggering an enemy attack"
 theme_override_font_sizes/font_size = 10
 text = "Reroll (1)"
+clip_text = true
 
 [node name="ReadoutPanel" type="PanelContainer" parent="CabinetVBox"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 26)
+clip_contents = true
 layout_mode = 2
 
 [node name="ReadoutLabel" type="Label" parent="CabinetVBox/ReadoutPanel"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 18)
 layout_mode = 2
 theme_override_font_sizes/font_size = 10
 text = "Tap Spin Reels or Pull lever to roll the payline."
 horizontal_alignment = 1
-autowrap_mode = 2
+vertical_alignment = 1
+clip_text = true
+text_overrun_behavior = 3

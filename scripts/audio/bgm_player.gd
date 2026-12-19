@@ -32,6 +32,8 @@ func set_intensity(mode: StringName) -> void:
 func _ready() -> void:
 	_player = AudioStreamPlayer.new()
 	_player.volume_db = volume_db
+	if AudioServer.get_bus_index(&"Music") >= 0:
+		_player.bus = &"Music"
 	add_child(_player)
 	if ResourceLoader.exists(DEFAULT_BGM_PATH):
 		_stream = load(DEFAULT_BGM_PATH) as AudioStream

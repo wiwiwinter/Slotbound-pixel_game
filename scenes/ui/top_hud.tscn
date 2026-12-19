@@ -38,6 +38,7 @@ vertical_alignment = 1
 
 [node name="StripPanel" type="PanelContainer" parent="Row"]
 unique_name_in_owner = true
+clip_contents = true
 layout_mode = 2
 size_flags_horizontal = 3
 
@@ -87,9 +88,13 @@ show_percentage = false
 
 [node name="HpLabel" type="Label" parent="Row/StripPanel/StatsBox/HpRow"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(40, 0)
 layout_mode = 2
 theme_override_font_sizes/font_size = 10
 text = "50/50"
+horizontal_alignment = 2
+clip_text = true
+text_overrun_behavior = 3
 
 [node name="TopStats" type="HBoxContainer" parent="Row/StripPanel/StatsBox"]
 layout_mode = 2
@@ -110,9 +115,12 @@ stretch_mode = 5
 
 [node name="GoldLabel" type="Label" parent="Row/StripPanel/StatsBox/TopStats/GoldGroup"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(24, 0)
 layout_mode = 2
 theme_override_font_sizes/font_size = 10
 text = "0"
+clip_text = true
+text_overrun_behavior = 3
 
 [node name="GoldCaption" type="Label" parent="Row/StripPanel/StatsBox/TopStats/GoldGroup"]
 layout_mode = 2
@@ -134,9 +142,12 @@ stretch_mode = 5
 
 [node name="BlockLabel" type="Label" parent="Row/StripPanel/StatsBox/TopStats/BlockGroup"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(20, 0)
 layout_mode = 2
 theme_override_font_sizes/font_size = 10
 text = "0"
+clip_text = true
+text_overrun_behavior = 3
 
 [node name="BlockCaption" type="Label" parent="Row/StripPanel/StatsBox/TopStats/BlockGroup"]
 layout_mode = 2

@@ -23,6 +23,17 @@ static func get_event_rng() -> RandomNumberGenerator:
 	return event_rng
 
 
+static func compute_salvage_gold(item: ItemData) -> int:
+	if item == null:
+		return 0
+	return maxi(1, roundi(float(item.gold_value) * 0.55))
+
+
+static func set_event_rng_seed(seed_value: int) -> void:
+	event_rng.seed = seed_value
+	_event_rng_seeded = true
+
+
 # Picks a random upgradable symbol that is not yet max level. Returns {} when none remain.
 static func pick_upgrade_candidate(
 	player: CombatantState, rng: RandomNumberGenerator, exclude_id: StringName = &""
@@ -616,13 +627,16 @@ static func apply_choice_effect(
 			if item != null and inventory != null:
 				if inventory.add_item(item):
 					return "Collected [%s] %s in Backpack." % [item.get_rarity_name(), item.display_name]
-				player.add_gold(item.gold_value)
-				return "Backpack full: salvaged %s for +%dG." % [item.display_name, item.gold_value]
+				var salvage := compute_salvage_gold(item)
+				player.add_gold(salvage)
+				return "Backpack full: salvaged %s for +%dG." % [item.display_name, salvage]
 		&"relic_drop":
 			var rel := option.get("relic") as RelicData
 			if rel != null and relic_mgr != null:
 				if relic_mgr.add_relic(rel):
 					return "Bound Relic: [%s] %s!" % [rel.get_rarity_name(), rel.display_name]
+				if relic_mgr.awaken_relic(rel.relic_id):
+					return "Awakened Relic: %s+ (+50%% passive power)!" % rel.display_name
 				player.add_gold(rel.gold_value)
 				return "Duplicate relic converted to +%dG." % rel.gold_value
 		&"symbol_upgrade":
@@ -649,8 +663,9 @@ static func apply_choice_effect(
 				if win_item != null and inventory != null:
 					if inventory.add_item(win_item):
 						return "Roulette WIN! Paid %d HP -> Claimed [%s] %s!" % [safe_dmg, win_item.get_rarity_name(), win_item.display_name]
-					player.add_gold(win_item.gold_value)
-					return "Roulette WIN! Backpack full -> +%dG." % win_item.gold_value
+					var win_salvage := compute_salvage_gold(win_item)
+					player.add_gold(win_salvage)
+					return "Roulette WIN! Backpack full -> +%dG." % win_salvage
 				var win_gold := int(option.get("gold_reward", 45))
 				player.add_gold(win_gold)
 				return "Roulette WIN! Paid %d HP -> Won +%dG!" % [safe_dmg, win_gold]

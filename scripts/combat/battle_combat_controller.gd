@@ -27,6 +27,7 @@ var turn_number: int = 1
 var current_enemy_intent: Dictionary = {}
 var total_damage_dealt: int = 0
 var gold_earned_this_battle: int = 0
+var _block_stale: bool = false
 
 
 func _ready() -> void:
@@ -86,10 +87,12 @@ func _begin_initialized_battle() -> void:
 	turn_number = 1
 	total_damage_dealt = 0
 	gold_earned_this_battle = 0
+	_block_stale = false
 	phase = BattlePhase.PLAYER_READY
 	_sync_cursed_reels_hazard()
 	if relic_manager != null and relic_manager.get_battle_start_block() > 0:
 		player_state.add_block(relic_manager.get_battle_start_block())
+		_block_stale = false
 	current_enemy_intent = _build_enemy_intent(turn_number)
 
 	battle_started.emit(player_state, enemy_state)
@@ -98,7 +101,9 @@ func _begin_initialized_battle() -> void:
 
 func notify_spin_started() -> void:
 	if phase == BattlePhase.PLAYER_READY:
-		player_state.clear_block()
+		if _block_stale:
+			player_state.clear_block()
+			_block_stale = false
 		_sync_cursed_reels_hazard()
 		phase = BattlePhase.PLAYER_SPINNING
 
@@ -109,6 +114,7 @@ func resolve_reroll_spin(spin_result: SlotSpinResult) -> void:
 
 	if relic_manager != null and relic_manager.get_reroll_block_bonus() > 0:
 		player_state.add_block(relic_manager.get_reroll_block_bonus())
+		_block_stale = false
 
 	var player_report := SlotCombatResolver.resolve_player_spin(
 		spin_result, player_state, enemy_state, rng, relic_manager
@@ -133,6 +139,8 @@ func resolve_reroll_spin(spin_result: SlotSpinResult) -> void:
 
 	_check_boss_phase_shift(player_report)
 	_sync_cursed_reels_hazard()
+	if player_report.player_block_gained > 0:
+		_block_stale = false
 	phase = BattlePhase.PLAYER_READY
 	round_resolved.emit(spin_result, player_report, null)
 
@@ -141,8 +149,9 @@ func resolve_spin_turn(spin_result: SlotSpinResult) -> void:
 	if phase == BattlePhase.VICTORY or phase == BattlePhase.DEFEAT:
 		return
 
-	if phase == BattlePhase.PLAYER_READY:
+	if phase == BattlePhase.PLAYER_READY and _block_stale:
 		player_state.clear_block()
+		_block_stale = false
 
 	var player_report := SlotCombatResolver.resolve_player_spin(
 		spin_result, player_state, enemy_state, rng, relic_manager
@@ -169,6 +178,7 @@ func resolve_spin_turn(spin_result: SlotSpinResult) -> void:
 	var enemy_report := SlotCombatResolver.resolve_enemy_intent(
 		current_enemy_intent, enemy_state, player_state, rng, relic_manager
 	)
+	_block_stale = true
 	total_damage_dealt += enemy_report.thorns_damage_to_enemy
 
 	# Process end-of-round status ticks (Regen, Bleed, Poison, duration decay) on both combatants.
@@ -206,6 +216,22 @@ func resolve_spin_turn(spin_result: SlotSpinResult) -> void:
 	current_enemy_intent = _build_enemy_intent(turn_number)
 	phase = BattlePhase.PLAYER_READY
 	turn_updated.emit(turn_number, current_enemy_intent)
+
+
+func apply_ultimate(report: CombatActionReport) -> bool:
+	if report == null:
+		return false
+	total_damage_dealt += report.enemy_hp_lost
+	gold_earned_this_battle += report.player_gold_gained
+	if report.player_block_gained > 0:
+		_block_stale = false
+	if enemy_state != null and not enemy_state.is_alive():
+		_clear_cursed_reels_hazard()
+		phase = BattlePhase.VICTORY
+		battle_ended.emit(true, _build_battle_summary(true))
+		return true
+	_check_boss_phase_shift(report)
+	return false
 
 
 func _check_boss_phase_shift(player_report: CombatActionReport) -> void:

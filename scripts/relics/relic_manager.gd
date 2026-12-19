@@ -28,6 +28,7 @@ const SYNERGY_INFO := {
 
 var catalog := RelicCatalog.new()
 var collected_relics: Array[RelicData] = []
+var awakened_relics: Dictionary = {}  # StringName -> true (Category C #13)
 var active_synergies: Array[StringName] = []
 var last_spin_manipulations: PackedStringArray = []
 
@@ -54,6 +55,7 @@ func bind_targets(
 
 func reset_for_new_run() -> void:
 	collected_relics.clear()
+	awakened_relics.clear()
 	active_synergies.clear()
 	last_spin_manipulations.clear()
 	_skull_transmute_used_this_spin = false
@@ -80,6 +82,19 @@ func get_owned_relic_ids() -> Array[StringName]:
 	return ids
 
 
+func is_relic_awakened(relic_id: StringName) -> bool:
+	return bool(awakened_relics.get(relic_id, false))
+
+
+func awaken_relic(relic_id: StringName) -> bool:
+	if not has_relic(relic_id) or is_relic_awakened(relic_id):
+		return false
+	awakened_relics[relic_id] = true
+	recalculate_and_sync()
+	relics_changed.emit()
+	return true
+
+
 func add_relic(relic: RelicData) -> bool:
 	if relic == null or has_relic(relic.relic_id):
 		return false
@@ -100,10 +115,11 @@ func recalculate_and_sync() -> void:
 	for rel in collected_relics:
 		if rel == null:
 			continue
-		total_bonus_luck += rel.bonus_luck
+		var mult := 1.5 if is_relic_awakened(rel.relic_id) else 1.0
+		total_bonus_luck += roundi(float(rel.bonus_luck) * mult)
 		for raw_key in rel.symbol_weight_bonuses.keys():
 			var sym_id := StringName(raw_key)
-			weight_bonuses[sym_id] = float(weight_bonuses.get(sym_id, 0.0)) + float(rel.symbol_weight_bonuses[raw_key])
+			weight_bonuses[sym_id] = float(weight_bonuses.get(sym_id, 0.0)) + float(rel.symbol_weight_bonuses[raw_key]) * mult
 
 	if _player != null:
 		_player.apply_relic_luck_bonus(total_bonus_luck)

@@ -46,11 +46,13 @@ size_flags_horizontal = 3
 
 [node name="EncounterLabel" type="Label" parent="ParchmentFrame/StageLayer/CrestAnchor/CrestPanel"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 0)
+custom_minimum_size = Vector2(0, 16)
 layout_mode = 2
 theme_override_font_sizes/font_size = 10
 text = "Turn 1: Spin to engage"
 horizontal_alignment = 1
+vertical_alignment = 1
+clip_text = true
 text_overrun_behavior = 3
 
 [node name="CombatantsRow" type="HBoxContainer" parent="ParchmentFrame/StageLayer"]
@@ -84,6 +86,7 @@ alignment = 1
 
 [node name="PlayerHudCard" type="PanelContainer" parent="ParchmentFrame/StageLayer/CombatantsRow/PlayerUnit"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(118, 0)
 layout_mode = 2
 size_flags_horizontal = 4
 
@@ -93,6 +96,8 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 9
 text = "YOU: Ironclad"
 horizontal_alignment = 1
+clip_text = true
+text_overrun_behavior = 3
 
 [node name="PlayerSpriteSlot" type="Control" parent="ParchmentFrame/StageLayer/CombatantsRow/PlayerUnit"]
 unique_name_in_owner = true
@@ -131,9 +136,10 @@ alignment = 2
 
 [node name="EnemyIntentPanel" type="PanelContainer" parent="ParchmentFrame/StageLayer/CombatantsRow/EnemyUnit"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(128, 18)
 layout_mode = 2
 size_flags_horizontal = 4
-tooltip_text = "What the enemy will do after your next spin"
+tooltip_text = "Tap to inspect what the enemy will do after your next spin"
 
 [node name="IntentRow" type="HBoxContainer" parent="ParchmentFrame/StageLayer/CombatantsRow/EnemyUnit/EnemyIntentPanel"]
 layout_mode = 2
@@ -152,8 +158,11 @@ stretch_mode = 5
 [node name="EnemyIntentLabel" type="Label" parent="ParchmentFrame/StageLayer/CombatantsRow/EnemyUnit/EnemyIntentPanel/IntentRow"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 9
 text = "Next: Strike 7"
+clip_text = true
+text_overrun_behavior = 3
 
 [node name="EnemyHudCard" type="PanelContainer" parent="ParchmentFrame/StageLayer/CombatantsRow/EnemyUnit"]
 unique_name_in_owner = true
@@ -171,6 +180,7 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 10
 text = "Dune Raider"
 horizontal_alignment = 1
+clip_text = true
 text_overrun_behavior = 3
 
 [node name="HpRow" type="HBoxContainer" parent="ParchmentFrame/StageLayer/CombatantsRow/EnemyUnit/EnemyHudCard/CardVBox"]
@@ -189,9 +199,13 @@ show_percentage = false
 
 [node name="EnemyHpText" type="Label" parent="ParchmentFrame/StageLayer/CombatantsRow/EnemyUnit/EnemyHudCard/CardVBox/HpRow"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(36, 0)
 layout_mode = 2
 theme_override_font_sizes/font_size = 9
 text = "35/35"
+horizontal_alignment = 2
+clip_text = true
+text_overrun_behavior = 3
 
 [node name="EnemyStatusLabel" type="Label" parent="ParchmentFrame/StageLayer/CombatantsRow/EnemyUnit/EnemyHudCard/CardVBox"]
 unique_name_in_owner = true

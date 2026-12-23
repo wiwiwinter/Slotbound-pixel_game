@@ -17,6 +17,7 @@ starting_luck = 0
 sprite = ExtResource("2_sprite")
 behavior_id = &"chain_jailer"
 is_boss = false
+min_floor = 2
 gold_bounty_min = 12
 gold_bounty_max = 16
 preferred_loot_ids = Array[StringName]([&"loaded_gauntlets", &"ward_signet", &"crimson_vial"])

@@ -23,6 +23,8 @@ extends Resource
 @export var boss_phase2_hex_stacks: int = 2
 @export var starting_block: int = 0
 @export var starting_regen_stacks: int = 0
+@export var min_floor: int = 1
+@export var max_floor: int = 99
 
 @export_group("Loot Table")
 @export var gold_bounty_min: int = 11

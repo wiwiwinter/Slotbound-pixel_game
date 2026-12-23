@@ -17,6 +17,7 @@ starting_luck = 0
 sprite = ExtResource("2_sprite")
 behavior_id = &"crypt_boneguard"
 is_boss = false
+min_floor = 2
 gold_bounty_min = 13
 gold_bounty_max = 17
 preferred_loot_ids = Array[StringName]([&"ward_signet", &"aegis_plate", &"iron_tonic"])

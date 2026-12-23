@@ -17,6 +17,7 @@ starting_luck = 0
 sprite = ExtResource("2_sprite")
 behavior_id = &"stalker_predator"
 is_boss = false
+max_floor = 2
 gold_bounty_min = 12
 gold_bounty_max = 15
 preferred_loot_ids = Array[StringName]([&"iron_tonic", &"crimson_vial", &"shadow_cloak"])

@@ -93,14 +93,15 @@ func generate_stage_choices(
 
 	# Opening stage of a new floor offers distinct Normal vanguard enemies.
 	if stage_idx <= 1 and not _normal_pool.is_empty():
-		var first_idx := rng.randi_range(0, _normal_pool.size() - 1)
+		var f_normals := filter_pool_for_floor(_normal_pool, floor_num)
+		var first_idx := rng.randi_range(0, f_normals.size() - 1)
 		choices.append(
 			build_encounter_of_type(
 				EncounterNodeData.EncounterType.NORMAL, floor_num, 1, total_stages, rng, first_idx
 			)
 		)
-		if choice_count > 1 and _normal_pool.size() > 1:
-			var second_idx := (first_idx + 1) % _normal_pool.size()
+		if choice_count > 1 and f_normals.size() > 1:
+			var second_idx := (first_idx + 1) % f_normals.size()
 			choices.append(
 				build_encounter_of_type(
 					EncounterNodeData.EncounterType.NORMAL, floor_num, 1, total_stages, rng, second_idx
@@ -196,14 +197,14 @@ func build_encounter_of_type(
 
 	match enc_type:
 		EncounterNodeData.EncounterType.NORMAL:
-			var base := _pick_from_pool(_normal_pool, rng, fixed_pool_index)
+			var base := _pick_from_pool(filter_pool_for_floor(_normal_pool, node.floor_number), rng, fixed_pool_index)
 			node.enemy_stats = _scale_enemy_stats(base, node.difficulty_scale)
 			node.title = node.enemy_stats.display_name
 			node.subtitle = "Normal Skirmish"
 			var raw_g := rng.randi_range(base.gold_bounty_min, maxi(base.gold_bounty_min, base.gold_bounty_max))
 			node.gold_reward = roundi(float(raw_g) * (1.0 + float(node.floor_number - 1) * 0.25))
 		EncounterNodeData.EncounterType.ELITE:
-			var base := _pick_from_pool(_elite_pool, rng, fixed_pool_index)
+			var base := _pick_from_pool(filter_pool_for_floor(_elite_pool, node.floor_number), rng, fixed_pool_index)
 			node.enemy_stats = _scale_enemy_stats(base, node.difficulty_scale)
 			node.title = node.enemy_stats.display_name
 			node.subtitle = "Elite Champion"
@@ -248,6 +249,15 @@ func build_encounter_of_type(
 	return node
 
 
+func filter_pool_for_floor(pool: Array[CombatStatsData], floor_num: int) -> Array[CombatStatsData]:
+	var f := maxi(1, floor_num)
+	var out: Array[CombatStatsData] = []
+	for e in pool:
+		if e != null and f >= e.min_floor and f <= e.max_floor:
+			out.append(e)
+	return out if not out.is_empty() else pool
+
+
 func _pick_from_pool(
 	pool: Array[CombatStatsData],
 	rng: RandomNumberGenerator,
@@ -258,6 +268,17 @@ func _pick_from_pool(
 	if fixed_idx >= 0 and fixed_idx < pool.size():
 		return pool[fixed_idx]
 	return pool[rng.randi_range(0, pool.size() - 1)]
+
+
+func find_enemy_by_unit_id(unit_id: String) -> CombatStatsData:
+	if unit_id.is_empty():
+		return null
+	var target := StringName(unit_id)
+	for pool in [_normal_pool, _elite_pool, _boss_pool]:
+		for e in pool:
+			if e != null and e.unit_id == target:
+				return e
+	return null
 
 
 func _scale_enemy_stats(base_stats: CombatStatsData, mult: float) -> CombatStatsData:

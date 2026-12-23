@@ -1,5 +1,31 @@
 # SLOTBOUND Development Log
 
+## v2.4.0 - 3x3 Grid Patterns, Corrupted Reel Cells & Review Fixes (Completed: 2026-12-23)
+
+### Completed Features
+- **3x3 Grid Patterns (`slot_combo_evaluator.gd`, `slot_spin_result.gd`, `reel_column_controller.gd`):** Added always-active 3x3 board combinations (`Diag \`, `Diag /`, `X-Cross` with independent mixed-symbol Wild payouts, `Col 1-3 Flush`, and `4-Corners`) scaling with floor depth and symbol upgrade levels, with gold cell highlights on the 3x3 reel grid.
+- **Corrupted Reel Cells (`slot_combo_evaluator.gd`, `slot_combat_resolver.gd`, `slot_machine_panel.gd`, `enemy_behavior_ai.gd`):** Added `Burn` (`BRN`, `-3 HP` scorch), `Frost` (`FRZ`, `-15%` attack or `+3 Blk` on heal symbols), and `Curse` (`HEX`, `-2 HP` on Skulls or purified for `+3 HP` by Heart/Wild), with reroll-safe turn decay.
+- **Review Hardening (`save_manager.gd`, `dungeon_generator.gd`, `casino_minigame_modal.gd`, `long_press_hint.gd`):** Routed `SB1:` meta backup import through the full clamped loader (preserving skins, bounties, mastery, keepsake, and streak while capping shards & upgrade ranks), tiered enemy pools by floor (`min_floor`/`max_floor`), added a `20G` ante & `-8 HP` bust stake to High-Low, aligned Elite relic drops (`1.0`), attached touch `LongPressHint` across Bag/Belt/Shop/Shrine, and unified version syncing in `tools/bump_version.ps1`.
+
+---
+
+## v2.3.0 - Reel-Modifier Relics, Enemy Reel Locks, Elite Affixes & Accessibility (Completed: 2026-12-19)
+
+### Completed Features
+- **Phase 1 & 2 Systems (`combo_odds.gd`, `long_press_hint.gd`, `run_progression_controller.gd`, `slot_machine_panel.gd`):** Added per-spin multiplier breakdown tokens, exact 729-combination live Combo Odds in Codex & `balance_sim.gd`, Floor Title Cards, deterministic Elite Affixes (`Bulwark`, `Brutal`, `Warded`, `Mending`), Boss Phase 2 HEX, Enemy Reel Locks (`LOCK(N)`), next-two enemy intents preview, and Win/Jackpot haptic patterns.
+- **Phase 3 & 4 Content & Accessibility:** Added 3 reel-modifier relics (*Weighted Drum*, *Wild Seed*, *Echo Chamber* - 15 total), 3 enemies (*Chain Jailer*, *Gilded Mimic*, *Void Croupier* - 15 total), 3 items (*Loaded Gauntlets*, *Clover Signet*, *Chrono Elixir* - 39 total), 2 Mystery events (*Clockwork Smith*, *Cursed Vault Shrine* - 7 total), Bestiary silhouette unlocks, and Colorblind Palette modes (`Default` / `Deuteranopia` / `Protanopia`).
+
+---
+
+## v2.0.0 to v2.2.0 - Class Ultimates, Audit Hardening, Casino Mini-Game & Multi-Track BGM (Completed: 2026-12-19)
+
+### Completed Features
+- **`v2.0.0`:** 5 Class Ultimate Skills, Daily Run Modifiers & Streak, 5 Slot Cabinet Skins, Floor 4+ Abyssal Vault & *The Arch-Croupier*, and frosted dimmed/blurred 3-step tutorial.
+- **`v2.1.0`:** Atomic JSON saves (`JsonStore`) with versioned migrations, UTC deterministic Daily Runs, static non-rescaling HUD, Hot Hand & status combos, Floor Biome Modifiers, 2-piece Set Bonuses, Relic Awakening (`+`), Sanctuary Bounty Board, One-Handed Lever Swap, `ModalBackdrop`, and `CombatLog`.
+- **`v2.2.0`:** Live Held `3x: N%` badge, enemy HP damage preview slice, gear stat delta comparison, reactive Enemy AI, High-Low Casino Mini-Game, Sanctuary Training Dummy, 3 crossfading BGM tracks, `SB1:` Save Backup codes, and `SB-XXXXXX` Custom Seeds.
+
+---
+
 ## 2D World Map Progression, Atmospheric Main Menu & Navigation Redesign (v1.4.0, Stages 1 to 8, Completed: 2026-12-12)
 
 ### Completed Features

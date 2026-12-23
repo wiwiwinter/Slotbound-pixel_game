@@ -78,6 +78,7 @@ func _setup_buttons() -> void:
 		var btn := slots_row.get_child(idx) as Button
 		slot_buttons.append(btn)
 		UIDesignSystem.attach_press_feedback(btn)
+		LongPressHint.attach(btn, Callable())
 		btn.pressed.connect(func() -> void: _on_slot_button_pressed(idx))
 
 

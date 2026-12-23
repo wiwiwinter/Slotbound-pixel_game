@@ -395,6 +395,7 @@ func set_rng_seed(seed_value: int) -> void:
 var enemy_locked_reel: int = -1
 var enemy_lock_spins_remaining: int = 0
 var cell_hazards: Dictionary = {}  # Vector2i(col, row) -> {"kind": StringName, "turns": int}
+var pattern_floor_scale: float = 1.0
 
 
 func reset_battle_charges(max_holds: int = 2, max_rerolls: int = 1) -> void:
@@ -715,20 +716,22 @@ func _finalize_spin() -> void:
 	for rc in reel_controllers:
 		final_grid.append(rc.current_window.duplicate())
 
-	last_result = SlotComboEvaluator.evaluate_grid(final_grid, multi_line_enabled, cell_hazards)
+	var sym_lvls: Dictionary = probability_config.symbol_levels if probability_config != null else {}
+	last_result = SlotComboEvaluator.evaluate_grid(final_grid, multi_line_enabled, cell_hazards, pattern_floor_scale, sym_lvls)
 	last_result.wager_active = wager_armed and not is_last_spin_reroll
 	if not is_last_spin_reroll:
 		wager_armed = false
 	for pcell in last_result.purified_cells:
 		cell_hazards.erase(pcell)
-	var expired: Array[Vector2i] = []
-	for k in cell_hazards.keys():
-		var h: Dictionary = cell_hazards[k]
-		h["turns"] = int(h.get("turns", 1)) - 1
-		if int(h["turns"]) <= 0:
-			expired.append(k as Vector2i)
-	for ek in expired:
-		cell_hazards.erase(ek)
+	if not is_last_spin_reroll:
+		var expired: Array[Vector2i] = []
+		for k in cell_hazards.keys():
+			var h: Dictionary = cell_hazards[k]
+			h["turns"] = int(h.get("turns", 1)) - 1
+			if int(h["turns"]) <= 0:
+				expired.append(k as Vector2i)
+		for ek in expired:
+			cell_hazards.erase(ek)
 	_sync_reel_cell_hazards()
 	if relic_manager != null and not relic_manager.last_spin_manipulations.is_empty():
 		last_result.summary_text += " (%s)" % ", ".join(relic_manager.last_spin_manipulations)

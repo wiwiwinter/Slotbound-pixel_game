@@ -11,6 +11,7 @@ const CURRENT_META_VERSION := 2
 const CURRENT_RUN_VERSION := 2
 const UNKNOWN_ITEM_GOLD_COMPENSATION := 15
 const UNKNOWN_RELIC_GOLD_COMPENSATION := 30
+const MAX_SOUL_SHARDS_CAP := 99999
 
 # Sanctuary Bounty Board Run Contracts (Category D #19)
 const BOUNTY_DEFS := [
@@ -427,12 +428,10 @@ func reset_meta_profile_in_memory() -> void:
 	meta_changed.emit()
 
 
-func save_meta_profile() -> bool:
-	if not _ensure_save_dir():
-		return false
-	var payload := {
+func _build_meta_payload() -> Dictionary:
+	return {
 		"version": CURRENT_META_VERSION,
-		"soul_shards": soul_shards,
+		"soul_shards": clampi(soul_shards, 0, MAX_SOUL_SHARDS_CAP),
 		"permanent_upgrades": permanent_upgrades.duplicate(),
 		"unlocked_equipment": unlocked_equipment.duplicate(),
 		"selected_keepsake_id": selected_keepsake_id,
@@ -463,20 +462,36 @@ func save_meta_profile() -> bool:
 			"heat_level": selected_heat_level,
 		},
 	}
-	return JsonStore.write_json_safe(get_meta_path(), payload)
+
+
+func _get_upgrade_max_level(upgrade_id: String) -> int:
+	for def in UPGRADE_DEFS:
+		if String(def.get("id", "")) == upgrade_id:
+			return int(def.get("max_level", 10))
+	return 10
+
+
+func save_meta_profile() -> bool:
+	if not _ensure_save_dir():
+		return false
+	return JsonStore.write_json_safe(get_meta_path(), _build_meta_payload())
 
 
 func load_meta_profile() -> bool:
 	var raw_data := JsonStore.read_json_safe(get_meta_path())
 	if raw_data.is_empty():
 		return false
+	return _apply_meta_dictionary(raw_data)
+
+
+func _apply_meta_dictionary(raw_data: Dictionary) -> bool:
 	var from_version := int(raw_data.get("version", 0))
 	if from_version > CURRENT_META_VERSION:
 		push_warning("SaveManager: refusing meta profile with unsupported future version %d (max %d)" % [from_version, CURRENT_META_VERSION])
 		return false
 	var data := _migrate_meta(raw_data, from_version)
 
-	soul_shards = maxi(0, int(data.get("soul_shards", 0)))
+	soul_shards = clampi(int(data.get("soul_shards", 0)), 0, MAX_SOUL_SHARDS_CAP)
 	unlocked_achievements.clear()
 	var raw_ach: Variant = data.get("unlocked_achievements", [])
 	if raw_ach is Array:
@@ -495,7 +510,7 @@ func load_meta_profile() -> bool:
 	var raw_upg: Variant = data.get("permanent_upgrades", {})
 	if raw_upg is Dictionary:
 		for key in permanent_upgrades.keys():
-			permanent_upgrades[key] = maxi(0, int(raw_upg.get(key, 0)))
+			permanent_upgrades[key] = clampi(int(raw_upg.get(key, 0)), 0, _get_upgrade_max_level(String(key)))
 
 	var raw_unlocks: Variant = data.get("unlocked_equipment", [])
 	if raw_unlocks is Array:
@@ -783,19 +798,11 @@ func apply_meta_bonuses_to_new_run(
 
 
 func export_meta_backup_code() -> String:
+	if auto_save_enabled:
+		save_meta_profile()
 	var raw := JsonStore.read_json_safe(get_meta_path())
 	if raw.is_empty():
-		save_meta_profile()
-		raw = JsonStore.read_json_safe(get_meta_path())
-	if raw.is_empty():
-		raw = {
-			"version": CURRENT_META_VERSION,
-			"soul_shards": soul_shards,
-			"permanent_upgrades": permanent_upgrades.duplicate(),
-			"unlocked_equipment": unlocked_equipment.duplicate(),
-			"unlocked_skins": unlocked_skins.duplicate(),
-			"completed_bounties": completed_bounties.duplicate(),
-		}
+		raw = _build_meta_payload()
 	return "SB1:" + Marshalls.utf8_to_base64(JSON.stringify(raw))
 
 
@@ -807,25 +814,10 @@ func import_meta_backup_code(code: String) -> bool:
 	var parsed: Variant = JSON.parse_string(decoded)
 	if not (parsed is Dictionary):
 		return false
-	var data: Dictionary = parsed as Dictionary
-	var from_v := int(data.get("version", 0))
-	if from_v > CURRENT_META_VERSION:
+	if not _apply_meta_dictionary(parsed as Dictionary):
 		return false
-	var migrated := _migrate_meta(data, from_v)
-	soul_shards = maxi(0, int(migrated.get("soul_shards", soul_shards)))
-	var raw_up: Variant = migrated.get("permanent_upgrades", {})
-	if raw_up is Dictionary:
-		for k in (raw_up as Dictionary).keys():
-			permanent_upgrades[String(k)] = maxi(0, int((raw_up as Dictionary)[k]))
-	var raw_eq: Variant = migrated.get("unlocked_equipment", [])
-	if raw_eq is Array:
-		for e in raw_eq:
-			var eid := String(e)
-			if not eid.is_empty() and not unlocked_equipment.has(eid):
-				unlocked_equipment.append(eid)
 	if auto_save_enabled:
 		save_meta_profile()
-	meta_changed.emit()
 	return true
 
 
@@ -952,7 +944,9 @@ func save_active_run(
 	inv: InventoryManager,
 	rm: RelicManager,
 	sm: ShopManager,
-	prob_cfg: SlotProbabilityConfig
+	prob_cfg: SlotProbabilityConfig,
+	combat_ctrl: BattleCombatController = null,
+	slot_panel: SlotMachinePanel = null
 ) -> bool:
 	if pc == null or player == null or not player.is_alive():
 		return false
@@ -972,10 +966,13 @@ func save_active_run(
 				bag_ids.append(String(it.item_id))
 
 	var rel_ids: Array[String] = []
+	var awakened_ids: Array[String] = []
 	if rm != null:
 		for rel in rm.collected_relics:
 			if rel != null:
 				rel_ids.append(String(rel.relic_id))
+				if rm.is_relic_awakened(rel.relic_id):
+					awakened_ids.append(String(rel.relic_id))
 
 	var flat_weights: Dictionary = prob_cfg.get_flat_weight_modifiers() if prob_cfg != null else {}
 
@@ -1014,13 +1011,27 @@ func save_active_run(
 		"equipped_ids": eq_ids,
 		"backpack_ids": bag_ids,
 		"relic_ids": rel_ids,
+		"awakened_relic_ids": awakened_ids,
 		"flat_weight_modifiers": flat_weights,
 		"shop_upgrades": {
 			"discount_level": sm.discount_level if sm != null else 0,
 			"extra_stock_slots": sm.extra_stock_slots if sm != null else 0,
+			"tri_line_unlocked": sm.tri_line_unlocked if sm != null else false,
 		},
 		"dungeon_map": pc.current_map.to_dict() if pc.current_map != null else {},
 	}
+	if pc.step == RunProgressionController.RunStep.IN_COMBAT and (combat_ctrl != null or slot_panel != null):
+		var bstate: Dictionary = {}
+		if combat_ctrl != null:
+			bstate["turn_number"] = combat_ctrl.turn_number
+			if combat_ctrl.enemy_state != null:
+				bstate["enemy_hp"] = combat_ctrl.enemy_state.current_hp
+			bstate["combat_rng_state"] = str(combat_ctrl.rng.state)
+		if slot_panel != null:
+			bstate["hold_charges"] = slot_panel.hold_charges
+			bstate["reroll_charges"] = slot_panel.reroll_charges
+			bstate["slot_rng_state"] = str(slot_panel.rng.state)
+		payload["battle_state"] = bstate
 
 	var ok := JsonStore.write_json_safe(get_run_path(), payload)
 	if ok:
@@ -1046,7 +1057,9 @@ func apply_active_run(
 	inv: InventoryManager,
 	rm: RelicManager,
 	sm: ShopManager,
-	prob_cfg: SlotProbabilityConfig
+	prob_cfg: SlotProbabilityConfig,
+	combat_ctrl: BattleCombatController = null,
+	slot_panel: SlotMachinePanel = null
 ) -> bool:
 	if data.is_empty() or pc == null or player == null:
 		return false
@@ -1102,6 +1115,12 @@ func apply_active_run(
 				else:
 					push_warning("SaveManager: unknown relic id '%s' on load; compensating +%dG" % [rid, UNKNOWN_RELIC_GOLD_COMPENSATION])
 					missing_compensation_gold += UNKNOWN_RELIC_GOLD_COMPENSATION
+		var raw_aw: Variant = data.get("awakened_relic_ids", [])
+		if raw_aw is Array:
+			for raw_aid in raw_aw:
+				var aid := String(raw_aid)
+				if not aid.is_empty():
+					rm.awaken_relic(StringName(aid))
 
 	# Restore saved flat reel weights
 	var raw_fw: Variant = data.get("flat_weight_modifiers", {})
@@ -1138,6 +1157,9 @@ func apply_active_run(
 		if sdata is Dictionary:
 			sm.discount_level = maxi(0, int(sdata.get("discount_level", 0)))
 			sm.extra_stock_slots = maxi(0, int(sdata.get("extra_stock_slots", 0)))
+			sm.tri_line_unlocked = bool(sdata.get("tri_line_unlocked", false))
+	if slot_panel != null and sm != null:
+		slot_panel.multi_line_enabled = sm.tri_line_unlocked
 
 	# Restore run class, Heat, Daily flag & RNG seed BEFORE restoring player & entering encounter.
 	pc.active_class_id = String(data.get("class_id", "ironclad"))
@@ -1171,4 +1193,24 @@ func apply_active_run(
 	var raw_map: Variant = data.get("dungeon_map", {})
 	var saved_map_dict: Dictionary = raw_map as Dictionary if raw_map is Dictionary else {}
 	pc.resume_from_saved_state(saved_step, saved_enc_type, saved_node_id, saved_map_dict, player)
+	var raw_bs: Variant = data.get("battle_state", {})
+	if saved_step == int(RunProgressionController.RunStep.IN_COMBAT) and raw_bs is Dictionary and not (raw_bs as Dictionary).is_empty():
+		var bs_dict := raw_bs as Dictionary
+		if combat_ctrl != null:
+			combat_ctrl.turn_number = maxi(1, int(bs_dict.get("turn_number", 1)))
+			if combat_ctrl.enemy_state != null and bs_dict.has("enemy_hp"):
+				combat_ctrl.enemy_state.current_hp = clampi(int(bs_dict["enemy_hp"]), 1, combat_ctrl.enemy_state.max_hp)
+				combat_ctrl.enemy_state.hp_changed.emit(combat_ctrl.enemy_state.current_hp, combat_ctrl.enemy_state.max_hp)
+			var c_state_str := String(bs_dict.get("combat_rng_state", ""))
+			if not c_state_str.is_empty():
+				combat_ctrl.rng.state = int(c_state_str)
+		if slot_panel != null:
+			if bs_dict.has("hold_charges"):
+				slot_panel.hold_charges = maxi(0, int(bs_dict["hold_charges"]))
+			if bs_dict.has("reroll_charges"):
+				slot_panel.reroll_charges = maxi(0, int(bs_dict["reroll_charges"]))
+			var s_state_str := String(bs_dict.get("slot_rng_state", ""))
+			if not s_state_str.is_empty():
+				slot_panel.rng.state = int(s_state_str)
+			slot_panel._refresh_manipulation_controls()
 	return true

@@ -77,10 +77,10 @@ func _apply_styles() -> void:
 	_style_secondary_nav_button(settings_button, Color("#292434"), Color("#6B7282"), Color("#C6CBD6"))
 	for nav_btn in [sanctuary_button, guide_button, settings_button]:
 		UIDesignSystem.attach_press_feedback(nav_btn)
-	hp_caption.add_theme_color_override("font_color", UIPalette.TEXT_HP)
+	hp_caption.add_theme_color_override("font_color", UIPalette.semantic_color(&"hp"))
 	hp_label.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
-	gold_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
-	block_label.add_theme_color_override("font_color", UIPalette.TEXT_MANA)
+	gold_label.add_theme_color_override("font_color", UIPalette.semantic_color(&"gold"))
+	block_label.add_theme_color_override("font_color", UIPalette.semantic_color(&"block"))
 	_set_hp_fill(false)
 	for caption_path in [
 		"Row/StripPanel/StatsBox/TopStats/GoldGroup/GoldCaption",
@@ -135,11 +135,26 @@ func _start_sanctuary_idle_glow() -> void:
 	_sanctuary_glow_tween.tween_property(sanctuary_button, "modulate", Color.WHITE, 1.35)
 
 
+func refresh_palette() -> void:
+	if hp_caption != null:
+		hp_caption.add_theme_color_override("font_color", UIPalette.semantic_color(&"hp"))
+	if gold_label != null:
+		gold_label.add_theme_color_override("font_color", UIPalette.semantic_color(&"gold"))
+	if block_label != null:
+		block_label.add_theme_color_override("font_color", UIPalette.semantic_color(&"block"))
+	_set_hp_fill(_hp_low_style)
+
+
 func _set_hp_fill(is_low: bool) -> void:
 	_hp_low_style = is_low
+	var fill_col: Color = (
+		UIPalette.semantic_color(&"hp")
+		if (is_low and UIPalette.colorblind_mode != UIPalette.ColorblindMode.OFF)
+		else (HP_FILL_LOW if is_low else (UIPalette.semantic_color(&"heal") if UIPalette.colorblind_mode != UIPalette.ColorblindMode.OFF else HP_FILL_OK))
+	)
 	hp_bar.add_theme_stylebox_override(
 		"fill",
-		UIPalette.make_pixel_box(HP_FILL_LOW if is_low else HP_FILL_OK, UIPalette.BORDER_IRON_DARK, 1, 0, 0, 0)
+		UIPalette.make_pixel_box(fill_col, UIPalette.BORDER_IRON_DARK, 1, 0, 0, 0)
 	)
 
 
@@ -196,7 +211,7 @@ func update_player_statuses(player: CombatantState) -> void:
 		if player.get_status(sid) > 0:
 			has_debuff = true
 			break
-	status_label.add_theme_color_override("font_color", UIPalette.TEXT_HP if has_debuff else UIPalette.TEXT_GOLD)
+	status_label.add_theme_color_override("font_color", UIPalette.semantic_color(&"hp") if has_debuff else UIPalette.semantic_color(&"gold"))
 
 
 func update_progression_info(floor_num: int, stage_cur: int, stage_max: int) -> void:
@@ -205,7 +220,7 @@ func update_progression_info(floor_num: int, stage_cur: int, stage_max: int) -> 
 	var rem := maxi(0, stage_max - stage_cur)
 	if rem == 0:
 		boss_label.text = "Boss Fight!"
-		boss_label.add_theme_color_override("font_color", UIPalette.TEXT_HP)
+		boss_label.add_theme_color_override("font_color", UIPalette.semantic_color(&"hp"))
 	else:
 		boss_label.text = "Boss in %d" % rem
 		boss_label.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)

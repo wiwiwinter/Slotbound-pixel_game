@@ -622,6 +622,84 @@ static func resolve_enemy_intent(
 	return report
 
 
+static func resolve_class_ultimate(player: CombatantState, enemy: CombatantState) -> Dictionary:
+	var rep := CombatActionReport.new()
+	var msg := ""
+	var sfx: StringName = &"combat_crit"
+	var sfx_pitch := 1.0
+	var bonus_holds := 0
+	var bonus_rerolls := 0
+	var coins_vfx := 0
+
+	match player.hero_class_id:
+		"ironclad":
+			var b := player.add_block(10)
+			rep.player_block_gained = b
+			if enemy != null and enemy.is_alive():
+				var hit := enemy.apply_damage(player.attack + player.block, true, false)
+				rep.damage_to_enemy = int(hit["incoming"])
+				rep.enemy_hp_lost = int(hit["hp_lost"])
+				rep.was_critical_hit = true
+			msg = "ULTIMATE: Aegis Slam! +%d Blk, %d Crit dmg!" % [b, rep.enemy_hp_lost]
+		"gilded_rogue":
+			player.add_gold(15)
+			bonus_holds = 1
+			bonus_rerolls = 1
+			player.add_bonus_crit(0.40, 2)
+			rep.player_gold_gained = 15
+			coins_vfx = 15
+			msg = "ULTIMATE: Loaded Hand! +15G, +1 Hold, +1 Reroll, +40% Crit (2t)!"
+			sfx = &"coin_burst"
+		"stormcaller":
+			if enemy != null and enemy.is_alive():
+				var dmg := maxi(8, roundi(float(player.attack) * 2.2))
+				var hit := enemy.apply_damage(dmg, true, true)
+				enemy.add_status(&"vulnerable", 2)
+				rep.damage_to_enemy = int(hit["incoming"])
+				rep.enemy_hp_lost = int(hit["hp_lost"])
+				rep.was_critical_hit = true
+			msg = "ULTIMATE: Arcane Tempest! %d Crit Lightning + 2 Vuln!" % rep.enemy_hp_lost
+			sfx = &"lightning_strike"
+			sfx_pitch = 1.15
+		"paladin":
+			var h := player.heal(20)
+			var cl := player.cleanse_negative_status(3)
+			var b := player.add_block(10)
+			rep.player_healed = h
+			rep.player_block_gained = b
+			msg = "ULTIMATE: Divine Light! +%d HP, +%d Blk, Cleansed %d!" % [h, b, cl]
+			sfx = &"combat_heal"
+		"warlock":
+			var st_count := player.statuses.size() + (enemy.statuses.size() if enemy != null else 0)
+			var dmg := 14 + st_count * 6
+			var h := player.heal(6)
+			rep.player_healed = h
+			if enemy != null and enemy.is_alive():
+				var hit := enemy.apply_damage(dmg, true, true)
+				rep.damage_to_enemy = int(hit["incoming"])
+				rep.enemy_hp_lost = int(hit["hp_lost"])
+				rep.was_critical_hit = true
+			msg = "ULTIMATE: Soul Detonate! %d Shadow dmg & +%d HP drain!" % [rep.enemy_hp_lost, h]
+			sfx = &"skull_omen"
+			sfx_pitch = 1.15
+		_:
+			if enemy != null and enemy.is_alive():
+				var hit := enemy.apply_damage(player.attack * 2, true, false)
+				rep.damage_to_enemy = int(hit["incoming"])
+				rep.enemy_hp_lost = int(hit["hp_lost"])
+			msg = "ULTIMATE: Power Strike! %d dmg!" % rep.enemy_hp_lost
+
+	return {
+		"report": rep,
+		"msg": msg,
+		"sfx": sfx,
+		"sfx_pitch": sfx_pitch,
+		"bonus_holds": bonus_holds,
+		"bonus_rerolls": bonus_rerolls,
+		"coins_vfx": coins_vfx,
+	}
+
+
 static func _pick_player_sfx(report: CombatActionReport) -> StringName:
 	if report.was_critical_hit:
 		return &"combat_crit"

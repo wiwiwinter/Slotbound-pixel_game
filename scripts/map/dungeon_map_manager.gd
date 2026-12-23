@@ -139,11 +139,50 @@ static func rebuild_missing_encounters(
 	for nid in map.nodes.keys():
 		var node: DungeonMapNode = map.nodes[nid]
 		if node.encounter_data == null:
-			node.encounter_data = generator.build_encounter_of_type(
-				node.encounter_type, map.floor_number, node.row + 1, map.total_rows, rng
-			)
-			if not node.title.is_empty():
-				node.encounter_data.title = node.title
+			var stage_idx := node.row + 1
+			var exact_enemy := generator.find_enemy_by_unit_id(node.enemy_unit_id)
+			if exact_enemy != null and (
+				node.encounter_type == EncounterNodeData.EncounterType.NORMAL
+				or node.encounter_type == EncounterNodeData.EncounterType.ELITE
+				or node.encounter_type == EncounterNodeData.EncounterType.BOSS
+			):
+				var enc := EncounterNodeData.new()
+				enc.floor_number = maxi(1, map.floor_number)
+				enc.stage_index = stage_idx
+				enc.total_stages = maxi(2, map.total_rows)
+				enc.encounter_type = node.encounter_type
+				var scale := (
+					1.0 + float(maxi(0, enc.floor_number - 1)) * 0.40
+					if node.encounter_type == EncounterNodeData.EncounterType.BOSS
+					else DungeonGenerator.compute_difficulty_multiplier(enc.floor_number, stage_idx)
+				)
+				enc.difficulty_scale = scale
+				enc.enemy_stats = generator._scale_enemy_stats(exact_enemy, scale)
+				enc.title = enc.enemy_stats.display_name
+				enc.subtitle = node.subtitle if not node.subtitle.is_empty() else "Skirmish"
+				var base_g := roundi(float(exact_enemy.gold_bounty_min + exact_enemy.gold_bounty_max) * 0.5)
+				var f_mult := 0.30 if node.encounter_type == EncounterNodeData.EncounterType.BOSS else 0.25
+				enc.gold_reward = roundi(float(base_g) * (1.0 + float(enc.floor_number - 1) * f_mult))
+				node.encounter_data = enc
+			elif node.encounter_type == EncounterNodeData.EncounterType.MYSTERY and not node.event_variant.is_empty():
+				var enc := EncounterNodeData.new()
+				enc.floor_number = maxi(1, map.floor_number)
+				enc.stage_index = stage_idx
+				enc.total_stages = maxi(2, map.total_rows)
+				enc.encounter_type = node.encounter_type
+				var ev := StringName(node.event_variant)
+				enc.event_variant = ev if EncounterNodeData.MYSTERY_VARIANT_INFO.has(ev) else &"bone_dealer"
+				var v_info: Dictionary = EncounterNodeData.MYSTERY_VARIANT_INFO[enc.event_variant]
+				enc.title = String(v_info["title"])
+				enc.subtitle = String(v_info["subtitle"])
+				enc.event_sprite = generator._event_sprites.get(node.encounter_type)
+				node.encounter_data = enc
+			else:
+				node.encounter_data = generator.build_encounter_of_type(
+					node.encounter_type, map.floor_number, stage_idx, map.total_rows, rng
+				)
+				if not node.title.is_empty():
+					node.encounter_data.title = node.title
 
 
 static func _refresh_available_children(map: DungeonMapData) -> void:

@@ -332,6 +332,7 @@ func refresh_view() -> void:
 				btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 				btn.expand_icon = true
 				btn.tooltip_text = rel.format_full_tooltip()
+				LongPressHint.attach(btn, Callable())
 				btn.pressed.connect(func() -> void: select_relic_item(r_idx))
 				bag_grid.add_child(btn)
 				_bag_buttons.append(btn)
@@ -365,6 +366,7 @@ func refresh_view() -> void:
 			btn.icon = null
 			btn.text = short_tags[idx]
 			btn.tooltip_text = "%s (Empty)" % InventoryManager.SLOT_TITLES[idx]
+		LongPressHint.attach(btn, Callable())
 
 	_filtered_bag_indices.clear()
 	for b_idx in range(_inventory.backpack.size()):
@@ -381,6 +383,7 @@ func refresh_view() -> void:
 		btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		btn.expand_icon = true
 		btn.tooltip_text = item.format_full_tooltip()
+		LongPressHint.attach(btn, Callable())
 		btn.pressed.connect(func() -> void: select_backpack_item(b_idx))
 		bag_grid.add_child(btn)
 		_bag_buttons.append(btn)

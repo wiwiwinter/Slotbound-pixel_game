@@ -78,10 +78,10 @@ func _test_corrupted_cells_combat() -> void:
 	var ht := cfg.get_symbol_by_id(&"heart")
 	var sk := cfg.get_symbol_by_id(&"skull")
 
-	# Burn on center payline cell (1,1): +3 Dmg, -2 self HP
+	# Burn on center payline cell (1,1): pure hazard (-3 self HP, 0 bonus dmg)
 	var g_burn := [[sw, sw, sh], [sh, sw, sh], [sh, sh, sh]]
 	var r_burn := SlotComboEvaluator.evaluate_grid(g_burn, false, {Vector2i(1, 1): {"kind": &"burn", "turns": 2}})
-	_check(r_burn.hazard_bonus_damage == 3 and r_burn.hazard_self_damage == 2, "Hazard Burn: +3 Dmg / -2 self HP")
+	_check(r_burn.hazard_bonus_damage == 0 and r_burn.hazard_self_damage == 3, "Hazard Burn: 0 bonus Dmg / -3 self HP")
 
 	# Frost on center Sword (0,1): -15% penalty; Frost on center Heart (1,1): +3 Blk
 	var g_frost := [[sh, sw, sh], [sh, ht, sh], [sh, sh, sh]]

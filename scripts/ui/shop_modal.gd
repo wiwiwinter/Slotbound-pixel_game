@@ -162,6 +162,15 @@ func _rebuild_entry_buttons() -> void:
 				String(entry.get("title", "Item")),
 				"SOLD" if is_sold else ("%dG" % price),
 			]
+			var e_item := entry.get("item") as ItemData
+			var e_rel := entry.get("relic") as RelicData
+			if e_item != null:
+				btn.tooltip_text = e_item.format_full_tooltip()
+			elif e_rel != null:
+				btn.tooltip_text = e_rel.format_full_tooltip()
+			else:
+				btn.tooltip_text = String(entry.get("desc", entry.get("title", "")))
+			LongPressHint.attach(btn, Callable())
 			var capture_idx := idx
 			btn.pressed.connect(func() -> void: select_entry(capture_idx))
 			stock_list.add_child(btn)
@@ -187,6 +196,8 @@ func _rebuild_entry_buttons() -> void:
 			btn.icon = item.icon
 			btn.add_theme_font_size_override("font_size", 10)
 			btn.text = "[%s] %s  (+%dG)" % [item.get_rarity_name(), item.display_name, sell_val]
+			btn.tooltip_text = item.format_full_tooltip()
+			LongPressHint.attach(btn, Callable())
 			var capture_idx := idx
 			btn.pressed.connect(func() -> void: select_entry(capture_idx))
 			stock_list.add_child(btn)

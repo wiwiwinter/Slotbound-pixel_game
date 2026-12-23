@@ -6,12 +6,16 @@ signal minigame_finished(gold_won: int, summary_text: String)
 
 const CARD_NAMES := {2: "2", 3: "3", 4: "4", 5: "5", 6: "6", 7: "7", 8: "8", 9: "9", 10: "10", 11: "J", 12: "Q", 13: "K"}
 const STREAK_PAYOUTS := [0, 15, 35, 65]
+const ENTRY_FEE_GOLD := 20
+const BUST_HP_LOSS := 8
 
 var rng := RandomNumberGenerator.new()
 var current_card: int = 7
 var streak: int = 0
 var pot_gold: int = 0
 var is_active: bool = false
+var last_bust_hp_loss: int = 0
+var _staked_player: CombatantState = null
 
 var _card_panel: PanelContainer = null
 var _card_label: Label = null
@@ -100,6 +104,16 @@ func _build_ui() -> void:
 	vbox.add_child(_cashout_btn)
 
 
+func try_enter_with_stake(player: CombatantState, seed_val: int = 0) -> bool:
+	if player == null or player.gold < ENTRY_FEE_GOLD:
+		return false
+	player.gold -= ENTRY_FEE_GOLD
+	player.gold_changed.emit(player.gold)
+	_staked_player = player
+	open_game(seed_val)
+	return true
+
+
 func open_game(seed_val: int = 0) -> void:
 	if seed_val != 0:
 		rng.seed = seed_val
@@ -107,9 +121,10 @@ func open_game(seed_val: int = 0) -> void:
 		rng.randomize()
 	streak = 0
 	pot_gold = 0
+	last_bust_hp_loss = 0
 	is_active = true
 	current_card = rng.randi_range(4, 10)
-	_refresh_labels("Dealer flips [%s]. Higher or Lower?" % String(CARD_NAMES.get(current_card, str(current_card))))
+	_refresh_labels("Ante: %dG (Bust -%d HP). Card [%s]: Higher or Lower?" % [ENTRY_FEE_GOLD, BUST_HP_LOSS, String(CARD_NAMES.get(current_card, str(current_card)))])
 	visible = true
 	UIMotion.pop_in(_card_panel)
 
@@ -128,6 +143,9 @@ func submit_guess(guess_higher: bool) -> bool:
 		pot_gold = STREAK_PAYOUTS[streak]
 		if streak >= 3:
 			var win_gold := pot_gold
+			if _staked_player != null:
+				_staked_player.add_gold(win_gold)
+			_staked_player = null
 			is_active = false
 			visible = false
 			minigame_finished.emit(win_gold, "High-Low 3x Streak! Won +%dG!" % win_gold)
@@ -137,8 +155,16 @@ func submit_guess(guess_higher: bool) -> bool:
 	else:
 		is_active = false
 		pot_gold = 0
+		last_bust_hp_loss = BUST_HP_LOSS
+		var actual_hp := 0
+		if _staked_player != null:
+			actual_hp = mini(maxi(0, _staked_player.current_hp - 1), BUST_HP_LOSS)
+			if actual_hp > 0:
+				_staked_player.apply_damage(actual_hp, false, true)
+		_staked_player = null
 		visible = false
-		minigame_finished.emit(0, "Bust on [%s]! The House keeps the pot." % String(CARD_NAMES.get(current_card, str(current_card))))
+		var hp_note := " (-%d HP)" % actual_hp if actual_hp > 0 else ""
+		minigame_finished.emit(0, "Bust on [%s]! The House keeps the pot%s." % [String(CARD_NAMES.get(current_card, str(current_card))), hp_note])
 		return false
 
 
@@ -147,6 +173,9 @@ func cash_out() -> void:
 		visible = false
 		return
 	var payout := pot_gold
+	if _staked_player != null and payout > 0:
+		_staked_player.add_gold(payout)
+	_staked_player = null
 	is_active = false
 	visible = false
 	var msg := "Cashed out High-Low for +%dG!" % payout if payout > 0 else "Walked away from the table."

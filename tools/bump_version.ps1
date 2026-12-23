@@ -1,5 +1,5 @@
-# Single-source version bumper for SLOTBOUND (P2-2).
-# Updates project.godot config/version and both presets in export_presets.cfg.
+# Single-source version bumper for SLOTBOUND.
+# Updates project.godot, export_presets.cfg, README.md, RELEASE_CHECKLIST.md, and main_menu.gd fallback.
 param(
 	[Parameter(Mandatory=$true)][string]$VersionName,
 	[Parameter(Mandatory=$true)][int]$VersionCode
@@ -14,4 +14,24 @@ $exp = [regex]::Replace($exp, 'version/code=\d+', ('version/code=' + $VersionCod
 $exp = [regex]::Replace($exp, 'version/name="[^"]+"', ('version/name="' + $VersionName + '"'))
 Set-Content "export_presets.cfg" -Value $exp -NoNewline
 
-Write-Host "Updated SLOTBOUND version to $VersionName (code $VersionCode) in project.godot and export_presets.cfg."
+if (Test-Path "README.md") {
+	$rm = Get-Content "README.md" -Raw
+	$rm = [regex]::Replace($rm, 'Version: `[^`]+`', ('Version: `' + $VersionName + '`'))
+	Set-Content "README.md" -Value $rm -NoNewline
+}
+
+if (Test-Path "RELEASE_CHECKLIST.md") {
+	$rc = Get-Content "RELEASE_CHECKLIST.md" -Raw
+	$rc = [regex]::Replace($rc, '# SLOTBOUND Android Release Checklist \(`v[^`]+`, Version Code `\d+`\)', ('# SLOTBOUND Android Release Checklist (`v' + $VersionName + '`, Version Code `' + $VersionCode + '`)'))
+	$rc = [regex]::Replace($rc, '- \*\*Version:\*\* `[^`]+` \(`version/code = \d+`\)', ('- **Version:** `' + $VersionName + '` (`version/code = ' + $VersionCode + '`)'))
+	$rc = [regex]::Replace($rc, '-VersionName "[^"]+" -VersionCode \d+', ('-VersionName "' + $VersionName + '" -VersionCode ' + $VersionCode))
+	Set-Content "RELEASE_CHECKLIST.md" -Value $rc -NoNewline
+}
+
+if (Test-Path "scripts/ui/main_menu.gd") {
+	$mm = Get-Content "scripts/ui/main_menu.gd" -Raw
+	$mm = [regex]::Replace($mm, 'get_setting\("application/config/version", "[^"]+"\)', ('get_setting("application/config/version", "' + $VersionName + '")'))
+	Set-Content "scripts/ui/main_menu.gd" -Value $mm -NoNewline
+}
+
+Write-Host "Updated SLOTBOUND version to $VersionName (code $VersionCode) across project.godot, export_presets.cfg, README.md, RELEASE_CHECKLIST.md, and main_menu.gd."

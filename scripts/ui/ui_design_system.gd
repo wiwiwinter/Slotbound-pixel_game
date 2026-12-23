@@ -173,7 +173,31 @@ static func style_badge(panel: PanelContainer, label: Label, accent: Color) -> v
 
 
 static func get_rarity_color(rarity: int) -> Color:
+	match rarity:
+		1:
+			return UIPalette.semantic_color(&"heal")
+		2:
+			return UIPalette.semantic_color(&"rare")
+		3:
+			return UIPalette.semantic_color(&"epic")
+		4:
+			return UIPalette.semantic_color(&"legendary")
 	return RARITY_COLORS.get(rarity, RARITY_COLORS[0])
+
+
+static func apply_text_scale_recursive(node: Node, is_large: bool) -> void:
+	if node == null:
+		return
+	if node is Control:
+		var ctrl := node as Control
+		if ctrl is Label or ctrl is Button or ctrl is RichTextLabel:
+			if ctrl.has_theme_font_size_override("font_size") or ctrl.has_meta("_base_font_size"):
+				var base_sz: int = int(ctrl.get_meta("_base_font_size")) if ctrl.has_meta("_base_font_size") else ctrl.get_theme_font_size("font_size")
+				if not ctrl.has_meta("_base_font_size"):
+					ctrl.set_meta("_base_font_size", base_sz)
+				ctrl.add_theme_font_size_override("font_size", base_sz + (2 if is_large else 0))
+	for child in node.get_children():
+		apply_text_scale_recursive(child, is_large)
 
 
 static func get_class_accent(class_id: String) -> Color:

@@ -335,6 +335,7 @@ class _MapPathCanvas extends Control:
 	var _selected_id: String = ""
 	var _anim_phase: float = 0.0
 	var _redraw_accum: float = 0.0
+	var _landmark_rng := RandomNumberGenerator.new()
 
 	func _process(delta: float) -> void:
 		if UIMotion.reduced_motion:
@@ -374,11 +375,10 @@ class _MapPathCanvas extends Control:
 			band_y += 28.0
 
 		# Decorative pixel landmarks along left/right margins (deterministic per floor)
-		var rng := RandomNumberGenerator.new()
-		rng.seed = 9001 + (_map.floor_number if _map != null else 1) * 77
+		_landmark_rng.seed = 9001 + (_map.floor_number if _map != null else 1) * 77
 		var ly := 64.0
 		while ly < size.y - 54.0:
-			var side_x := 22.0 if rng.randf() < 0.5 else (size.x - 26.0)
+			var side_x := 22.0 if _landmark_rng.randf() < 0.5 else (size.x - 26.0)
 			_draw_biome_landmark(Vector2(side_x, ly), floor_idx, landmark_col, landmark_hi)
 			ly += 54.0
 

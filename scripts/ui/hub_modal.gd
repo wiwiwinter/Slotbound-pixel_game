@@ -261,6 +261,7 @@ func _rebuild_list() -> void:
 				stats_line,
 			]
 			btn.tooltip_text = item_res.format_full_tooltip() if item_res != null else String(def["desc"])
+			LongPressHint.attach(btn, Callable())
 			btn.disabled = (not unlocked) and _save_manager.soul_shards < cost
 			var is_legendary := item_res != null and item_res.rarity == ItemData.Rarity.LEGENDARY
 			UIDesignSystem.style_button(btn, &"amber" if is_keepsake else (&"selected" if unlocked else (&"amber" if is_legendary and not btn.disabled else &"stone")))
@@ -276,7 +277,9 @@ func _rebuild_list() -> void:
 		empty_history_label.visible = false
 		for rel in _relic_catalog.get_all_relics():
 			var row := PanelContainer.new()
-			row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			row.mouse_filter = Control.MOUSE_FILTER_PASS
+			row.tooltip_text = rel.format_full_tooltip()
+			LongPressHint.attach(row, Callable())
 			UIDesignSystem.style_rarity_card(row, int(rel.rarity), false)
 			var hbox := HBoxContainer.new()
 			hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE

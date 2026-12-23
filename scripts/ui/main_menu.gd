@@ -41,6 +41,8 @@ var boss_animator: CombatantAnimator
 var _has_active_save: bool = false
 var _new_run_confirm_armed: bool = false
 var _last_input_was_touch: bool = false
+var custom_seed_value: int = 0
+var seed_button: Button = null
 
 
 func _ready() -> void:
@@ -56,6 +58,7 @@ func _ready() -> void:
 		boss_animator.set_sprite_sheet(boss_sheet, 4)
 
 	_apply_styles()
+	_build_seed_button()
 	# M7: Hide Exit button on mobile builds where OS handles app switching
 	if OS.has_feature("mobile"):
 		quit_button.visible = false
@@ -92,6 +95,46 @@ func _sync_ember_bounds() -> void:
 	ember_particles.emitting = not UIMotion.reduced_motion
 
 
+func _build_seed_button() -> void:
+	if version_label == null or version_label.get_parent() == null:
+		return
+	seed_button = Button.new()
+	seed_button.name = "SeedButton"
+	seed_button.custom_minimum_size = Vector2(0, 44)
+	seed_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	seed_button.add_theme_font_size_override("font_size", UIDesignSystem.FONT_FLOOR)
+	seed_button.text = "Seed: Random (Tap to Paste SB-...)"
+	UIDesignSystem.style_button(seed_button, &"stone")
+	UIDesignSystem.attach_press_feedback(seed_button)
+	seed_button.pressed.connect(_on_seed_button_pressed)
+	var parent_vbox := version_label.get_parent()
+	parent_vbox.add_child(seed_button)
+	parent_vbox.move_child(seed_button, version_label.get_index())
+
+
+func set_custom_seed_code(code: String) -> bool:
+	var parsed := RunProgressionController.parse_seed_code(code)
+	if parsed != 0:
+		custom_seed_value = parsed
+		if seed_button != null:
+			seed_button.text = "Seed: %s (Tap to Clear)" % RunProgressionController.format_seed_code(parsed)
+		return true
+	custom_seed_value = 0
+	if seed_button != null:
+		seed_button.text = "Seed: Random (Tap to Paste SB-...)"
+	return false
+
+
+func _on_seed_button_pressed() -> void:
+	if custom_seed_value != 0:
+		set_custom_seed_code("")
+		return
+	var clip := DisplayServer.clipboard_get() if DisplayServer.get_name() != "headless" else ""
+	if not set_custom_seed_code(clip):
+		if seed_button != null:
+			seed_button.text = "No SB-XXXXXX in Clipboard (Random)"
+
+
 func _on_play_button_pressed() -> void:
 	# M4: Warn before replacing an active saved run
 	if _has_active_save and not _new_run_confirm_armed:
@@ -119,7 +162,7 @@ func _apply_styles() -> void:
 	class_summary_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	version_label.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
 	# M8: Clean player-facing version string synced from project.godot
-	version_label.text = "v%s" % String(ProjectSettings.get_setting("application/config/version", "2.1.0"))
+	version_label.text = "v%s" % String(ProjectSettings.get_setting("application/config/version", "2.5.0"))
 
 	play_button.icon = UIDesignSystem.get_ui_icon(&"normal")
 	select_hero_button.icon = UIDesignSystem.get_ui_icon(&"elite")

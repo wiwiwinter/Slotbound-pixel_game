@@ -3,6 +3,7 @@ class_name BattleScreen
 
 signal settings_menu_requested
 signal guide_closed
+signal hub_resume_run_requested
 
 enum LayoutMode { PORTRAIT_COMPACT, PORTRAIT_TABLET, WIDE_SPLIT }
 
@@ -65,17 +66,14 @@ var consumable_confirm_use_button: Button = null
 var consumable_confirm_cancel_button: Button = null
 var bestiary_scroll: ScrollContainer = null
 var bestiary_vbox: VBoxContainer = null
+var casino_modal: CasinoMinigameModal = null
 var _coin_tex: Texture2D = null
 var tutorial_dimmer: ColorRect = null
 var tutorial_banner: PanelContainer = null
-var _tutorial_icon: TextureRect = null
-var _tutorial_title_label: Label = null
-var _tutorial_step_badge: Label = null
-var _tutorial_label: Label = null
-var _tutorial_next_btn: Button = null
-var _tutorial_skip_btn: Button = null
-var _tutorial_fade_tween: Tween = null
-var _tutorial_step: int = 0
+var _tutorial_ctrl: TutorialOverlayController = null
+var _tutorial_step: int:
+	get:
+		return _tutorial_ctrl.get_step() if _tutorial_ctrl != null else 0
 var combat_log := CombatLog.new()
 var combat_log_overlay: ColorRect = null
 var _combat_log_label: Label = null
@@ -94,6 +92,10 @@ func _ready() -> void:
 	_coin_tex = load("res://assets/sprites/ui/icon_coin.png") as Texture2D
 	_setup_codex_tabs()
 	_setup_bestiary_container()
+	casino_modal = CasinoMinigameModal.new()
+	casino_modal.name = "CasinoMinigameModal"
+	add_child(casino_modal)
+	casino_modal.minigame_finished.connect(_on_high_low_minigame_finished)
 	outcome_card.add_theme_stylebox_override(
 		"panel",
 		UIPalette.make_pixel_box(UIPalette.BG_HUD, UIPalette.FOCUS_GOLD, 2, 0, 10, 10)
@@ -202,6 +204,7 @@ func _ready() -> void:
 			battle_arena.show_floor_title_card(fl)
 	)
 	progression_controller.map_updated.connect(_on_progression_map_updated)
+	progression_controller.high_low_minigame_requested.connect(_on_high_low_minigame_requested)
 	progression_controller.encounter_activated.connect(_on_encounter_activated)
 	compact_map_view.expand_map_requested.connect(func() -> void: open_full_map(false))
 	dungeon_map_view.encounter_entered.connect(_on_map_encounter_entered)
@@ -451,7 +454,7 @@ func _on_item_consumed(item: ItemData, summary_text: String) -> void:
 	slot_machine_panel.sfx_hooks.play_cue(&"potion_gulp")
 	battle_arena.set_combat_banner(summary_text)
 	_sync_hud_and_arena()
-	if _tutorial_step == 3:
+	if _tutorial_ctrl != null and _tutorial_ctrl.get_step() == 3:
 		dismiss_tutorial()
 
 
@@ -501,6 +504,9 @@ func _on_hub_save_run_requested() -> void:
 
 
 func _on_hub_resume_run_requested() -> void:
+	if hub_resume_run_requested.get_connections().size() > 0:
+		hub_resume_run_requested.emit()
+		return
 	var data := save_manager.load_active_run_data()
 	var ok := save_manager.apply_active_run(
 		data,
@@ -509,7 +515,9 @@ func _on_hub_resume_run_requested() -> void:
 		inventory_manager,
 		relic_manager,
 		shop_manager,
-		slot_machine_panel.probability_config
+		slot_machine_panel.probability_config,
+		combat_controller,
+		slot_machine_panel
 	)
 	if ok:
 		hub_modal.close_hub()
@@ -547,6 +555,8 @@ func _apply_saved_settings() -> void:
 	if slot_machine_panel != null:
 		slot_machine_panel.set_lever_on_left(save_manager.saved_lever_on_left)
 	UIPalette.colorblind_mode = save_manager.saved_colorblind_mode
+	if top_hud != null:
+		top_hud.refresh_palette()
 	_apply_text_scale(save_manager.saved_text_scale_large)
 
 
@@ -554,6 +564,8 @@ func _apply_text_scale(is_large: bool) -> void:
 	var th := load("res://resources/themes/dark_fantasy_theme.tres") as Theme
 	if th != null:
 		th.default_font_size = 14 if is_large else UIDesignSystem.FONT_BODY
+	if is_inside_tree() and get_tree() != null and get_tree().root != null:
+		UIDesignSystem.apply_text_scale_recursive(get_tree().root, is_large)
 
 
 func toggle_reduced_motion() -> bool:
@@ -647,6 +659,8 @@ func cycle_colorblind_mode() -> int:
 		save_manager.saved_colorblind_mode = UIPalette.colorblind_mode
 		if save_manager.auto_save_enabled:
 			save_manager.save_meta_profile()
+	if top_hud != null:
+		top_hud.refresh_palette()
 	_sync_hud_and_arena()
 	return UIPalette.colorblind_mode
 
@@ -679,7 +693,9 @@ func auto_save_current_state() -> bool:
 			inventory_manager,
 			relic_manager,
 			shop_manager,
-			slot_machine_panel.probability_config
+			slot_machine_panel.probability_config,
+			combat_controller,
+			slot_machine_panel
 		)
 	return false
 
@@ -729,7 +745,7 @@ func _on_slot_spin_started() -> void:
 		else:
 			slot_machine_panel.wager_armed = false
 	combat_controller.notify_spin_started()
-	if _tutorial_step == 1 or _tutorial_step == 2:
+	if _tutorial_ctrl != null and (_tutorial_ctrl.get_step() == 1 or _tutorial_ctrl.get_step() == 2):
 		advance_tutorial_step()
 	_sync_hud_and_arena()
 	battle_arena.set_combat_banner(
@@ -740,7 +756,7 @@ func _on_slot_spin_started() -> void:
 
 
 func _on_slot_reroll_started() -> void:
-	if _tutorial_step == 2:
+	if _tutorial_ctrl != null and _tutorial_ctrl.get_step() == 2:
 		advance_tutorial_step()
 	_sync_hud_and_arena()
 	battle_arena.set_combat_banner("Turn %d: Tactical Reroll!" % combat_controller.turn_number)
@@ -785,6 +801,8 @@ func _on_shop_closed(summary_note: String) -> void:
 
 
 func _on_encounter_activated(encounter: EncounterNodeData) -> void:
+	if slot_machine_panel != null:
+		slot_machine_panel.pattern_floor_scale = 1.0 + float(maxi(0, encounter.floor_number - 1)) * 0.25
 	battle_arena.apply_encounter_environment(encounter.floor_number, encounter.encounter_type)
 	top_hud.update_progression_info(
 		encounter.floor_number,
@@ -923,6 +941,21 @@ func _on_map_encounter_entered(map_node: DungeonMapNode) -> void:
 	outcome_overlay.visible = false
 	dungeon_map_view.visible = false
 	progression_controller.select_map_node(map_node.node_id, combat_controller.player_state)
+
+
+func _on_high_low_minigame_requested() -> void:
+	if casino_modal == null or combat_controller.player_state == null:
+		return
+	outcome_overlay.visible = false
+	var s := progression_controller.run_seed + progression_controller.encounters_cleared * 31 if progression_controller.run_seed != 0 else 0
+	if not casino_modal.try_enter_with_stake(combat_controller.player_state, s):
+		progression_controller.finish_high_low_minigame("Not enough Gold for High-Low ante.", combat_controller.player_state)
+	_sync_hud_only()
+
+
+func _on_high_low_minigame_finished(_gold_won: int, summary_text: String) -> void:
+	_sync_hud_only()
+	progression_controller.finish_high_low_minigame(summary_text, combat_controller.player_state)
 
 
 func _on_progression_choice_pressed(option_index: int) -> void:
@@ -1310,66 +1343,16 @@ func _on_ultimate_requested() -> void:
 	if p == null or not p.is_alive() or not p.is_ultimate_ready() or slot_machine_panel.is_spinning:
 		return
 	p.consume_ultimate()
-	var msg := ""
-	var rep := CombatActionReport.new()
-	match p.hero_class_id:
-		"ironclad":
-			var b := p.add_block(10)
-			rep.player_block_gained = b
-			if e != null and e.is_alive():
-				var hit := e.apply_damage(p.attack + p.block, true, false)
-				rep.damage_to_enemy = int(hit["incoming"])
-				rep.enemy_hp_lost = int(hit["hp_lost"])
-				rep.was_critical_hit = true
-			msg = "ULTIMATE: Aegis Slam! +%d Blk, %d Crit dmg!" % [b, rep.enemy_hp_lost]
-			slot_machine_panel.sfx_hooks.play_cue(&"combat_crit")
-		"gilded_rogue":
-			p.add_gold(15)
-			slot_machine_panel.grant_bonus_holds(1)
-			slot_machine_panel.grant_bonus_rerolls(1)
-			p.add_bonus_crit(0.40, 2)
-			rep.player_gold_gained = 15
-			play_flying_coins_to_hud(15)
-			msg = "ULTIMATE: Loaded Hand! +15G, +1 Hold, +1 Reroll, +40% Crit (2t)!"
-			slot_machine_panel.sfx_hooks.play_cue(&"coin_burst")
-		"stormcaller":
-			if e != null and e.is_alive():
-				var dmg := maxi(8, roundi(float(p.attack) * 2.2))
-				var hit := e.apply_damage(dmg, true, true)
-				e.add_status(&"vulnerable", 2)
-				rep.damage_to_enemy = int(hit["incoming"])
-				rep.enemy_hp_lost = int(hit["hp_lost"])
-				rep.was_critical_hit = true
-			msg = "ULTIMATE: Arcane Tempest! %d Crit Lightning + 2 Vuln!" % rep.enemy_hp_lost
-			slot_machine_panel.sfx_hooks.play_cue(&"lightning_strike", 1.15)
-		"paladin":
-			var h := p.heal(20)
-			var cl := p.cleanse_negative_status(3)
-			var b := p.add_block(10)
-			rep.player_healed = h
-			rep.player_block_gained = b
-			msg = "ULTIMATE: Divine Light! +%d HP, +%d Blk, Cleansed %d!" % [h, b, cl]
-			slot_machine_panel.sfx_hooks.play_cue(&"combat_heal")
-		"warlock":
-			var st_count := p.statuses.size() + (e.statuses.size() if e != null else 0)
-			var dmg := 14 + st_count * 6
-			var h := p.heal(6)
-			rep.player_healed = h
-			if e != null and e.is_alive():
-				var hit := e.apply_damage(dmg, true, true)
-				rep.damage_to_enemy = int(hit["incoming"])
-				rep.enemy_hp_lost = int(hit["hp_lost"])
-				rep.was_critical_hit = true
-			msg = "ULTIMATE: Soul Detonate! %d Shadow dmg & +%d HP drain!" % [rep.enemy_hp_lost, h]
-			slot_machine_panel.sfx_hooks.play_cue(&"skull_omen", 1.15)
-		_:
-			if e != null and e.is_alive():
-				var hit := e.apply_damage(p.attack * 2, true, false)
-				rep.damage_to_enemy = int(hit["incoming"])
-				rep.enemy_hp_lost = int(hit["hp_lost"])
-			msg = "ULTIMATE: Power Strike! %d dmg!" % rep.enemy_hp_lost
-			slot_machine_panel.sfx_hooks.play_cue(&"combat_crit")
-
+	var res := SlotCombatResolver.resolve_class_ultimate(p, e)
+	var rep := res["report"] as CombatActionReport
+	var msg := String(res["msg"])
+	if int(res["bonus_holds"]) > 0:
+		slot_machine_panel.grant_bonus_holds(int(res["bonus_holds"]))
+	if int(res["bonus_rerolls"]) > 0:
+		slot_machine_panel.grant_bonus_rerolls(int(res["bonus_rerolls"]))
+	if int(res["coins_vfx"]) > 0:
+		play_flying_coins_to_hud(int(res["coins_vfx"]))
+	slot_machine_panel.sfx_hooks.play_cue(res["sfx"], float(res["sfx_pitch"]))
 	battle_arena.show_relic_trigger_toast(msg.left(28), UIDesignSystem.get_ui_icon(&"prism"))
 	battle_arena.set_combat_banner(msg)
 	combat_log.add_line("T%d %s" % [combat_controller.turn_number, msg])
@@ -1461,62 +1444,7 @@ func _setup_bestiary_container() -> void:
 
 
 func _rebuild_bestiary_list() -> void:
-	if bestiary_vbox == null:
-		return
-	for c in bestiary_vbox.get_children():
-		bestiary_vbox.remove_child(c)
-		c.free()
-	var total_discovered := 0
-	for entry in CODEX_DATA.BESTIARY_ENTRIES:
-		var uid := String(entry["id"])
-		var kills := save_manager.get_enemy_kill_count(uid) if save_manager != null else 0
-		if kills > 0:
-			total_discovered += 1
-		var card := PanelContainer.new()
-		card.mouse_filter = Control.MOUSE_FILTER_PASS
-		var is_boss := String(entry["tier"]).begins_with("Boss")
-		var border := UIPalette.TEXT_HP if is_boss else (UIPalette.FOCUS_GOLD if kills > 0 else UIPalette.BORDER_IRON_DARK)
-		UIDesignSystem.style_recessed_box(card, border, 6, 4)
-		var hbox := HBoxContainer.new()
-		hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		hbox.add_theme_constant_override("separation", 6)
-		card.add_child(hbox)
-		var ic := TextureRect.new()
-		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		ic.custom_minimum_size = Vector2(28, 28)
-		ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		ic.texture = load(String(entry["sprite"])) as Texture2D
-		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		if kills == 0:
-			ic.modulate = Color(0.08, 0.08, 0.12, 0.92)
-		hbox.add_child(ic)
-		var lbl := Label.new()
-		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		lbl.add_theme_font_size_override("font_size", UIDesignSystem.FONT_FLOOR)
-		if kills == 0:
-			lbl.text = "[%s] ???  (Unmet)\nDefeat in the dungeon to unlock Bestiary entry." % String(entry["tier"])
-			lbl.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
-		else:
-			lbl.text = "[%s] %s  (Slain: %d)\n%s" % [
-				String(entry["tier"]),
-				String(entry["name"]),
-				kills,
-				String(entry["desc"]),
-			]
-			lbl.add_theme_color_override("font_color", UIPalette.TEXT_GOLD if is_boss else UIPalette.TEXT_PRIMARY)
-		hbox.add_child(lbl)
-		bestiary_vbox.add_child(card)
-
-	var hdr := Label.new()
-	hdr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hdr.add_theme_font_size_override("font_size", 10)
-	hdr.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
-	hdr.text = "Bestiary Discovered: %d / %d" % [total_discovered, CODEX_DATA.BESTIARY_ENTRIES.size()]
-	bestiary_vbox.add_child(hdr)
-	bestiary_vbox.move_child(hdr, 0)
+	CodexViewHelper.rebuild_bestiary_list(bestiary_vbox, save_manager)
 
 
 func _emit_relic_trigger_callout(relic_or_syn_id: StringName, text: String) -> void:
@@ -1599,212 +1527,35 @@ func close_combat_log() -> void:
 
 
 func _build_tutorial_banner() -> void:
-	tutorial_dimmer = ColorRect.new()
-	tutorial_dimmer.name = "TutorialDimmer"
-	tutorial_dimmer.visible = false
-	tutorial_dimmer.mouse_filter = Control.MOUSE_FILTER_STOP
-	tutorial_dimmer.set_anchors_preset(Control.PRESET_FULL_RECT)
-	tutorial_dimmer.color = Color(0.04, 0.03, 0.08, 0.68)
-	var shader_path := "res://assets/shaders/tutorial_blur_dim.gdshader"
-	if ResourceLoader.exists(shader_path):
-		var sh := load(shader_path) as Shader
-		if sh != null:
-			var mat := ShaderMaterial.new()
-			mat.shader = sh
-			tutorial_dimmer.material = mat
-			tutorial_dimmer.color = Color(0.04, 0.03, 0.08, 1.0)
-	tutorial_dimmer.gui_input.connect(_on_tutorial_dimmer_input)
-
-	var center := CenterContainer.new()
-	center.name = "TutorialCenter"
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tutorial_dimmer.add_child(center)
-
-	tutorial_banner = PanelContainer.new()
-	tutorial_banner.name = "TutorialBanner"
-	tutorial_banner.visible = false
-	tutorial_banner.custom_minimum_size = Vector2(304, 0)
-	tutorial_banner.mouse_filter = Control.MOUSE_FILTER_STOP
-	UIDesignSystem.style_card(tutorial_banner, UIPalette.FOCUS_GOLD, UIPalette.BG_HUD, 12, 10)
-	center.add_child(tutorial_banner)
-
-	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 8)
-	tutorial_banner.add_child(vbox)
-
-	var header_row := HBoxContainer.new()
-	header_row.add_theme_constant_override("separation", 8)
-	header_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	vbox.add_child(header_row)
-
-	_tutorial_icon = TextureRect.new()
-	_tutorial_icon.custom_minimum_size = Vector2(20, 20)
-	_tutorial_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_tutorial_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_tutorial_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	header_row.add_child(_tutorial_icon)
-
-	_tutorial_title_label = Label.new()
-	_tutorial_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_tutorial_title_label.add_theme_font_size_override("font_size", 11)
-	_tutorial_title_label.add_theme_color_override("font_color", UIPalette.FOCUS_GOLD)
-	_tutorial_title_label.text = "HOW TO PLAY"
-	header_row.add_child(_tutorial_title_label)
-
-	_tutorial_step_badge = Label.new()
-	_tutorial_step_badge.add_theme_font_size_override("font_size", 10)
-	_tutorial_step_badge.add_theme_color_override("font_color", UIPalette.TEXT_MANA)
-	_tutorial_step_badge.text = "1 / 3"
-	header_row.add_child(_tutorial_step_badge)
-
-	var sep := ColorRect.new()
-	sep.custom_minimum_size = Vector2(0, 2)
-	sep.color = Color(0.95, 0.72, 0.25, 0.35)
-	vbox.add_child(sep)
-
-	_tutorial_label = Label.new()
-	_tutorial_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_tutorial_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_tutorial_label.add_theme_font_size_override("font_size", 10)
-	_tutorial_label.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
-	vbox.add_child(_tutorial_label)
-
-	var hint_lbl := Label.new()
-	hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint_lbl.add_theme_font_size_override("font_size", 8)
-	hint_lbl.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
-	hint_lbl.text = "Tap Next Tip or anywhere outside to continue"
-	vbox.add_child(hint_lbl)
-
-	var btn_row := HBoxContainer.new()
-	btn_row.add_theme_constant_override("separation", 8)
-	vbox.add_child(btn_row)
-
-	_tutorial_skip_btn = Button.new()
-	_tutorial_skip_btn.custom_minimum_size = Vector2(80, 44)
-	_tutorial_skip_btn.add_theme_font_size_override("font_size", 10)
-	_tutorial_skip_btn.text = "Skip"
-	UIDesignSystem.style_button(_tutorial_skip_btn, &"stone")
-	_tutorial_skip_btn.pressed.connect(dismiss_tutorial)
-	btn_row.add_child(_tutorial_skip_btn)
-
-	_tutorial_next_btn = Button.new()
-	_tutorial_next_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_tutorial_next_btn.custom_minimum_size = Vector2(130, 44)
-	_tutorial_next_btn.add_theme_font_size_override("font_size", 10)
-	_tutorial_next_btn.text = "Next Tip"
-	UIDesignSystem.style_button(_tutorial_next_btn, &"amber")
-	_tutorial_next_btn.pressed.connect(advance_tutorial_step)
-	btn_row.add_child(_tutorial_next_btn)
-
-	add_child(tutorial_dimmer)
-
-
-func _on_tutorial_dimmer_input(event: InputEvent) -> void:
-	if not (event is InputEventMouseButton):
-		return
-	var mb := event as InputEventMouseButton
-	if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
-		advance_tutorial_step()
-		accept_event()
+	_tutorial_ctrl = TutorialOverlayController.new()
+	_tutorial_ctrl.attach(self, save_manager)
+	tutorial_dimmer = _tutorial_ctrl.dimmer
+	tutorial_banner = _tutorial_ctrl.banner
 
 
 func maybe_start_tutorial() -> void:
-	if DisplayServer.get_name() != "headless" and save_manager != null and not save_manager.tutorial_completed:
-		start_tutorial()
+	if _tutorial_ctrl != null:
+		_tutorial_ctrl.maybe_start()
 
 
 func hide_tutorial_overlay() -> void:
-	if _tutorial_fade_tween != null and _tutorial_fade_tween.is_valid():
-		_tutorial_fade_tween.kill()
-	if tutorial_banner != null:
-		tutorial_banner.visible = false
-	if tutorial_dimmer != null:
-		tutorial_dimmer.visible = false
+	if _tutorial_ctrl != null:
+		_tutorial_ctrl.hide_overlay()
 
 
 func start_tutorial() -> void:
-	_tutorial_step = 1
-	_update_tutorial_banner(true)
+	if _tutorial_ctrl != null:
+		_tutorial_ctrl.start()
 
 
 func advance_tutorial_step() -> void:
-	if _tutorial_step <= 0:
-		return
-	_tutorial_step += 1
-	if _tutorial_step > 3:
-		dismiss_tutorial()
-	else:
-		_update_tutorial_banner(false)
+	if _tutorial_ctrl != null:
+		_tutorial_ctrl.advance()
 
 
 func dismiss_tutorial() -> void:
-	_tutorial_step = 0
-	if _tutorial_fade_tween != null and _tutorial_fade_tween.is_valid():
-		_tutorial_fade_tween.kill()
-	if tutorial_banner != null:
-		tutorial_banner.visible = false
-	if tutorial_dimmer != null:
-		tutorial_dimmer.visible = false
-	if save_manager != null:
-		save_manager.mark_tutorial_completed()
-
-
-func _update_tutorial_banner(is_initial_open: bool = false) -> void:
-	if tutorial_banner == null or _tutorial_label == null:
-		return
-	match _tutorial_step:
-		1:
-			if _tutorial_title_label != null:
-				_tutorial_title_label.text = "SPIN & ATTACK"
-			if _tutorial_step_badge != null:
-				_tutorial_step_badge.text = "1 / 3"
-			if _tutorial_icon != null:
-				_tutorial_icon.texture = UIDesignSystem.get_ui_icon(&"normal")
-			_tutorial_label.text = "Tap Spin Reels or pull the Lever to roll combat symbols and unleash attacks!"
-			if _tutorial_next_btn != null:
-				_tutorial_next_btn.text = "Next Tip"
-		2:
-			if _tutorial_title_label != null:
-				_tutorial_title_label.text = "HOLD & REROLL"
-			if _tutorial_step_badge != null:
-				_tutorial_step_badge.text = "2 / 3"
-			if _tutorial_icon != null:
-				_tutorial_icon.texture = UIDesignSystem.get_ui_icon(&"prism")
-			_tutorial_label.text = "Tap Hold 1-3 to lock strong symbols, or tap Reroll for a free re-spin!"
-			if _tutorial_next_btn != null:
-				_tutorial_next_btn.text = "Next Tip"
-		3:
-			if _tutorial_title_label != null:
-				_tutorial_title_label.text = "POTIONS & ULTIMATE"
-			if _tutorial_step_badge != null:
-				_tutorial_step_badge.text = "3 / 3"
-			if _tutorial_icon != null:
-				_tutorial_icon.texture = UIDesignSystem.get_ui_icon(&"heal")
-			_tutorial_label.text = "Tap potions on the bottom bar to quick-use, unleash your Class Ultimate when charged, or tap Stats / Map!"
-			if _tutorial_next_btn != null:
-				_tutorial_next_btn.text = "Let's Play!"
-		_:
-			tutorial_banner.visible = false
-			if tutorial_dimmer != null:
-				tutorial_dimmer.visible = false
-			return
-	var was_hidden := tutorial_dimmer != null and not tutorial_dimmer.visible
-	if tutorial_dimmer != null:
-		tutorial_dimmer.visible = true
-	tutorial_banner.visible = true
-	if is_inside_tree():
-		if is_initial_open or was_hidden:
-			if _tutorial_fade_tween != null and _tutorial_fade_tween.is_valid():
-				_tutorial_fade_tween.kill()
-			if tutorial_dimmer != null:
-				tutorial_dimmer.modulate = Color(1.0, 1.0, 1.0, 0.0)
-				_tutorial_fade_tween = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-				_tutorial_fade_tween.tween_property(tutorial_dimmer, "modulate", Color.WHITE, 0.18)
-			UIMotion.pop_in(tutorial_banner)
-		else:
-			UIMotion.flash_highlight(tutorial_banner, Color(1.18, 1.14, 1.0, 1.0), 0.14)
+	if _tutorial_ctrl != null:
+		_tutorial_ctrl.dismiss()
 
 
 func play_flying_coins_to_hud(gold_amount: int) -> void:
@@ -1836,33 +1587,10 @@ func play_flying_coins_to_hud(gold_amount: int) -> void:
 func _refresh_guide_odds_text() -> void:
 	if guide_body_label == null or slot_machine_panel == null or slot_machine_panel.probability_config == null:
 		return
-	var cfg := slot_machine_panel.probability_config
-	var odds_parts: PackedStringArray = []
-	for sym in cfg.symbols:
-		if sym != null:
-			odds_parts.append("%s %.0f%%" % [sym.display_name, cfg.get_probability_percent(sym.symbol_id)])
-	var p := combat_controller.player_state
-	var stats_line := ""
-	if p != null:
-		var syn_count := relic_manager.active_synergies.size() if relic_manager != null else 0
-		var rel_count := relic_manager.collected_relics.size() if relic_manager != null else 0
-		stats_line = "Hero: %d Atk | %d Def | %d%% Crit | %d Luck | %d Relics (%d Syn)\n\n" % [
-			p.attack,
-			p.defense,
-			roundi(p.crit_chance * 100.0),
-			p.luck,
-			rel_count,
-			syn_count,
-		]
-	guide_body_label.text = (
-		stats_line
-		+ "Symbol Roles (+ = boosted by gear/relics):\n"
-		+ SymbolGuide.build_paytable_text(cfg)
-		+ "\n\nLive Odds:\n"
-		+ ", ".join(odds_parts)
-		+ "\n\n"
-		+ ComboOdds.format_summary(cfg)
-		+ "\n\nTip: Tap any symbol on the reels to inspect its effect."
+	guide_body_label.text = CodexViewHelper.format_live_odds_text(
+		slot_machine_panel.probability_config,
+		combat_controller.player_state,
+		relic_manager
 	)
 
 

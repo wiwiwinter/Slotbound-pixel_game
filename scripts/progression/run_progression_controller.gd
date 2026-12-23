@@ -4,6 +4,7 @@ extends Node
 signal run_started(floor_num: int, stage_idx: int, total_stages: int)
 signal floor_started(floor_number: int)
 signal map_updated(map_data: DungeonMapData)
+signal high_low_minigame_requested
 signal encounter_activated(encounter: EncounterNodeData)
 signal merchant_shop_opened(encounter: EncounterNodeData)
 signal modal_choices_ready(step: int, title: String, body: String, button_entries: Array)
@@ -279,6 +280,9 @@ func choose_modal_option(
 		var opt: Dictionary = _pending_options[option_index]
 		if not RewardGenerator.can_afford_option(opt, player):
 			return "Not enough Gold."
+		if StringName(opt.get("kind", &"")) == &"high_low_cards":
+			high_low_minigame_requested.emit()
+			return "Entering High-Low Card Table..."
 		var note := RewardGenerator.apply_choice_effect(opt, player, prob_config, _inventory, _relic_manager)
 		encounters_cleared += 1
 		_advance_to_path_selection(note, player)
@@ -300,6 +304,11 @@ func choose_modal_option(
 		return target_node.title
 
 	return ""
+
+
+func finish_high_low_minigame(summary_text: String, player: CombatantState) -> void:
+	encounters_cleared += 1
+	_advance_to_path_selection(summary_text, player)
 
 
 func select_map_node(node_id: String, player: CombatantState) -> String:

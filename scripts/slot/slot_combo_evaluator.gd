@@ -5,7 +5,9 @@ extends RefCounted
 static func evaluate_grid(
 	reel_windows: Array,
 	multi_line_enabled: bool = false,
-	cell_hazards: Dictionary = {}
+	cell_hazards: Dictionary = {},
+	pattern_scale: float = 1.0,
+	symbol_levels: Dictionary = {}
 ) -> SlotSpinResult:
 	var payline: Array[SlotSymbolData] = []
 	for col_idx in range(mini(3, reel_windows.size())):
@@ -27,7 +29,7 @@ static func evaluate_grid(
 				if sub_res.is_winning_spin and sub_res.matched_symbol != null:
 					var is_triple := sub_res.matched_count >= 3
 					var tag := "Top" if row_idx == 0 else "Bot"
-					_award_grid_bonus(res, sub_res.matched_symbol, tag, 14 if is_triple else 6, 10 if is_triple else 5, 14 if is_triple else 6)
+					_award_grid_bonus(res, sub_res.matched_symbol, tag, 14 if is_triple else 6, 10 if is_triple else 5, 14 if is_triple else 6, pattern_scale, symbol_levels)
 
 	# 3x3 Grid Patterns (always active): Diagonals / X-Cross, Vertical Column Flushes, and 4-Corners.
 	if reel_windows.size() >= 3 and _grid_is_complete(reel_windows):
@@ -36,16 +38,20 @@ static func evaluate_grid(
 		if diag_a != null and diag_b != null:
 			res.grid_pattern_names.append("X-Cross")
 			_add_unique_cells(res.grid_pattern_cells, [Vector2i(0, 0), Vector2i(1, 1), Vector2i(2, 2), Vector2i(0, 2), Vector2i(2, 0)])
-			_award_grid_bonus(res, diag_a, "X-Cross", 14, 12, 18)
+			if diag_a.symbol_id == diag_b.symbol_id:
+				_award_grid_bonus(res, diag_a, "X-Cross", 14, 12, 18, pattern_scale, symbol_levels)
+			else:
+				_award_grid_bonus(res, diag_a, "X-Diag \\", 7, 6, 9, pattern_scale, symbol_levels)
+				_award_grid_bonus(res, diag_b, "X-Diag /", 7, 6, 9, pattern_scale, symbol_levels)
 		else:
 			if diag_a != null:
 				res.grid_pattern_names.append("Diag \\")
 				_add_unique_cells(res.grid_pattern_cells, [Vector2i(0, 0), Vector2i(1, 1), Vector2i(2, 2)])
-				_award_grid_bonus(res, diag_a, "Diag \\", 8, 7, 10)
+				_award_grid_bonus(res, diag_a, "Diag \\", 8, 7, 10, pattern_scale, symbol_levels)
 			if diag_b != null:
 				res.grid_pattern_names.append("Diag /")
 				_add_unique_cells(res.grid_pattern_cells, [Vector2i(0, 2), Vector2i(1, 1), Vector2i(2, 0)])
-				_award_grid_bonus(res, diag_b, "Diag /", 8, 7, 10)
+				_award_grid_bonus(res, diag_b, "Diag /", 8, 7, 10, pattern_scale, symbol_levels)
 
 		for col_idx in range(3):
 			var col_cells: Array[Vector2i] = [Vector2i(col_idx, 0), Vector2i(col_idx, 1), Vector2i(col_idx, 2)]
@@ -54,14 +60,14 @@ static func evaluate_grid(
 				var cname := "Col %d Flush" % (col_idx + 1)
 				res.grid_pattern_names.append(cname)
 				_add_unique_cells(res.grid_pattern_cells, col_cells)
-				_award_grid_bonus(res, col_sym, cname, 7, 6, 9)
+				_award_grid_bonus(res, col_sym, cname, 7, 6, 9, pattern_scale, symbol_levels)
 
 		var corner_cells: Array[Vector2i] = [Vector2i(0, 0), Vector2i(2, 0), Vector2i(0, 2), Vector2i(2, 2)]
 		var corner_sym := _eval_pattern_cells(reel_windows, corner_cells)
 		if corner_sym != null:
 			res.grid_pattern_names.append("4-Corners")
 			_add_unique_cells(res.grid_pattern_cells, corner_cells)
-			_award_grid_bonus(res, corner_sym, "4-Corners", 12, 10, 15)
+			_award_grid_bonus(res, corner_sym, "4-Corners", 12, 10, 15, pattern_scale, symbol_levels)
 
 		if not cell_hazards.is_empty():
 			_evaluate_cell_hazards(res, reel_windows, cell_hazards)
@@ -119,18 +125,25 @@ static func _award_grid_bonus(
 	tag: String,
 	dmg_amt: int,
 	blk_amt: int,
-	gold_amt: int
+	gold_amt: int,
+	pattern_scale: float = 1.0,
+	symbol_levels: Dictionary = {}
 ) -> void:
+	var sym_lvl := maxi(1, int(symbol_levels.get(sym.symbol_id, 1)))
+	var mult := maxf(0.5, pattern_scale) * (1.0 + 0.25 * float(sym_lvl - 1))
 	match sym.symbol_id:
 		&"shield", &"heart", &"potion":
-			res.bonus_line_block += blk_amt
-			res.bonus_line_notes.append("%s +%d Blk" % [tag, blk_amt])
+			var b := maxi(1, roundi(float(blk_amt) * mult))
+			res.bonus_line_block += b
+			res.bonus_line_notes.append("%s +%d Blk" % [tag, b])
 		&"gold":
-			res.bonus_line_gold += gold_amt
-			res.bonus_line_notes.append("%s +%dG" % [tag, gold_amt])
+			var g := maxi(1, roundi(float(gold_amt) * mult))
+			res.bonus_line_gold += g
+			res.bonus_line_notes.append("%s +%dG" % [tag, g])
 		_:
-			res.bonus_line_damage += dmg_amt
-			res.bonus_line_notes.append("%s +%d Dmg" % [tag, dmg_amt])
+			var d := maxi(1, roundi(float(dmg_amt) * mult))
+			res.bonus_line_damage += d
+			res.bonus_line_notes.append("%s +%d Dmg" % [tag, d])
 
 
 static func _evaluate_cell_hazards(
@@ -153,9 +166,8 @@ static func _evaluate_cell_hazards(
 		match kind:
 			&"burn":
 				if active_cell and not sym.is_hazard:
-					res.hazard_bonus_damage += 3
-					res.hazard_self_damage += 2
-					res.hazard_notes.append("Burn Cell +3 Dmg/-2 HP")
+					res.hazard_self_damage += 3
+					res.hazard_notes.append("Burn Cell -3 HP")
 			&"frost":
 				if cell.y == 1:
 					if sym.symbol_id == &"heart" or sym.symbol_id == &"potion":

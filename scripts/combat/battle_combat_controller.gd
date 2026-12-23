@@ -100,7 +100,7 @@ func _begin_initialized_battle() -> void:
 		if enemy_state.stats.starting_regen_stacks > 0:
 			enemy_state.add_status(&"regen", enemy_state.stats.starting_regen_stacks)
 	current_enemy_intent = _build_enemy_intent(turn_number)
-	next_intent_preview = EnemyBehaviorAI.choose_intent(enemy_state, turn_number + 1)
+	next_intent_preview = _build_enemy_intent(turn_number + 1)
 
 	battle_started.emit(player_state, enemy_state)
 	turn_updated.emit(turn_number, current_enemy_intent)
@@ -221,7 +221,7 @@ func resolve_spin_turn(spin_result: SlotSpinResult) -> void:
 
 	turn_number += 1
 	current_enemy_intent = _build_enemy_intent(turn_number)
-	next_intent_preview = EnemyBehaviorAI.choose_intent(enemy_state, turn_number + 1)
+	next_intent_preview = _build_enemy_intent(turn_number + 1)
 	phase = BattlePhase.PLAYER_READY
 	turn_updated.emit(turn_number, current_enemy_intent)
 
@@ -252,7 +252,7 @@ func _check_boss_phase_shift(player_report: CombatActionReport) -> void:
 			player_state.add_status(&"cursed_reels", hex_stacks)
 			_sync_cursed_reels_hazard()
 		current_enemy_intent = _build_enemy_intent(turn_number)
-		next_intent_preview = EnemyBehaviorAI.choose_intent(enemy_state, turn_number + 1)
+		next_intent_preview = _build_enemy_intent(turn_number + 1)
 		if player_report != null:
 			player_report.combat_log_line += " | " + String(shift.get("title", "Phase 2!"))
 		boss_phase_shifted.emit(shift)

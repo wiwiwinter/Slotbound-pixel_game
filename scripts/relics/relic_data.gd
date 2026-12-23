@@ -51,13 +51,13 @@ func get_rarity_name() -> String:
 func get_rarity_color() -> Color:
 	match rarity:
 		ItemData.Rarity.UNCOMMON:
-			return Color("#85E09A")
+			return UIPalette.semantic_color(&"heal")
 		ItemData.Rarity.RARE:
-			return UIPalette.TEXT_MANA
+			return UIPalette.semantic_color(&"rare")
 		ItemData.Rarity.EPIC:
-			return Color("#C278FF")
+			return UIPalette.semantic_color(&"epic")
 		ItemData.Rarity.LEGENDARY:
-			return Color("#FFAE38")
+			return UIPalette.semantic_color(&"legendary")
 	return UIPalette.TEXT_PRIMARY
 
 

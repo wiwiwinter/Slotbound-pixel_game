@@ -37,6 +37,7 @@ func _connect_menu_and_settings() -> void:
 	main_menu.quit_requested.connect(_on_quit_requested)
 
 	battle_screen.settings_menu_requested.connect(func() -> void: open_settings(false))
+	battle_screen.hub_resume_run_requested.connect(_on_hub_resume_run)
 
 	settings_modal.music_toggle_requested.connect(_on_settings_toggle_music)
 	settings_modal.sfx_toggle_requested.connect(_on_settings_toggle_sfx)
@@ -49,6 +50,8 @@ func _connect_menu_and_settings() -> void:
 	settings_modal.text_size_toggle_requested.connect(_on_settings_toggle_text_size)
 	settings_modal.lever_side_toggle_requested.connect(_on_settings_toggle_lever_side)
 	settings_modal.colorblind_cycle_requested.connect(_on_settings_cycle_colorblind)
+	settings_modal.export_backup_requested.connect(_on_settings_export_backup)
+	settings_modal.import_backup_requested.connect(_on_settings_import_backup)
 	settings_modal.clear_run_save_requested.connect(_on_settings_clear_save)
 	settings_modal.return_to_menu_requested.connect(_on_settings_return_to_menu)
 	settings_modal.closed.connect(_on_settings_closed)
@@ -192,9 +195,17 @@ func _on_daily_run_requested() -> void:
 func _on_play_new_run() -> void:
 	play_screen_transition()
 	battle_screen.progression_controller.is_daily_run = false
-	battle_screen.progression_controller.run_seed = 0
 	battle_screen.progression_controller.daily_date_key = ""
 	battle_screen.progression_controller.daily_streak_credited = false
+	var cseed := main_menu.custom_seed_value if main_menu != null else 0
+	if cseed != 0:
+		battle_screen.progression_controller.set_rng_seed(cseed)
+		battle_screen.combat_controller.set_rng_seed(RunProgressionController.derive_subseed(cseed, "combat"))
+		battle_screen.slot_machine_panel.set_rng_seed(RunProgressionController.derive_subseed(cseed, "slot"))
+		battle_screen.shop_manager.set_rng_seed(RunProgressionController.derive_subseed(cseed, "shop"))
+		RewardGenerator.set_event_rng_seed(RunProgressionController.derive_subseed(cseed, "events"))
+	else:
+		battle_screen.progression_controller.run_seed = 0
 	main_menu.close_menu()
 	battle_screen.progression_controller.start_new_run(
 		battle_screen.combat_controller.player_state,
@@ -203,6 +214,13 @@ func _on_play_new_run() -> void:
 	)
 	battle_screen.slot_machine_panel.spin_button.grab_focus()
 	battle_screen.maybe_start_tutorial()
+
+
+func _on_hub_resume_run() -> void:
+	if battle_screen.hub_modal.hub_closed.is_connected(_reopen_menu_after_submodal):
+		battle_screen.hub_modal.hub_closed.disconnect(_reopen_menu_after_submodal)
+	battle_screen.hub_modal.close_hub()
+	_on_continue_run()
 
 
 func _on_continue_run() -> void:
@@ -214,9 +232,12 @@ func _on_continue_run() -> void:
 		battle_screen.inventory_manager,
 		battle_screen.relic_manager,
 		battle_screen.shop_manager,
-		battle_screen.slot_machine_panel.probability_config
+		battle_screen.slot_machine_panel.probability_config,
+		battle_screen.combat_controller,
+		battle_screen.slot_machine_panel
 	):
-		if battle_screen.progression_controller.run_seed != 0:
+		var has_saved_rng := data.has("battle_state") and data["battle_state"] is Dictionary and (data["battle_state"] as Dictionary).has("slot_rng_state")
+		if battle_screen.progression_controller.run_seed != 0 and not has_saved_rng:
 			var s := battle_screen.progression_controller.run_seed
 			battle_screen.combat_controller.set_rng_seed(RunProgressionController.derive_subseed(s, "combat"))
 			battle_screen.slot_machine_panel.set_rng_seed(RunProgressionController.derive_subseed(s, "slot"))
@@ -299,6 +320,23 @@ func _on_settings_toggle_lever_side() -> void:
 func _on_settings_cycle_colorblind() -> void:
 	battle_screen.cycle_colorblind_mode()
 	settings_modal.sync_labels(battle_screen.get_settings_state())
+
+
+func _on_settings_export_backup() -> void:
+	var code := battle_screen.save_manager.export_meta_backup_code()
+	if DisplayServer.get_name() != "headless":
+		DisplayServer.clipboard_set(code)
+	settings_modal.show_status("Backup code copied to clipboard! (%d chars)" % code.length(), true)
+
+
+func _on_settings_import_backup() -> void:
+	var clip := DisplayServer.clipboard_get() if DisplayServer.get_name() != "headless" else ""
+	if battle_screen.save_manager.import_meta_backup_code(clip):
+		main_menu.refresh_from_save(battle_screen.save_manager)
+		settings_modal.sync_labels(battle_screen.get_settings_state())
+		settings_modal.show_status("Backup restored! Shards & unlocks synced.", true)
+	else:
+		settings_modal.show_status("Clipboard does not contain a valid SB1: backup code.", false)
 
 
 func _on_settings_clear_save() -> void:

@@ -13,6 +13,8 @@ signal reduced_motion_toggle_requested
 signal text_size_toggle_requested
 signal lever_side_toggle_requested
 signal colorblind_cycle_requested
+signal export_backup_requested
+signal import_backup_requested
 signal clear_run_save_requested
 signal return_to_menu_requested
 
@@ -37,6 +39,8 @@ var reduced_motion_btn: Button = null
 var text_size_btn: Button = null
 var lever_side_btn: Button = null
 var colorblind_btn: Button = null
+var export_backup_btn: Button = null
+var import_backup_btn: Button = null
 var _confirming_clear: bool = false
 
 
@@ -55,6 +59,8 @@ func _ready() -> void:
 	text_size_btn.pressed.connect(func() -> void: text_size_toggle_requested.emit())
 	lever_side_btn.pressed.connect(func() -> void: lever_side_toggle_requested.emit())
 	colorblind_btn.pressed.connect(func() -> void: colorblind_cycle_requested.emit())
+	export_backup_btn.pressed.connect(func() -> void: export_backup_requested.emit())
+	import_backup_btn.pressed.connect(func() -> void: import_backup_requested.emit())
 	clear_save_btn.pressed.connect(_on_clear_pressed)
 	return_to_menu_btn.pressed.connect(func() -> void: return_to_menu_requested.emit())
 	close_btn.pressed.connect(close_modal)
@@ -107,6 +113,22 @@ func _build_accessibility_row() -> void:
 	row2.add_theme_constant_override("separation", 6)
 	row2.add_child(colorblind_btn)
 
+	export_backup_btn = Button.new()
+	export_backup_btn.name = "ExportBackupBtn"
+	export_backup_btn.custom_minimum_size = Vector2(82, 44)
+	export_backup_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	export_backup_btn.add_theme_font_size_override("font_size", UIDesignSystem.FONT_FLOOR)
+	export_backup_btn.text = "Copy Save"
+	row2.add_child(export_backup_btn)
+
+	import_backup_btn = Button.new()
+	import_backup_btn.name = "ImportBackupBtn"
+	import_backup_btn.custom_minimum_size = Vector2(82, 44)
+	import_backup_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	import_backup_btn.add_theme_font_size_override("font_size", UIDesignSystem.FONT_FLOOR)
+	import_backup_btn.text = "Load Save"
+	row2.add_child(import_backup_btn)
+
 	vbox.add_child(row)
 	vbox.move_child(row, parent_row.get_index() + 1)
 	vbox.add_child(row2)
@@ -128,13 +150,13 @@ func _apply_styles() -> void:
 	for lbl in [audio_section_label, gameplay_section_label, save_section_label]:
 		lbl.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	status_label.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
-	for btn in [music_btn, sfx_btn, master_vol_btn, speed_btn, dmg_num_btn, shake_btn, haptics_btn, reduced_motion_btn, text_size_btn, lever_side_btn, colorblind_btn]:
+	for btn in [music_btn, sfx_btn, master_vol_btn, speed_btn, dmg_num_btn, shake_btn, haptics_btn, reduced_motion_btn, text_size_btn, lever_side_btn, colorblind_btn, export_backup_btn, import_backup_btn]:
 		if btn != null:
 			UIDesignSystem.style_button(btn, &"stone")
 	UIDesignSystem.style_button(clear_save_btn, &"danger")
 	UIDesignSystem.style_button(return_to_menu_btn, &"amber")
 	UIDesignSystem.style_button(close_btn, &"primary")
-	for btn in [music_btn, sfx_btn, master_vol_btn, speed_btn, dmg_num_btn, shake_btn, haptics_btn, reduced_motion_btn, text_size_btn, lever_side_btn, colorblind_btn, clear_save_btn, return_to_menu_btn, close_btn]:
+	for btn in [music_btn, sfx_btn, master_vol_btn, speed_btn, dmg_num_btn, shake_btn, haptics_btn, reduced_motion_btn, text_size_btn, lever_side_btn, colorblind_btn, export_backup_btn, import_backup_btn, clear_save_btn, return_to_menu_btn, close_btn]:
 		if btn != null:
 			UIDesignSystem.attach_press_feedback(btn)
 

@@ -31,6 +31,14 @@ func _ready() -> void:
 	_bag_icon = load(BAG_ICON_PATH) as Texture2D
 	_apply_styles()
 	_setup_buttons()
+	if inspector_panel != null:
+		inspector_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+		inspector_panel.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		inspector_panel.tooltip_text = "Tap to open full item details in Loadout"
+		inspector_panel.gui_input.connect(func(ev: InputEvent) -> void:
+			if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+				inventory_drawer_requested.emit(maxi(0, selected_index))
+		)
 	refresh_from_inventory()
 	select_slot(0, false)
 	set_view_state(ViewState.READY)
@@ -70,6 +78,9 @@ func _apply_styles() -> void:
 	capacity_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	relic_count_label.add_theme_color_override("font_color", UIPalette.TEXT_MANA)
 	detail_label.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
+	UIDesignSystem.apply_number_font(capacity_label, 10)
+	if bag_count_badge != null:
+		UIDesignSystem.apply_number_font(bag_count_badge, 10)
 
 
 func _setup_buttons() -> void:

@@ -43,22 +43,23 @@ func _run_all_tests() -> void:
 	_assert_cond(hud.sanctuary_button.custom_minimum_size.x > hud.settings_button.custom_minimum_size.x, "Sanctuary button must be visually wider than Settings button")
 
 	# 3. Verify >=44x44 touch targets, hierarchy order, and zero overflow/overlap across 4 screen sizes
+	var visible_nav_btns: Array[Button] = [hud.sanctuary_button, hud.menu_button]
+	hud.set_in_combat(false)
 	for sz in [Vector2i(360, 640), Vector2i(360, 780), Vector2i(412, 915), Vector2i(768, 1024)]:
 		root.size = sz
 		await process_frame
 		await process_frame
 		var prev_right := -1.0
-		for btn in nav_btns:
+		for btn in visible_nav_btns:
 			var r := btn.get_global_rect()
 			_assert_cond(r.size.x >= 43.5 and r.size.y >= 44.0, "%s touch target must be >=44x44 at %s (got %s)" % [btn.name, str(sz), str(r.size)])
 			_assert_cond(r.end.x <= float(sz.x) + 1.0, "%s must fit inside %dpx width (end.x=%.1f)" % [btn.name, sz.x, r.end.x])
 			_assert_cond(r.position.x >= prev_right - 0.5, "%s must not overlap previous nav button at %s" % [btn.name, str(sz)])
 			prev_right = r.end.x
 		var sanc_r := hud.sanctuary_button.get_global_rect()
-		var guide_r := hud.guide_button.get_global_rect()
-		var set_r := hud.settings_button.get_global_rect()
-		_assert_cond(sanc_r.size.x > guide_r.size.x and sanc_r.size.x > set_r.size.x, "Sanctuary must render wider than Guide and Settings at %s" % str(sz))
-		_assert_cond(sanc_r.position.x < guide_r.position.x and guide_r.position.x < set_r.position.x, "TopHud order must be Sanctuary -> Guide -> Settings at %s" % str(sz))
+		var menu_r := hud.menu_button.get_global_rect()
+		_assert_cond(sanc_r.size.x > menu_r.size.x, "Sanctuary must render wider than Menu at %s" % str(sz))
+		_assert_cond(sanc_r.position.x < menu_r.position.x, "TopHud order must be Sanctuary -> Menu at %s" % str(sz))
 
 	# 4. Verify each button opens its independent destination, plus bottom Bag button
 	root.size = Vector2i(360, 640)

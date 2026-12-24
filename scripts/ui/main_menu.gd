@@ -158,21 +158,31 @@ func _apply_styles() -> void:
 	title_label.add_theme_constant_override("shadow_offset_y", 3)
 	subtitle_label.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
 	mode_caption_label.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
+	mode_caption_label.custom_minimum_size = Vector2(0, 28)
+	class_summary_label.custom_minimum_size = Vector2(0, 30)
 	meta_summary_label.add_theme_color_override("font_color", UIPalette.TEXT_MANA)
+	UIDesignSystem.apply_number_font(meta_summary_label, 10)
+	UIDesignSystem.apply_number_font(mode_caption_label, 10)
+	UIDesignSystem.apply_number_font(class_summary_label, 10)
+	UIDesignSystem.apply_number_font(heat_cycle_button, 10)
+	UIDesignSystem.apply_number_font(daily_run_button, 10)
+	UIDesignSystem.apply_number_font(continue_button, 10)
 	class_summary_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	version_label.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
 	# M8: Clean player-facing version string synced from project.godot
-	version_label.text = "v%s" % String(ProjectSettings.get_setting("application/config/version", "2.7.0"))
+	version_label.text = "v%s" % String(ProjectSettings.get_setting("application/config/version", "2.8.0"))
 
 	play_button.icon = UIDesignSystem.get_ui_icon(&"normal")
 	select_hero_button.icon = UIDesignSystem.get_ui_icon(&"elite")
 	hub_button.icon = UIDesignSystem.get_ui_icon(&"upgrade")
 	daily_run_button.icon = UIDesignSystem.get_ui_icon(&"prism")
+	settings_button.icon = load("res://assets/sprites/ui/icons/icon_settings_gear.png") as Texture2D if ResourceLoader.exists("res://assets/sprites/ui/icons/icon_settings_gear.png") else null
+	how_to_play_button.icon = load("res://assets/sprites/ui/icons/icon_guide_book.png") as Texture2D if ResourceLoader.exists("res://assets/sprites/ui/icons/icon_guide_book.png") else null
 
 	UIDesignSystem.style_button(play_button, &"primary")
-	UIDesignSystem.style_button(select_hero_button, &"selected")
+	UIDesignSystem.style_button(select_hero_button, &"stone")
 	UIDesignSystem.style_button(continue_button, &"primary")
-	UIDesignSystem.style_button(hub_button, &"selected")
+	UIDesignSystem.style_button(hub_button, &"stone")
 	UIDesignSystem.style_button(class_cycle_button, &"stone")
 	UIDesignSystem.style_button(heat_cycle_button, &"stone")
 	UIDesignSystem.style_button(daily_run_button, &"stone")
@@ -207,7 +217,8 @@ func refresh_from_save(save_manager: SaveManager) -> void:
 	_new_run_confirm_armed = false
 	var cid := save_manager.selected_class_id if save_manager != null else "ironclad"
 	var cdef := HeroClassData.get_class_def(cid)
-	class_cycle_button.text = "Hero: %s" % String(cdef["title"])
+	class_cycle_button.text = "Next: %s" % String(cdef["title"])
+	class_cycle_button.tooltip_text = "Next run hero (does not change an active saved run)"
 	class_summary_label.text = String(cdef["summary"])
 	class_summary_label.add_theme_color_override("font_color", UIDesignSystem.get_class_accent(String(cdef["id"])))
 
@@ -233,7 +244,10 @@ func refresh_from_save(save_manager: SaveManager) -> void:
 	var utc_d := Time.get_date_dict_from_system(true)
 	var today_key := "%04d-%02d-%02d" % [int(utc_d.get("year", 2026)), int(utc_d.get("month", 1)), int(utc_d.get("day", 1))]
 	var daily_done := save_manager.last_daily_date == today_key
-	daily_run_button.text = "Daily (Done)" if daily_done else "Daily Run"
+	if daily_done:
+		daily_run_button.text = ("OK #%d" % save_manager.daily_streak) if save_manager.daily_streak > 0 else "OK"
+	else:
+		daily_run_button.text = "Daily"
 	var heat_desc := "Standard foes" if heat == 0 else "+%d%% foes, +%d%% Shards" % [heat * 12, heat * 25]
 	var daily_desc := "Done (Streak %d)" % save_manager.daily_streak if daily_done else "Available"
 	mode_caption_label.text = "Heat %d: %s  |  Daily: %s" % [heat, heat_desc, daily_desc]
@@ -263,7 +277,7 @@ func refresh_from_save(save_manager: SaveManager) -> void:
 	var best_floor := int(save_manager.personal_records.get("best_floor", 0))
 	for h in save_manager.run_history:
 		best_floor = maxi(best_floor, int(h.get("floor", 0)))
-	meta_summary_label.text = "Soul Shards: %d  |  Best Floor: %d  |  Runs: %d" % [
+	meta_summary_label.text = "Shards: %d | Best: F%d | Runs: %d" % [
 		save_manager.soul_shards,
 		best_floor,
 		save_manager.run_history.size(),

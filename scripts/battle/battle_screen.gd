@@ -817,6 +817,7 @@ func _on_encounter_activated(encounter: EncounterNodeData) -> void:
 		encounter.stage_index,
 		encounter.total_stages
 	)
+	top_hud.set_in_combat(encounter.is_combat_encounter())
 	if encounter.is_combat_encounter():
 		outcome_overlay.visible = false
 		choice_buttons_box.visible = false
@@ -1533,13 +1534,17 @@ func show_codex_chapter(chapter_idx: int) -> void:
 	for i in range(_codex_tab_buttons.size()):
 		UIDesignSystem.style_button(_codex_tab_buttons[i], &"selected" if i == _active_codex_chapter else &"stone")
 	var is_bestiary := _active_codex_chapter == 4
+	var is_odds := _active_codex_chapter == 0
+	var odds_scroll := guide_card.get_node_or_null("CardVBox/OddsScroll") as ScrollContainer if guide_card != null else null
 	if bestiary_scroll != null:
 		bestiary_scroll.visible = is_bestiary
+	if odds_scroll != null:
+		odds_scroll.visible = is_odds
 	if guide_body_label != null:
-		guide_body_label.visible = not is_bestiary
+		guide_body_label.visible = (not is_bestiary) and (not is_odds)
 	if is_bestiary:
 		_rebuild_bestiary_list()
-	elif _active_codex_chapter == 0:
+	elif is_odds:
 		_refresh_guide_odds_text()
 	else:
 		guide_body_label.text = CODEX_DATA.get_chapter_text(_active_codex_chapter)
@@ -1549,16 +1554,45 @@ func _setup_bestiary_container() -> void:
 	if guide_body_label == null or guide_body_label.get_parent() == null:
 		return
 	var parent_vbox := guide_body_label.get_parent()
+	# Hide duplicate Speed/Shake/Music row inside Codex (lives in Settings now).
+	var dup_row := parent_vbox.get_node_or_null("SettingsRow") as Control
+	if dup_row != null:
+		dup_row.visible = false
+	guide_body_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var odds_scroll := ScrollContainer.new()
+	odds_scroll.name = "OddsScroll"
+	odds_scroll.custom_minimum_size = Vector2(288, 220)
+	odds_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	odds_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	odds_scroll.visible = false
+	UIDesignSystem.configure_touch_scroll(odds_scroll)
+	var odds_pad := MarginContainer.new()
+	odds_pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	odds_pad.add_theme_constant_override("margin_right", 14)
+	var odds_vbox := VBoxContainer.new()
+	odds_vbox.name = "OddsVBox"
+	odds_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	odds_vbox.add_theme_constant_override("separation", 4)
+	odds_pad.add_child(odds_vbox)
+	odds_scroll.add_child(odds_pad)
+	parent_vbox.add_child(odds_scroll)
+	parent_vbox.move_child(odds_scroll, guide_body_label.get_index() + 1)
+
 	bestiary_scroll = ScrollContainer.new()
 	bestiary_scroll.name = "BestiaryScroll"
 	bestiary_scroll.custom_minimum_size = Vector2(288, 220)
+	bestiary_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	bestiary_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	bestiary_scroll.visible = false
 	UIDesignSystem.configure_touch_scroll(bestiary_scroll)
+	var bestiary_pad := MarginContainer.new()
+	bestiary_pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bestiary_pad.add_theme_constant_override("margin_right", 14)
 	bestiary_vbox = VBoxContainer.new()
 	bestiary_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bestiary_vbox.add_theme_constant_override("separation", 5)
-	bestiary_scroll.add_child(bestiary_vbox)
+	bestiary_pad.add_child(bestiary_vbox)
+	bestiary_scroll.add_child(bestiary_pad)
 	parent_vbox.add_child(bestiary_scroll)
 	parent_vbox.move_child(bestiary_scroll, guide_body_label.get_index() + 1)
 
@@ -1712,6 +1746,14 @@ func _refresh_guide_odds_text() -> void:
 		combat_controller.player_state,
 		relic_manager
 	)
+	var odds_vbox := guide_card.find_child("OddsVBox", true, false) as VBoxContainer if guide_card != null else null
+	if odds_vbox != null:
+		CodexViewHelper.rebuild_odds_view(
+			odds_vbox,
+			slot_machine_panel.probability_config,
+			combat_controller.player_state,
+			relic_manager
+		)
 
 
 func _update_responsive_layout() -> void:

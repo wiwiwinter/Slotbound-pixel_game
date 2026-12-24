@@ -87,6 +87,8 @@ func _ready() -> void:
 	add_child(enemy_animator)
 	enemy_animator.bind_sprite(enemy_sprite)
 
+	if enemy_hp_text != null:
+		UIDesignSystem.apply_number_font(enemy_hp_text, 11)
 	_apply_styles()
 	_enemy_hp_ghost_bar = UIMotion.attach_ghost_bar(enemy_hp_bar)
 	_init_enemy_damage_preview()

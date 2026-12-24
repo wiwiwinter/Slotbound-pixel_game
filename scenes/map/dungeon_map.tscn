@@ -36,7 +36,7 @@ mouse_filter = 2
 [node name="MapCard" type="PanelContainer" parent="CenterWrap"]
 unique_name_in_owner = true
 clip_contents = true
-custom_minimum_size = Vector2(336, 0)
+custom_minimum_size = Vector2(336, 536)
 layout_mode = 2
 
 [node name="CardVBox" type="VBoxContainer" parent="CenterWrap/MapCard"]

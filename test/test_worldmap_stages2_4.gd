@@ -55,9 +55,9 @@ func _test_stage2_main_menu_and_stage3_settings() -> void:
 	var s_rect := main_node.settings_modal.card_panel.get_global_rect()
 	_assert_cond(s_rect.end.x <= 360.5 and s_rect.end.y <= 640.5, "Standalone SettingsModal must fit inside 360x640")
 	main_node.settings_modal.master_vol_btn.pressed.emit()
-	_assert_cond(bs.save_manager.saved_master_volume_pct == 75 and main_node.settings_modal.master_vol_btn.text == "Vol: 75%", "Master Volume button must cycle 100% -> 75%")
+	_assert_cond(bs.save_manager.saved_master_volume_pct == 75 and main_node.settings_modal.master_vol_btn.text == "75%", "Master Volume button must cycle 100% -> 75%")
 	main_node.settings_modal.dmg_num_btn.pressed.emit()
-	_assert_cond(not bs.battle_arena.show_damage_numbers and main_node.settings_modal.dmg_num_btn.text == "Dmg: Off", "Damage Numbers toggle must disable BattleArena damage numbers")
+	_assert_cond(not bs.battle_arena.show_damage_numbers and main_node.settings_modal.dmg_num_btn.text == "Off", "Damage Numbers toggle must disable BattleArena damage numbers")
 	main_node.settings_modal.dmg_num_btn.pressed.emit()
 	main_node.settings_modal.close_modal()
 

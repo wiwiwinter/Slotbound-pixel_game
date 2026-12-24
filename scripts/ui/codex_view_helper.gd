@@ -96,3 +96,90 @@ static func format_live_odds_text(
 		+ ComboOdds.format_summary(cfg)
 		+ "\n\nTip: Tap any symbol on the reels to inspect its effect."
 	)
+
+
+static func rebuild_odds_view(
+	odds_vbox: VBoxContainer,
+	cfg: SlotProbabilityConfig,
+	player: CombatantState,
+	relic_manager: RelicManager
+) -> void:
+	if odds_vbox == null or cfg == null:
+		return
+	for c in odds_vbox.get_children():
+		odds_vbox.remove_child(c)
+		c.free()
+
+	if player != null:
+		var syn_count := relic_manager.active_synergies.size() if relic_manager != null else 0
+		var rel_count := relic_manager.collected_relics.size() if relic_manager != null else 0
+		var stat_lbl := Label.new()
+		stat_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		UIDesignSystem.apply_number_font(stat_lbl, 11)
+		stat_lbl.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+		stat_lbl.text = "%d Atk | %d Def | %d%% Crit | %d Luck | %d Relics (%d Syn)" % [
+			player.attack, player.defense, roundi(player.crit_chance * 100.0), player.luck, rel_count, syn_count
+		]
+		stat_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		odds_vbox.add_child(stat_lbl)
+
+	for sym in cfg.symbols:
+		if sym == null:
+			continue
+		var pct := cfg.get_probability_percent(sym.symbol_id)
+		var row := HBoxContainer.new()
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_theme_constant_override("separation", 6)
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+
+		var ic := TextureRect.new()
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ic.custom_minimum_size = Vector2(18, 18)
+		ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		ic.texture = sym.icon
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		row.add_child(ic)
+
+		var name_lbl := Label.new()
+		name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		name_lbl.custom_minimum_size = Vector2(68, 0)
+		name_lbl.add_theme_font_size_override("font_size", 10)
+		name_lbl.add_theme_color_override("font_color", UIPalette.TEXT_HP if sym.is_hazard else (UIPalette.TEXT_GOLD if sym.is_wild else UIPalette.TEXT_PRIMARY))
+		name_lbl.text = sym.display_name
+		row.add_child(name_lbl)
+
+		var bar := ProgressBar.new()
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bar.custom_minimum_size = Vector2(60, 10)
+		bar.max_value = 30.0
+		bar.value = clampf(pct, 0.0, 30.0)
+		bar.show_percentage = false
+		var fill_c := UIPalette.TEXT_HP if sym.is_hazard else (UIPalette.FOCUS_GOLD if sym.is_wild else Color("#58C4DD"))
+		bar.add_theme_stylebox_override("background", UIPalette.make_pixel_box(UIPalette.BG_CABINET_RECESSED, UIPalette.BORDER_IRON_DARK, 1, 0, 0, 0))
+		bar.add_theme_stylebox_override("fill", UIPalette.make_pixel_box(fill_c, UIPalette.BORDER_IRON_DARK, 1, 0, 0, 0))
+		row.add_child(bar)
+
+		var pct_lbl := Label.new()
+		pct_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pct_lbl.custom_minimum_size = Vector2(44, 0)
+		pct_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		UIDesignSystem.apply_number_font(pct_lbl, 10)
+		pct_lbl.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
+		pct_lbl.text = "%.0f%%  " % pct
+		row.add_child(pct_lbl)
+
+		odds_vbox.add_child(row)
+
+	var combo_panel := PanelContainer.new()
+	combo_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UIDesignSystem.style_recessed_box(combo_panel, UIPalette.BORDER_IRON_DARK, 6, 4)
+	var combo_lbl := Label.new()
+	combo_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UIDesignSystem.apply_number_font(combo_lbl, 10)
+	combo_lbl.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
+	combo_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	combo_lbl.text = ComboOdds.format_summary(cfg)
+	combo_panel.add_child(combo_lbl)
+	odds_vbox.add_child(combo_panel)

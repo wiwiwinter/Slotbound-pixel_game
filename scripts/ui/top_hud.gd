@@ -37,11 +37,15 @@ var _hp_ghost_bar: ProgressBar = null
 var _gold_pop_tween: Tween
 var _sanctuary_glow_tween: Tween
 var _hp_low_pulse_tween: Tween
+var menu_button: Button = null
+var _menu_popup: PopupPanel = null
+var _in_combat: bool = false
 
 
 func _ready() -> void:
 	_apply_styles()
 	_hp_ghost_bar = UIMotion.attach_ghost_bar(hp_bar)
+	_build_collapsed_menu_button()
 	sanctuary_button.pressed.connect(func() -> void: sanctuary_requested.emit())
 	guide_button.pressed.connect(_on_guide_pressed)
 	settings_button.pressed.connect(func() -> void: settings_requested.emit())
@@ -85,6 +89,11 @@ func _apply_styles() -> void:
 	hp_label.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
 	gold_label.add_theme_color_override("font_color", UIPalette.semantic_color(&"gold"))
 	block_label.add_theme_color_override("font_color", UIPalette.semantic_color(&"block"))
+	UIDesignSystem.apply_number_font(hp_label, 10)
+	UIDesignSystem.apply_number_font(gold_label, 10)
+	UIDesignSystem.apply_number_font(block_label, 10)
+	UIDesignSystem.apply_number_font(wave_label, 10)
+	UIDesignSystem.apply_number_font(boss_label, 10)
 	_set_hp_fill(false)
 	for caption_path in [
 		"Row/StripPanel/StatsBox/TopStats/GoldGroup/GoldCaption",
@@ -126,6 +135,74 @@ func _style_secondary_nav_button(btn: Button, bg: Color, border: Color, font_col
 	btn.add_theme_color_override("font_color", font_col)
 	btn.add_theme_color_override("font_hover_color", Color.WHITE)
 	btn.add_theme_color_override("font_focus_color", UIPalette.TEXT_GOLD)
+
+
+func set_in_combat(in_combat: bool) -> void:
+	_in_combat = in_combat
+	if sanctuary_button != null:
+		sanctuary_button.visible = not in_combat
+
+
+func _build_collapsed_menu_button() -> void:
+	if guide_button == null or settings_button == null or guide_button.get_parent() == null:
+		return
+	# Collapse Guide + Settings visually into one calm Menu button (legacy buttons stay wired for tests).
+	guide_button.visible = false
+	settings_button.visible = false
+	var row := guide_button.get_parent()
+	menu_button = Button.new()
+	menu_button.name = "HudMenuButton"
+	menu_button.custom_minimum_size = Vector2(46, 48)
+	menu_button.focus_mode = Control.FOCUS_ALL
+	menu_button.add_theme_font_size_override("font_size", 10)
+	menu_button.text = "Menu"
+	menu_button.tooltip_text = "Open Guide & Codex or Settings"
+	menu_button.icon = load("res://assets/sprites/ui/icon_settings_gear.png") as Texture2D if ResourceLoader.exists("res://assets/sprites/ui/icon_settings_gear.png") else null
+	menu_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	menu_button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	_style_secondary_nav_button(menu_button, Color("#292434"), Color("#6B7282"), Color("#D6DCE6"))
+	UIDesignSystem.attach_press_feedback(menu_button)
+	menu_button.pressed.connect(_open_hud_menu_popup)
+	row.add_child(menu_button)
+
+	_menu_popup = PopupPanel.new()
+	_menu_popup.name = "HudMenuPopup"
+	_menu_popup.add_theme_stylebox_override("panel", UIDesignSystem.make_3d_pixel_box(UIPalette.BG_HUD, UIPalette.FOCUS_GOLD, 6, 6, false))
+	var pop_vb := VBoxContainer.new()
+	pop_vb.add_theme_constant_override("separation", 6)
+	var g_btn := Button.new()
+	g_btn.custom_minimum_size = Vector2(148, 44)
+	g_btn.text = "Guide & Codex"
+	g_btn.icon = load("res://assets/sprites/ui/icon_book.png") as Texture2D if ResourceLoader.exists("res://assets/sprites/ui/icon_book.png") else null
+	UIDesignSystem.style_button(g_btn, &"stone")
+	UIDesignSystem.attach_press_feedback(g_btn)
+	g_btn.pressed.connect(func() -> void:
+		_menu_popup.hide()
+		_on_guide_pressed()
+	)
+	var s_btn := Button.new()
+	s_btn.custom_minimum_size = Vector2(148, 44)
+	s_btn.text = "Settings"
+	s_btn.icon = load("res://assets/sprites/ui/icon_settings_gear.png") as Texture2D if ResourceLoader.exists("res://assets/sprites/ui/icon_settings_gear.png") else null
+	UIDesignSystem.style_button(s_btn, &"stone")
+	UIDesignSystem.attach_press_feedback(s_btn)
+	s_btn.pressed.connect(func() -> void:
+		_menu_popup.hide()
+		settings_requested.emit()
+	)
+	pop_vb.add_child(g_btn)
+	pop_vb.add_child(s_btn)
+	_menu_popup.add_child(pop_vb)
+	add_child(_menu_popup)
+
+
+func _open_hud_menu_popup() -> void:
+	if _menu_popup == null or menu_button == null:
+		return
+	var rect := menu_button.get_global_rect()
+	var px := int(maxf(6.0, rect.end.x - 164.0))
+	var py := int(rect.end.y + 4.0)
+	_menu_popup.popup(Rect2i(px, py, 164, 108))
 
 
 func _start_sanctuary_idle_glow() -> void:

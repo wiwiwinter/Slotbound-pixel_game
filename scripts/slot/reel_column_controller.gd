@@ -30,6 +30,7 @@ var _pattern_rows: Array[int] = []
 var _spin_streak_overlay: Control
 var _drum_top_shade: ColorRect
 var _drum_bottom_shade: ColorRect
+var _hold_badge: Label = null
 var _buffer_symbols: Array[SlotSymbolData] = []
 
 var _scroll_offset: float = 0.0
@@ -155,7 +156,33 @@ func _build_reel_strip_nodes() -> void:
 		_spin_streak_overlay.add_child(streak)
 
 	_apply_idle_cell_styles("none")
+	_hold_badge = Label.new()
+	_hold_badge.name = "HoldBadge"
+	_hold_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hold_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hold_badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_hold_badge.visible = false
+	UIDesignSystem.apply_number_font(_hold_badge, 10)
+	_clip_box.add_child(_hold_badge)
 	_layout_cells()
+
+
+func set_hold_badge(badge_text: String, is_enemy_lock: bool = false) -> void:
+	if _hold_badge == null:
+		return
+	if badge_text.is_empty():
+		_hold_badge.visible = false
+		return
+	_hold_badge.text = badge_text
+	_hold_badge.visible = true
+	var bg := Color("#8A1C28") if is_enemy_lock else Color("#E8A628")
+	var fg := Color("#FFF5F5") if is_enemy_lock else Color("#1C1018")
+	var brd := Color("#FF6B7A") if is_enemy_lock else Color("#FFF0A8")
+	_hold_badge.add_theme_color_override("font_color", fg)
+	_hold_badge.add_theme_stylebox_override("normal", UIPalette.make_pixel_box(bg, brd, 1, 1, 4, 1))
+	var w := maxf(44.0, _clip_box.size.x - 6.0)
+	_hold_badge.position = Vector2(3.0, 2.0)
+	_hold_badge.size = Vector2(w, 16.0)
 
 
 func setup_initial_window(

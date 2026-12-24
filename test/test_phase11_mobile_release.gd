@@ -65,15 +65,15 @@ func _run_all_tests() -> void:
 		await process_frame
 		var vp := bs.get_viewport_rect().size
 		var controls: Array[Control] = [
-			bs.top_hud.sanctuary_button,
-			bs.top_hud.guide_button,
-			bs.top_hud.settings_button,
+			bs.top_hud.menu_button,
 			bs.slot_machine_panel.lever_button,
 			bs.slot_machine_panel.spin_button,
+			bs.slot_machine_panel.wager_button,
 			bs.slot_machine_panel.reroll_button,
-			bs.slot_machine_panel.hold_buttons[0],
-			bs.slot_machine_panel.hold_buttons[1],
-			bs.slot_machine_panel.hold_buttons[2],
+			bs.slot_machine_panel.nudge_button,
+			bs.slot_machine_panel.reel_controllers[0],
+			bs.slot_machine_panel.reel_controllers[1],
+			bs.slot_machine_panel.reel_controllers[2],
 			bs.bottom_equipment_bar.slot_buttons[0],
 			bs.bottom_equipment_bar.slot_buttons[5],
 		]

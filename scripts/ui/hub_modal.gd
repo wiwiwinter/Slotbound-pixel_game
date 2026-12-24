@@ -29,6 +29,7 @@ var active_tab: HubTab = HubTab.UPGRADES
 var _item_buttons: Array[Button] = []
 var _hall_animator: CombatantAnimator
 var _relic_catalog: RelicCatalog
+var _show_maxed_upgrades: bool = false
 
 
 func _ready() -> void:
@@ -39,7 +40,19 @@ func _ready() -> void:
 	_hall_animator.bind_sprite(hall_hero_sprite)
 
 	_apply_styles()
+	if content_scroll != null:
+		content_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	if empty_history_label != null:
+		empty_history_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	UIDesignSystem.configure_touch_scroll(content_scroll)
+	if content_list != null and content_list.get_parent() == content_scroll:
+		content_scroll.remove_child(content_list)
+		var pad := MarginContainer.new()
+		pad.name = "ContentPad"
+		pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pad.add_theme_constant_override("margin_right", 14)
+		pad.add_child(content_list)
+		content_scroll.add_child(pad)
 	content_list.mouse_filter = Control.MOUSE_FILTER_PASS
 	upgrades_tab_button.pressed.connect(func() -> void: set_tab(HubTab.UPGRADES))
 	unlocks_tab_button.pressed.connect(func() -> void: set_tab(HubTab.UNLOCKS))
@@ -54,6 +67,7 @@ func _apply_styles() -> void:
 	UIDesignSystem.style_card(card_panel, UIPalette.FOCUS_GOLD, UIPalette.BG_HUD, 10, 8)
 	hub_title_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	shards_label.add_theme_color_override("font_color", UIPalette.TEXT_MANA)
+	UIDesignSystem.apply_number_font(shards_label, 12)
 	facility_hint_label.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
 	feedback_label.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
 	UIDesignSystem.style_button(save_run_button, &"stone")
@@ -133,8 +147,10 @@ func refresh_view() -> void:
 			var iid := String(def["item_id"])
 			if not _save_manager.is_equipment_unlocked(iid) and _save_manager.soul_shards >= int(def["cost"]):
 				avail_unlocks += 1
-	upgrades_tab_button.text = ("Altar (%d!)" % avail_upgs) if avail_upgs > 0 else "Altar"
-	unlocks_tab_button.text = ("Smith (%d!)" % avail_unlocks) if avail_unlocks > 0 else "Smith"
+	upgrades_tab_button.text = ("Altar • %d" % avail_upgs) if avail_upgs > 0 else "Altar"
+	upgrades_tab_button.tooltip_text = "Fortune Altar (%d affordable)" % avail_upgs if avail_upgs > 0 else "Fortune Altar"
+	unlocks_tab_button.text = ("Smith • %d" % avail_unlocks) if avail_unlocks > 0 else "Smith"
+	unlocks_tab_button.tooltip_text = "Blacksmith Vault (%d affordable)" % avail_unlocks if avail_unlocks > 0 else "Blacksmith Vault"
 
 	match active_tab:
 		HubTab.UPGRADES:
@@ -163,6 +179,35 @@ func _style_tab(btn: Button, is_active: bool) -> void:
 	UIDesignSystem.style_button(btn, &"amber" if is_active else &"stone")
 
 
+func _append_upgrade_button(def: Dictionary) -> void:
+	var uid := String(def["id"])
+	var lv := _save_manager.get_upgrade_level(uid)
+	var max_lv := int(def["max_level"])
+	var maxed := lv >= max_lv
+	var cost := _save_manager.get_upgrade_cost(uid)
+	var btn := Button.new()
+	btn.custom_minimum_size = Vector2(0, 46)
+	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn.focus_mode = Control.FOCUS_ALL
+	btn.mouse_filter = Control.MOUSE_FILTER_PASS
+	btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	btn.icon = UIDesignSystem.get_ui_icon(&"upgrade")
+	UIDesignSystem.apply_number_font(btn, 10)
+	var pips := "■".repeat(lv) + "□".repeat(maxi(0, max_lv - lv))
+	btn.text = "%s [%s] - %s\n%s" % [
+		String(def["title"]),
+		pips,
+		"MAXED" if maxed else ("%d Shards" % cost),
+		String(def["desc"]),
+	]
+	btn.disabled = maxed or _save_manager.soul_shards < cost
+	UIDesignSystem.style_button(btn, &"selected" if maxed else &"stone")
+	btn.pressed.connect(func() -> void: _on_buy_upgrade(uid))
+	content_list.add_child(btn)
+	_item_buttons.append(btn)
+
+
 func _rebuild_list() -> void:
 	for child in content_list.get_children():
 		content_list.remove_child(child)
@@ -175,33 +220,33 @@ func _rebuild_list() -> void:
 	if active_tab == HubTab.UPGRADES:
 		content_scroll.visible = true
 		empty_history_label.visible = false
+		var active_defs: Array = []
+		var maxed_defs: Array = []
 		for def in SaveManager.UPGRADE_DEFS:
-			var uid := String(def["id"])
-			var lv := _save_manager.get_upgrade_level(uid)
-			var max_lv := int(def["max_level"])
-			var maxed := lv >= max_lv
-			var cost := _save_manager.get_upgrade_cost(uid)
-			var btn := Button.new()
-			btn.custom_minimum_size = Vector2(268, 46)
-			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			btn.focus_mode = Control.FOCUS_ALL
-			btn.mouse_filter = Control.MOUSE_FILTER_PASS
-			btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			btn.icon = UIDesignSystem.get_ui_icon(&"upgrade")
-			btn.add_theme_font_size_override("font_size", 10)
-			var pips := "■".repeat(lv) + "□".repeat(maxi(0, max_lv - lv))
-			btn.text = "%s [%s] - %s\n%s" % [
-				String(def["title"]),
-				pips,
-				"MAXED" if maxed else ("%d Shards" % cost),
-				String(def["desc"]),
-			]
-			btn.disabled = maxed or _save_manager.soul_shards < cost
-			UIDesignSystem.style_button(btn, &"selected" if maxed else &"stone")
-			btn.pressed.connect(func() -> void: _on_buy_upgrade(uid))
-			content_list.add_child(btn)
-			_item_buttons.append(btn)
+			var uid_chk := String(def["id"])
+			if _save_manager.get_upgrade_level(uid_chk) >= int(def["max_level"]):
+				maxed_defs.append(def)
+			else:
+				active_defs.append(def)
+		for def in active_defs:
+			_append_upgrade_button(def)
+		if not maxed_defs.is_empty():
+			var fold_btn := Button.new()
+			fold_btn.name = "MaxedFoldButton"
+			fold_btn.custom_minimum_size = Vector2(0, 44)
+			fold_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			fold_btn.add_theme_font_size_override("font_size", 10)
+			fold_btn.text = ("%s Maxed (%d)" % ["▾" if _show_maxed_upgrades else "▸", maxed_defs.size()])
+			UIDesignSystem.style_button(fold_btn, &"stone")
+			UIDesignSystem.attach_press_feedback(fold_btn)
+			fold_btn.pressed.connect(func() -> void:
+				_show_maxed_upgrades = not _show_maxed_upgrades
+				_rebuild_list()
+			)
+			content_list.add_child(fold_btn)
+			if _show_maxed_upgrades:
+				for mdef in maxed_defs:
+					_append_upgrade_button(mdef)
 
 		# Slot Machine Cabinet Skins section at bottom of Fortune Altar
 		var skin_hdr := Label.new()
@@ -216,7 +261,7 @@ func _rebuild_list() -> void:
 			var equipped := _save_manager.selected_skin_id == sid
 			var scost := int(sdef["cost"])
 			var sbtn := Button.new()
-			sbtn.custom_minimum_size = Vector2(268, 44)
+			sbtn.custom_minimum_size = Vector2(0, 44)
 			sbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			sbtn.focus_mode = Control.FOCUS_ALL
 			sbtn.mouse_filter = Control.MOUSE_FILTER_PASS

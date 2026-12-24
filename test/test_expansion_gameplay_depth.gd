@@ -118,7 +118,7 @@ func _test_classes_heat_daily_haptics_and_ui_bounds() -> void:
 	main_node.open_settings(false)
 	await process_frame
 	main_node.settings_modal.haptics_btn.pressed.emit()
-	_assert_cond(not HapticsHelper.enabled and main_node.settings_modal.haptics_btn.text == "Vibe: Off", "Haptics toggle must disable HapticsHelper")
+	_assert_cond(not HapticsHelper.enabled and main_node.settings_modal.haptics_btn.text == "Off", "Haptics toggle must disable HapticsHelper")
 	main_node.settings_modal.haptics_btn.pressed.emit()
 	main_node.settings_modal.close_modal()
 

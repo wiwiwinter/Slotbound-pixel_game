@@ -388,6 +388,10 @@ func _apply_styles() -> void:
 	_apply_lever_button_styles()
 	charges_tag.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	status_tag.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
+	UIDesignSystem.apply_number_font(charges_tag, 11)
+	UIDesignSystem.apply_number_font(ultimate_button, 11)
+	UIDesignSystem.apply_number_font(wager_button, 11)
+	UIDesignSystem.apply_number_font(reroll_button, 11)
 	UIDesignSystem.style_button(spin_button, &"primary")
 	spin_button.add_theme_font_size_override("font_size", 12)
 	UIDesignSystem.style_button(reroll_button, &"stone")
@@ -533,6 +537,9 @@ func _on_reel_symbol_tapped(reel_idx: int, row_idx: int, _symbol: SlotSymbolData
 		var dir := 1 if row_idx == 0 else -1
 		if nudge_reel(reel_idx, dir):
 			return
+	# Tap a reel to toggle Hold (with lock badge) and show symbol info in readout.
+	if not combat_locked and current_state == ViewState.READY:
+		toggle_reel_hold(reel_idx)
 	show_symbol_tooltip(reel_idx, row_idx)
 	sfx_hooks.play_cue(&"reel_tick", 1.12)
 
@@ -1253,16 +1260,23 @@ func _set_combo_frame_highlight(mode: String) -> void:
 
 func _refresh_reel_column_borders() -> void:
 	for idx in range(reel_controllers.size()):
-		var border := UIPalette.FOCUS_GOLD if held_reels[idx] else UIPalette.BORDER_IRON_DARK
+		var is_enemy_locked := (idx == enemy_locked_reel and enemy_lock_spins_remaining > 0)
+		var border := UIPalette.TEXT_HP if is_enemy_locked else (UIPalette.FOCUS_GOLD if held_reels[idx] else UIPalette.BORDER_IRON_DARK)
 		reel_controllers[idx].add_theme_stylebox_override(
 			"panel",
 			UIPalette.make_pixel_box(UIPalette.REEL_STONE_FACE, border, 2, 0, 3, 3)
 		)
+		if is_enemy_locked:
+			reel_controllers[idx].set_hold_badge("LOCK %d" % enemy_lock_spins_remaining, true)
+		elif held_reels[idx]:
+			reel_controllers[idx].set_hold_badge("HELD", false)
+		else:
+			reel_controllers[idx].set_hold_badge("", false)
 
 
 func _update_charges_label(staged_holds: int) -> void:
 	var avail_holds := maxi(0, hold_charges - staged_holds)
-	charges_tag.text = "Hold: %d  Reroll: %d" % [avail_holds, reroll_charges]
+	charges_tag.text = "H:%d  R:%d" % [avail_holds, reroll_charges]
 
 
 func compute_held_triple_chance_percent() -> float:
@@ -1327,7 +1341,7 @@ func _refresh_manipulation_controls() -> void:
 	wager_button.text = "BET ON" if wager_armed else ("FREE BET" if free_wager_available else "Bet 10G")
 	UIDesignSystem.style_button(wager_button, &"amber" if wager_armed else (&"selected" if free_wager_available else &"stone"))
 	reroll_button.disabled = locked or reroll_charges <= 0
-	reroll_button.text = "Reroll (%d)" % reroll_charges
+	reroll_button.text = "Reroll %d" % reroll_charges
 	if nudge_button != null:
 		nudge_button.disabled = locked or nudge_charges <= 0 or last_result == null
 		nudge_button.text = ("Nudge*" if nudge_armed else "Nudge %d" % nudge_charges)
@@ -1368,7 +1382,8 @@ func set_combat_locked(locked: bool) -> void:
 func set_view_state(state: ViewState, message: String = "") -> void:
 	current_state = state
 	reel_well.visible = state == ViewState.READY
-	hold_row.visible = state == ViewState.READY
+	# Tap-a-reel replaces the dedicated HoldRow so the BattleArena gets ~48px more height.
+	hold_row.visible = false
 	_refresh_manipulation_controls()
 	match state:
 		ViewState.READY:

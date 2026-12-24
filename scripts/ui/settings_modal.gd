@@ -49,6 +49,7 @@ var _confirming_clear: bool = false
 func _ready() -> void:
 	ModalBackdrop.attach(self, "res://assets/sprites/environment/main_menu_banner_bg.png", 0.72)
 	_build_accessibility_row()
+	_rebuild_clean_switch_layout()
 	_apply_styles()
 	music_btn.pressed.connect(func() -> void: music_toggle_requested.emit())
 	sfx_btn.pressed.connect(func() -> void: sfx_toggle_requested.emit())
@@ -147,6 +148,121 @@ func _build_accessibility_row() -> void:
 	vbox.move_child(row2, row.get_index() + 1)
 
 
+func _rebuild_clean_switch_layout() -> void:
+	if card_panel == null or title_label == null:
+		return
+	var card_vbox := title_label.get_parent() as VBoxContainer
+	if card_vbox == null:
+		return
+	# Detach all functional buttons so we can place them in clean labeled switch rows.
+	var all_btns: Array[Button] = [
+		music_btn, sfx_btn, master_vol_btn,
+		speed_btn, dmg_num_btn, shake_btn, haptics_btn,
+		reduced_motion_btn, text_size_btn, lever_side_btn, colorblind_btn,
+		export_backup_btn, import_backup_btn, replay_tutorial_btn,
+		clear_save_btn, return_to_menu_btn, close_btn,
+	]
+	for b in all_btns:
+		if b != null and b.get_parent() != null:
+			b.get_parent().remove_child(b)
+	for lbl in [audio_section_label, gameplay_section_label, save_section_label, status_label]:
+		if lbl != null and lbl.get_parent() != null:
+			lbl.get_parent().remove_child(lbl)
+	# Remove old uneven row containers.
+	for child in card_vbox.get_children():
+		if child != title_label:
+			card_vbox.remove_child(child)
+			child.queue_free()
+
+	var scroll := ScrollContainer.new()
+	scroll.name = "SettingsScroll"
+	scroll.custom_minimum_size = Vector2(296, 360)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	UIDesignSystem.configure_touch_scroll(scroll)
+	var pad := MarginContainer.new()
+	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pad.add_theme_constant_override("margin_right", 14)
+	var list := VBoxContainer.new()
+	list.name = "SettingsList"
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 5)
+	pad.add_child(list)
+	scroll.add_child(pad)
+	card_vbox.add_child(scroll)
+
+	# 1. Audio
+	audio_section_label.text = "Audio"
+	list.add_child(audio_section_label)
+	_add_switch_row(list, "Music", music_btn)
+	_add_switch_row(list, "Sound effects", sfx_btn)
+	_add_switch_row(list, "Master volume", master_vol_btn)
+
+	# 2. Display
+	gameplay_section_label.text = "Display"
+	list.add_child(gameplay_section_label)
+	_add_switch_row(list, "Spin speed", speed_btn)
+	_add_switch_row(list, "Damage numbers", dmg_num_btn)
+	_add_switch_row(list, "Screen shake", shake_btn)
+	_add_switch_row(list, "Vibration", haptics_btn)
+
+	# 3. Accessibility
+	var acc_hdr := Label.new()
+	acc_hdr.add_theme_font_size_override("font_size", 10)
+	acc_hdr.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+	acc_hdr.text = "Accessibility"
+	list.add_child(acc_hdr)
+	_add_switch_row(list, "Reduced motion", reduced_motion_btn)
+	_add_switch_row(list, "Text size", text_size_btn)
+	_add_switch_row(list, "Lever side", lever_side_btn)
+	_add_switch_row(list, "Colorblind palette", colorblind_btn)
+
+	# 4. Data
+	save_section_label.text = "Data"
+	list.add_child(save_section_label)
+	var data_row := HBoxContainer.new()
+	data_row.add_theme_constant_override("separation", 6)
+	for db in [export_backup_btn, import_backup_btn, replay_tutorial_btn]:
+		if db != null:
+			db.custom_minimum_size = Vector2(0, 44)
+			db.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			data_row.add_child(db)
+	list.add_child(data_row)
+	if return_to_menu_btn != null:
+		return_to_menu_btn.custom_minimum_size = Vector2(0, 44)
+		return_to_menu_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		list.add_child(return_to_menu_btn)
+	if clear_save_btn != null:
+		clear_save_btn.custom_minimum_size = Vector2(0, 44)
+		clear_save_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		list.add_child(clear_save_btn)
+
+	if status_label != null:
+		card_vbox.add_child(status_label)
+	if close_btn != null:
+		close_btn.custom_minimum_size = Vector2(0, 44)
+		close_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card_vbox.add_child(close_btn)
+
+
+func _add_switch_row(parent_vbox: VBoxContainer, caption: String, btn: Button) -> void:
+	if parent_vbox == null or btn == null:
+		return
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	var lbl := Label.new()
+	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lbl.add_theme_font_size_override("font_size", 11)
+	lbl.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
+	lbl.text = caption
+	row.add_child(lbl)
+	btn.custom_minimum_size = Vector2(104, 44)
+	btn.size_flags_horizontal = Control.SIZE_SHRINK_END
+	UIDesignSystem.apply_number_font(btn, 11)
+	row.add_child(btn)
+	parent_vbox.add_child(row)
+
+
 func _gui_input(event: InputEvent) -> void:
 	if not visible:
 		return
@@ -166,8 +282,8 @@ func _apply_styles() -> void:
 		if btn != null:
 			UIDesignSystem.style_button(btn, &"stone")
 	UIDesignSystem.style_button(clear_save_btn, &"danger")
-	UIDesignSystem.style_button(return_to_menu_btn, &"amber")
-	UIDesignSystem.style_button(close_btn, &"primary")
+	UIDesignSystem.style_button(return_to_menu_btn, &"stone")
+	UIDesignSystem.style_button(close_btn, &"stone")
 	for btn in [music_btn, sfx_btn, master_vol_btn, speed_btn, dmg_num_btn, shake_btn, haptics_btn, reduced_motion_btn, text_size_btn, lever_side_btn, colorblind_btn, export_backup_btn, import_backup_btn, replay_tutorial_btn, clear_save_btn, return_to_menu_btn, close_btn]:
 		if btn != null:
 			UIDesignSystem.attach_press_feedback(btn)
@@ -194,21 +310,22 @@ func close_modal() -> void:
 
 
 func sync_labels(state: Dictionary) -> void:
-	music_btn.text = "Music: Off" if bool(state.get("music_muted", false)) else "Music: On"
-	sfx_btn.text = "SFX: Off" if bool(state.get("sfx_muted", false)) else "SFX: On"
-	master_vol_btn.text = "Vol: %d%%" % int(state.get("master_volume_pct", 100))
-	speed_btn.text = String(state.get("speed_label", "Speed: 1x"))
-	dmg_num_btn.text = "Dmg: On" if bool(state.get("show_damage_numbers", true)) else "Dmg: Off"
-	shake_btn.text = "Shake: Reduced" if bool(state.get("reduced_shake", false)) else "Shake: On"
-	haptics_btn.text = "Vibe: On" if bool(state.get("haptics_enabled", true)) else "Vibe: Off"
+	music_btn.text = "Off" if bool(state.get("music_muted", false)) else "On"
+	sfx_btn.text = "Off" if bool(state.get("sfx_muted", false)) else "On"
+	master_vol_btn.text = "%d%%" % int(state.get("master_volume_pct", 100))
+	var spd := String(state.get("speed_label", "Speed: 1x"))
+	speed_btn.text = spd.replace("Speed: ", "")
+	dmg_num_btn.text = "On" if bool(state.get("show_damage_numbers", true)) else "Off"
+	shake_btn.text = "Reduced" if bool(state.get("reduced_shake", false)) else "On"
+	haptics_btn.text = "On" if bool(state.get("haptics_enabled", true)) else "Off"
 	if reduced_motion_btn != null:
-		reduced_motion_btn.text = "Motion: Reduced" if bool(state.get("reduced_motion", false)) else "Motion: Full"
+		reduced_motion_btn.text = "On" if bool(state.get("reduced_motion", false)) else "Off"
 	if text_size_btn != null:
-		text_size_btn.text = "Text: Large" if bool(state.get("text_scale_large", false)) else "Text: Normal"
+		text_size_btn.text = "Large" if bool(state.get("text_scale_large", false)) else "Normal"
 	if lever_side_btn != null:
-		lever_side_btn.text = "Lever: Left" if bool(state.get("lever_on_left", false)) else "Lever: Right"
+		lever_side_btn.text = "Left" if bool(state.get("lever_on_left", false)) else "Right"
 	if colorblind_btn != null:
-		colorblind_btn.text = "Palette: %s" % UIPalette.get_colorblind_mode_name(int(state.get("colorblind_mode", 0)))
+		colorblind_btn.text = UIPalette.get_colorblind_mode_name(int(state.get("colorblind_mode", 0)))
 	var has_save := bool(state.get("has_run_save", false))
 	clear_save_btn.disabled = not has_save
 	if not has_save:

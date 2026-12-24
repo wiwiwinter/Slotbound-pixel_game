@@ -7,7 +7,7 @@ signal closed
 
 const MAP_NODE_SCENE: PackedScene = preload("res://scenes/map/map_node.tscn")
 const ROW_SPACING := 68.0
-const CANVAS_WIDTH := 312.0
+const CANVAS_WIDTH := 296.0
 const TOP_PAD := 44.0
 const BOTTOM_PAD := 48.0
 
@@ -36,6 +36,8 @@ var _scroll_tween: Tween
 var _selected_preview_id: String = ""
 var _jump_boss_button: Button = null
 var _jump_me_button: Button = null
+var _legend_toggle_button: Button = null
+var _legend_row: Control = null
 
 
 func _ready() -> void:
@@ -47,6 +49,8 @@ func _ready() -> void:
 	UIDesignSystem.style_button(close_map_button, &"stone")
 	UIDesignSystem.attach_press_feedback(close_map_button)
 	UIDesignSystem.configure_touch_scroll(map_scroll)
+	if map_scroll != null:
+		map_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	close_map_button.pressed.connect(close_map)
 	if encounter_preview != null:
 		encounter_preview.enter_requested.connect(_on_preview_enter_requested)
@@ -81,10 +85,11 @@ func _build_camera_jump_buttons() -> void:
 	_jump_boss_button = Button.new()
 	_jump_boss_button.name = "JumpBossButton"
 	_jump_boss_button.custom_minimum_size = Vector2(44, 44)
-	_jump_boss_button.add_theme_font_size_override("font_size", 10)
-	_jump_boss_button.text = "Boss"
+	_jump_boss_button.text = ""
+	_jump_boss_button.icon = UIDesignSystem.get_ui_icon(&"boss")
+	_jump_boss_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_jump_boss_button.tooltip_text = "Scroll to Floor Boss summit"
-	UIDesignSystem.style_button(_jump_boss_button, &"danger")
+	UIDesignSystem.style_button(_jump_boss_button, &"stone")
 	UIDesignSystem.attach_press_feedback(_jump_boss_button)
 	_jump_boss_button.pressed.connect(_smooth_scroll_to_boss)
 	header_row.add_child(_jump_boss_button)
@@ -93,14 +98,32 @@ func _build_camera_jump_buttons() -> void:
 	_jump_me_button = Button.new()
 	_jump_me_button.name = "JumpMeButton"
 	_jump_me_button.custom_minimum_size = Vector2(44, 44)
-	_jump_me_button.add_theme_font_size_override("font_size", 10)
-	_jump_me_button.text = "Me"
-	_jump_me_button.tooltip_text = "Scroll to your current location"
+	_jump_me_button.text = ""
+	_jump_me_button.icon = load("res://assets/sprites/ui/icon_swords.png") as Texture2D if ResourceLoader.exists("res://assets/sprites/ui/icon_swords.png") else UIDesignSystem.get_ui_icon(&"normal")
+	_jump_me_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_jump_me_button.tooltip_text = "Locate your current position"
 	UIDesignSystem.style_button(_jump_me_button, &"amber")
 	UIDesignSystem.attach_press_feedback(_jump_me_button)
 	_jump_me_button.pressed.connect(func() -> void: _smooth_scroll_to_current_row())
 	header_row.add_child(_jump_me_button)
 	header_row.move_child(_jump_me_button, close_map_button.get_index())
+
+	_legend_toggle_button = Button.new()
+	_legend_toggle_button.name = "LegendToggleButton"
+	_legend_toggle_button.custom_minimum_size = Vector2(44, 44)
+	_legend_toggle_button.text = ""
+	_legend_toggle_button.icon = load("res://assets/sprites/ui/icon_book.png") as Texture2D if ResourceLoader.exists("res://assets/sprites/ui/icon_book.png") else UIDesignSystem.get_ui_icon(&"prism")
+	_legend_toggle_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_legend_toggle_button.tooltip_text = "Show / Hide map icon legend"
+	UIDesignSystem.style_button(_legend_toggle_button, &"stone")
+	UIDesignSystem.attach_press_feedback(_legend_toggle_button)
+	_legend_toggle_button.pressed.connect(func() -> void:
+		if _legend_row != null:
+			_legend_row.visible = not _legend_row.visible
+			UIDesignSystem.style_button(_legend_toggle_button, &"selected" if _legend_row.visible else &"stone")
+	)
+	header_row.add_child(_legend_toggle_button)
+	header_row.move_child(_legend_toggle_button, close_map_button.get_index())
 
 
 func _on_preview_enter_requested(n: DungeonMapNode) -> void:
@@ -185,6 +208,8 @@ func _build_icon_legend() -> void:
 		row.add_child(item_box)
 	parent_vbox.add_child(row)
 	parent_vbox.move_child(row, legend_label.get_index() + 1)
+	_legend_row = row
+	_legend_row.visible = false
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -346,14 +371,14 @@ func _place_hero_marker() -> void:
 	_hero_marker = TextureRect.new()
 	_hero_marker.name = "HeroMapToken"
 	_hero_marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hero_marker.custom_minimum_size = Vector2(24, 24)
-	_hero_marker.size = Vector2(24, 24)
+	_hero_marker.custom_minimum_size = Vector2(36, 36)
+	_hero_marker.size = Vector2(36, 36)
 	_hero_marker.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_hero_marker.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_hero_marker.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	var p_tex := load("res://assets/sprites/characters/player_knight.png") as Texture2D
 	_hero_marker.texture = p_tex
-	var base_pos := cur_pos - Vector2(12.0, 36.0)
+	var base_pos := cur_pos - Vector2(18.0, 44.0)
 	_hero_marker.position = base_pos
 	map_canvas.add_child(_hero_marker)
 	if is_inside_tree():
@@ -481,6 +506,13 @@ class _MapPathCanvas extends Control:
 					draw_arc(bc, 36.0, 0.0, TAU, 24, Color(0.86, 0.24, 0.28, 0.45 * pulse), 2.0)
 					draw_arc(bc, 42.0, 0.0, TAU, 24, Color(0.96, 0.72, 0.26, 0.28 * pulse), 1.5)
 
+		# 2b. Soft golden glow behind current hero node for instant readability.
+		if not _map.current_node_id.is_empty() and _centers.has(_map.current_node_id):
+			var hc: Vector2 = _centers[_map.current_node_id]
+			var hpulse := 0.80 + 0.20 * sin(_anim_phase * TAU)
+			draw_circle(hc + Vector2(0.0, -24.0), 20.0, Color(0.98, 0.80, 0.34, 0.16 * hpulse))
+			draw_arc(hc + Vector2(0.0, -24.0), 18.0, 0.0, TAU, 18, Color(1.0, 0.88, 0.48, 0.40 * hpulse), 1.5)
+
 		# 3. Curved stepping-stone trails + animated marching gold light pulses (Fog-aware)
 		for nid in _map.nodes.keys():
 			var parent_node: DungeonMapNode = _map.nodes[nid]
@@ -500,13 +532,13 @@ class _MapPathCanvas extends Control:
 				var is_available_edge: bool = (String(nid) == _map.current_node_id) and child_node != null and child_node.is_selectable()
 				var is_selected_edge: bool = (String(child_id) == _selected_id) or (String(nid) == _selected_id)
 
-				var col := Color("#54465E")
+				var col := Color("#4A3D58", 0.55)
 				var dot_sz := 2.0
 				if is_visited_edge:
-					col = Color("#D89548")
-					dot_sz = 3.0
+					col = Color("#FFCE6B")
+					dot_sz = 3.5
 				elif is_available_edge:
-					col = Color("#F5B942")
+					col = Color("#FFE27A")
 					dot_sz = 3.5
 				elif is_selected_edge:
 					# R2: Selected trails glow gold instead of blue

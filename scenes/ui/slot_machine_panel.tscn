@@ -8,9 +8,9 @@
 [ext_resource type="Script" path="res://scripts/audio/sfx_hooks.gd" id="6_sfx"]
 
 [node name="SlotMachinePanel" type="PanelContainer"]
-custom_minimum_size = Vector2(0, 284)
+custom_minimum_size = Vector2(0, 232)
 offset_right = 348.0
-offset_bottom = 284.0
+offset_bottom = 232.0
 size_flags_horizontal = 3
 script = ExtResource("1_script")
 probability_config = ExtResource("4_probs")
@@ -135,6 +135,7 @@ offset_bottom = 96.0
 
 [node name="HoldRow" type="HBoxContainer" parent="CabinetVBox"]
 unique_name_in_owner = true
+visible = false
 layout_mode = 2
 theme_override_constants/separation = 6
 

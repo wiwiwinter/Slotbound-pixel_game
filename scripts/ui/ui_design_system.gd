@@ -6,6 +6,30 @@ extends RefCounted
 const FONT_BODY := 12
 const FONT_CAPTION := 11
 const FONT_FLOOR := 10
+const FONT_NUMBER_SIZE := 12
+
+static var _number_font: Font = null
+
+
+static func get_number_font() -> Font:
+	if _number_font == null:
+		if ResourceLoader.exists("res://assets/fonts/silkscreen.ttf"):
+			_number_font = load("res://assets/fonts/silkscreen.ttf") as Font
+		if _number_font == null:
+			var sf := SystemFont.new()
+			sf.font_names = PackedStringArray(["Roboto", "Segoe UI", "Arial", "sans-serif"])
+			sf.font_weight = 700
+			_number_font = sf
+	return _number_font
+
+
+static func apply_number_font(ctrl: Control, size_px: int = -1) -> void:
+	if ctrl == null:
+		return
+	ctrl.add_theme_font_override("font", get_number_font())
+	if size_px > 0:
+		# Silkscreen is slightly wider per glyph than sans-serif; keep crisp 9-10px floor so nothing clips.
+		ctrl.add_theme_font_size_override("font_size", maxi(10, size_px - 1))
 
 const RARITY_BADGES := {
 	0: "C",
@@ -118,11 +142,12 @@ static func style_button(btn: Button, variant: StringName = &"stone") -> void:
 
 	match variant:
 		&"primary":
-			norm_bg = UIPalette.ACCENT_CRIMSON
-			hov_bg = UIPalette.ACCENT_CRIMSON_HOVER
-			prs_bg = UIPalette.ACCENT_CRIMSON_PRESSED
-			border = UIPalette.FOCUS_GOLD
-			font_col = UIPalette.TEXT_ON_CRIMSON
+			# Gold = primary action everywhere.
+			norm_bg = Color("#E8A628")
+			hov_bg = Color("#F5BC42")
+			prs_bg = Color("#B57B18")
+			border = Color("#FFF0A8")
+			font_col = Color("#1C1018")
 		&"amber":
 			norm_bg = UIPalette.TAB_AMBER_ACTIVE
 			hov_bg = UIPalette.FOCUS_GOLD
@@ -130,15 +155,17 @@ static func style_button(btn: Button, variant: StringName = &"stone") -> void:
 			border = UIPalette.BORDER_IRON_DARK
 			font_col = UIPalette.TAB_AMBER_INK
 		&"selected":
-			norm_bg = UIPalette.BG_CABINET
-			hov_bg = Color("#4B3D57")
-			prs_bg = UIPalette.BG_CABINET_RECESSED
-			border = UIPalette.FOCUS_GOLD
-			font_col = UIPalette.TEXT_GOLD
+			# Selected state = filled highlight, not another gold border.
+			norm_bg = Color("#3D3254")
+			hov_bg = Color("#4D4069")
+			prs_bg = Color("#2C243D")
+			border = Color("#8E7CC3")
+			font_col = Color("#FFF4D2")
 		&"danger":
-			norm_bg = Color("#591C24")
-			hov_bg = Color("#75242E")
-			prs_bg = Color("#401218")
+			# Red = destructive actions only.
+			norm_bg = Color("#7A1E28")
+			hov_bg = Color("#962632")
+			prs_bg = Color("#54131A")
 			border = UIPalette.TEXT_HP
 			font_col = UIPalette.TEXT_ON_CRIMSON
 		_:

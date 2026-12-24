@@ -99,8 +99,8 @@ func _test_stage7_sanctuary_upgrade_badges_and_multires() -> void:
 
 	bs.open_hub()
 	await process_frame
-	_assert_cond(bs.hub_modal.upgrades_tab_button.text.contains("!"), "Sanctuary Altar tab must display affordable upgrade indicator when Shards >= cost")
-	_assert_cond(bs.hub_modal.unlocks_tab_button.text.contains("!"), "Sanctuary Smith tab must display affordable unlock indicator when Shards >= cost")
+	_assert_cond(bs.hub_modal.upgrades_tab_button.text.contains("•"), "Sanctuary Altar tab must display affordable upgrade indicator when Shards >= cost")
+	_assert_cond(bs.hub_modal.unlocks_tab_button.text.contains("•"), "Sanctuary Smith tab must display affordable unlock indicator when Shards >= cost")
 	bs.hub_modal.close_hub()
 
 	# Stage 8: Multi-resolution bounds check across mobile & tablet sizes

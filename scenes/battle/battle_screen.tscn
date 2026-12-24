@@ -93,6 +93,7 @@ layout_mode = 2
 [node name="BattleArena" parent="OuterMargin/PortraitStack" instance=ExtResource("3_arena")]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_vertical = 3
 
 [node name="SlotMachinePanel" parent="OuterMargin/PortraitStack" instance=ExtResource("4_slot")]
 unique_name_in_owner = true
@@ -142,7 +143,8 @@ grow_vertical = 2
 
 [node name="GuideCard" type="PanelContainer" parent="GuideOverlay/GuideCenter"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(316, 0)
+clip_contents = true
+custom_minimum_size = Vector2(324, 420)
 layout_mode = 2
 
 [node name="CardVBox" type="VBoxContainer" parent="GuideOverlay/GuideCenter/GuideCard"]

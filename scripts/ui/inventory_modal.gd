@@ -53,8 +53,18 @@ var _filtered_bag_indices: Array[int] = []
 func _ready() -> void:
 	ModalBackdrop.attach(self, "res://assets/sprites/environment/vault_arena_bg.png", 0.70)
 	_apply_styles()
+	# Place detail card directly under the equipped row (avoids empty gap at bottom).
+	if tooltip_panel != null and equipped_row != null and tooltip_panel.get_parent() == equipped_row.get_parent():
+		tooltip_panel.custom_minimum_size = Vector2(0, 88)
+		tooltip_panel.clip_contents = true
+		tooltip_panel.get_parent().move_child(tooltip_panel, equipped_row.get_index() + 1)
 	UIDesignSystem.configure_touch_scroll(bag_scroll)
+	if bag_scroll != null:
+		bag_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	if empty_bag_label != null:
+		empty_bag_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	if stats_scroll != null:
+		stats_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		UIDesignSystem.configure_touch_scroll(stats_scroll)
 	bag_grid.mouse_filter = Control.MOUSE_FILTER_PASS
 	_setup_equip_buttons()
@@ -74,11 +84,11 @@ func _setup_filter_buttons() -> void:
 		c.queue_free()
 	_filter_buttons.clear()
 	var filters := [
-		{"id": -1, "label": "All"},
-		{"id": ItemData.ItemCategory.WEAPON, "label": "Wpn"},
-		{"id": ItemData.ItemCategory.ARMOR, "label": "Arm"},
-		{"id": ItemData.ItemCategory.ACCESSORY, "label": "Acc"},
-		{"id": ItemData.ItemCategory.CONSUMABLE, "label": "Item"},
+		{"id": -1, "label": "All", "icon": &"", "tip": "All items"},
+		{"id": ItemData.ItemCategory.WEAPON, "label": "", "icon": &"normal", "tip": "Weapons"},
+		{"id": ItemData.ItemCategory.ARMOR, "label": "", "icon": &"rest", "tip": "Armor"},
+		{"id": ItemData.ItemCategory.ACCESSORY, "label": "", "icon": &"prism", "tip": "Accessories"},
+		{"id": ItemData.ItemCategory.CONSUMABLE, "label": "", "icon": &"heal", "tip": "Consumables"},
 	]
 	for entry in filters:
 		var fid := int(entry["id"])
@@ -87,6 +97,11 @@ func _setup_filter_buttons() -> void:
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.add_theme_font_size_override("font_size", 10)
 		btn.text = String(entry["label"])
+		btn.tooltip_text = String(entry["tip"])
+		var icon_id: StringName = entry["icon"]
+		if not icon_id.is_empty():
+			btn.icon = UIDesignSystem.get_ui_icon(icon_id)
+			btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		btn.pressed.connect(func() -> void:
 			set_category_filter(fid)
 		)
@@ -104,7 +119,9 @@ func _apply_styles() -> void:
 	UIDesignSystem.style_card(card_panel, UIPalette.FOCUS_GOLD, UIPalette.BG_HUD, 10, 8)
 	UIDesignSystem.style_recessed_box(tooltip_panel, UIPalette.BORDER_IRON_DARK, 8, 6)
 	bag_count_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+	UIDesignSystem.apply_number_font(bag_count_label, 11)
 	tooltip_stats_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+	UIDesignSystem.apply_number_font(tooltip_stats_label, 11)
 	tooltip_desc_label.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
 	if toggle_stats_button != null:
 		UIDesignSystem.style_button(toggle_stats_button, &"stone")
@@ -499,12 +516,36 @@ func _populate_item_tooltip(item: ItemData, location_note: String) -> void:
 	]
 	tooltip_title_label.add_theme_color_override("font_color", item.get_rarity_color())
 	var stat_line := item.format_stat_summary()
+	var delta_color := UIPalette.TEXT_GOLD
 	if _sel_source == SelectionSource.BACKPACK and not item.is_consumable():
 		var cmp := _format_comparison_delta(item)
 		if not cmp.is_empty():
 			stat_line += "  |  " + cmp
+			var net := _compute_net_stat_delta(item)
+			if net > 0:
+				delta_color = Color("#6AE88A")
+			elif net < 0:
+				delta_color = Color("#FF6B7A")
 	tooltip_stats_label.text = stat_line
+	tooltip_stats_label.add_theme_color_override("font_color", delta_color)
 	tooltip_desc_label.text = "%s  (%s)" % [item.description, location_note]
+
+
+func _compute_net_stat_delta(item: ItemData) -> int:
+	if _inventory == null or item == null:
+		return 0
+	var slot_idx := InventoryManager.EquipSlot.WEAPON
+	match item.category:
+		ItemData.ItemCategory.ARMOR:
+			slot_idx = InventoryManager.EquipSlot.ARMOR
+		ItemData.ItemCategory.ACCESSORY:
+			slot_idx = _preferred_accessory_slot if _preferred_accessory_slot != -1 else InventoryManager.EquipSlot.ACCESSORY_1
+		_:
+			slot_idx = InventoryManager.EquipSlot.WEAPON
+	var eq := _inventory.get_equipped_item(slot_idx)
+	if eq == null:
+		return 1
+	return (item.bonus_attack - eq.bonus_attack) + (item.bonus_defense - eq.bonus_defense) + (item.bonus_max_hp - eq.bonus_max_hp)
 
 
 func _format_comparison_delta(item: ItemData) -> String:

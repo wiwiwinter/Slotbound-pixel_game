@@ -185,6 +185,12 @@ func _apply_consumable_effects(item: ItemData) -> String:
 		parts.append("+%d Hold" % item.use_hold_charges)
 	if item.use_reroll_charges > 0:
 		parts.append("+%d Reroll" % item.use_reroll_charges)
+	if item.use_reveal_map_rows > 0:
+		parts.append("Scout +%d Row" % item.use_reveal_map_rows)
+	if item.use_clear_grid_hazards:
+		parts.append("Cleared Grid Hazards")
+	if item.use_no_skull_next_spin:
+		parts.append("No Skull Next Spin")
 
 	var detail := ", ".join(parts) if not parts.is_empty() else "Activated"
 	return "Used %s (%s)" % [item.display_name, detail]

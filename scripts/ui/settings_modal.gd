@@ -15,6 +15,7 @@ signal lever_side_toggle_requested
 signal colorblind_cycle_requested
 signal export_backup_requested
 signal import_backup_requested
+signal replay_tutorial_requested
 signal clear_run_save_requested
 signal return_to_menu_requested
 
@@ -41,6 +42,7 @@ var lever_side_btn: Button = null
 var colorblind_btn: Button = null
 var export_backup_btn: Button = null
 var import_backup_btn: Button = null
+var replay_tutorial_btn: Button = null
 var _confirming_clear: bool = false
 
 
@@ -61,6 +63,7 @@ func _ready() -> void:
 	colorblind_btn.pressed.connect(func() -> void: colorblind_cycle_requested.emit())
 	export_backup_btn.pressed.connect(func() -> void: export_backup_requested.emit())
 	import_backup_btn.pressed.connect(func() -> void: import_backup_requested.emit())
+	replay_tutorial_btn.pressed.connect(func() -> void: replay_tutorial_requested.emit())
 	clear_save_btn.pressed.connect(_on_clear_pressed)
 	return_to_menu_btn.pressed.connect(func() -> void: return_to_menu_requested.emit())
 	close_btn.pressed.connect(close_modal)
@@ -103,7 +106,7 @@ func _build_accessibility_row() -> void:
 
 	colorblind_btn = Button.new()
 	colorblind_btn.name = "ColorblindBtn"
-	colorblind_btn.custom_minimum_size = Vector2(96, 44)
+	colorblind_btn.custom_minimum_size = Vector2(72, 44)
 	colorblind_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	colorblind_btn.add_theme_font_size_override("font_size", UIDesignSystem.FONT_FLOOR)
 	colorblind_btn.text = "Palette: Default"
@@ -115,7 +118,7 @@ func _build_accessibility_row() -> void:
 
 	export_backup_btn = Button.new()
 	export_backup_btn.name = "ExportBackupBtn"
-	export_backup_btn.custom_minimum_size = Vector2(82, 44)
+	export_backup_btn.custom_minimum_size = Vector2(68, 44)
 	export_backup_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	export_backup_btn.add_theme_font_size_override("font_size", UIDesignSystem.FONT_FLOOR)
 	export_backup_btn.text = "Copy Save"
@@ -123,11 +126,20 @@ func _build_accessibility_row() -> void:
 
 	import_backup_btn = Button.new()
 	import_backup_btn.name = "ImportBackupBtn"
-	import_backup_btn.custom_minimum_size = Vector2(82, 44)
+	import_backup_btn.custom_minimum_size = Vector2(68, 44)
 	import_backup_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	import_backup_btn.add_theme_font_size_override("font_size", UIDesignSystem.FONT_FLOOR)
 	import_backup_btn.text = "Load Save"
 	row2.add_child(import_backup_btn)
+
+	replay_tutorial_btn = Button.new()
+	replay_tutorial_btn.name = "ReplayTutorialBtn"
+	replay_tutorial_btn.custom_minimum_size = Vector2(64, 44)
+	replay_tutorial_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	replay_tutorial_btn.add_theme_font_size_override("font_size", UIDesignSystem.FONT_FLOOR)
+	replay_tutorial_btn.text = "Tutorial"
+	replay_tutorial_btn.tooltip_text = "Replay the 3-step combat tutorial"
+	row2.add_child(replay_tutorial_btn)
 
 	vbox.add_child(row)
 	vbox.move_child(row, parent_row.get_index() + 1)
@@ -150,13 +162,13 @@ func _apply_styles() -> void:
 	for lbl in [audio_section_label, gameplay_section_label, save_section_label]:
 		lbl.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	status_label.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
-	for btn in [music_btn, sfx_btn, master_vol_btn, speed_btn, dmg_num_btn, shake_btn, haptics_btn, reduced_motion_btn, text_size_btn, lever_side_btn, colorblind_btn, export_backup_btn, import_backup_btn]:
+	for btn in [music_btn, sfx_btn, master_vol_btn, speed_btn, dmg_num_btn, shake_btn, haptics_btn, reduced_motion_btn, text_size_btn, lever_side_btn, colorblind_btn, export_backup_btn, import_backup_btn, replay_tutorial_btn]:
 		if btn != null:
 			UIDesignSystem.style_button(btn, &"stone")
 	UIDesignSystem.style_button(clear_save_btn, &"danger")
 	UIDesignSystem.style_button(return_to_menu_btn, &"amber")
 	UIDesignSystem.style_button(close_btn, &"primary")
-	for btn in [music_btn, sfx_btn, master_vol_btn, speed_btn, dmg_num_btn, shake_btn, haptics_btn, reduced_motion_btn, text_size_btn, lever_side_btn, colorblind_btn, export_backup_btn, import_backup_btn, clear_save_btn, return_to_menu_btn, close_btn]:
+	for btn in [music_btn, sfx_btn, master_vol_btn, speed_btn, dmg_num_btn, shake_btn, haptics_btn, reduced_motion_btn, text_size_btn, lever_side_btn, colorblind_btn, export_backup_btn, import_backup_btn, replay_tutorial_btn, clear_save_btn, return_to_menu_btn, close_btn]:
 		if btn != null:
 			UIDesignSystem.attach_press_feedback(btn)
 

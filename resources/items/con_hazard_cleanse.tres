@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/items/con_purifying_herbs.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_script")
+item_id = &"hazard_cleanse"
+display_name = "Hazard Cleanse"
+category = 3
+rarity = 0
+icon = ExtResource("2_icon")
+description = "Alchemical salt that purges all Burn, Frost, and Curse hazards from the 3x3 reel grid."
+bonus_attack = 0
+bonus_defense = 0
+bonus_max_hp = 0
+bonus_heal_power = 0
+bonus_crit_chance = 0.0
+symbol_weight_bonuses = {}
+use_clear_grid_hazards = true
+gold_value = 16

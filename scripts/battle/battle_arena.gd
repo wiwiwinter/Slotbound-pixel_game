@@ -107,10 +107,17 @@ func _ready() -> void:
 				return "Now: %s\nThen: %s" % [cur, _next_intent_preview_text]
 			return "Enemy Intent: %s" % cur
 		)
+	if enemy_sprite_slot != null:
+		enemy_sprite_slot.mouse_filter = Control.MOUSE_FILTER_STOP
+		enemy_sprite_slot.gui_input.connect(_on_enemy_sprite_slot_input)
+		LongPressHint.attach(enemy_sprite_slot, func() -> String:
+			return _format_enemy_inspect_text()
+		)
 	set_view_state(ViewState.READY)
 
 
 var _next_intent_preview_text: String = ""
+var _bound_enemy: CombatantState = null
 
 
 func _on_enemy_intent_panel_input(event: InputEvent) -> void:
@@ -120,6 +127,32 @@ func _on_enemy_intent_panel_input(event: InputEvent) -> void:
 			set_combat_banner("Intent: %s | Then: %s" % [intent_txt, _next_intent_preview_text])
 		else:
 			set_combat_banner("Enemy Intent: %s (acts after your spin)" % intent_txt)
+
+
+func _on_enemy_sprite_slot_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and (event as InputEventMouseButton).pressed:
+		HapticsHelper.tap()
+		set_combat_banner(_format_enemy_inspect_text())
+
+
+func _format_enemy_inspect_text() -> String:
+	if _bound_enemy == null:
+		return enemy_name_label.text if enemy_name_label != null else "Enemy"
+	var traits: PackedStringArray = []
+	if _bound_enemy.stats != null:
+		if _bound_enemy.stats.is_boss:
+			traits.append("Boss")
+		if _bound_enemy.stats.min_damage_threshold > 0:
+			traits.append("Armor <%d" % _bound_enemy.stats.min_damage_threshold)
+		if _bound_enemy.stats.refogs_map_on_death:
+			traits.append("Re-fogs Map")
+		if _bound_enemy.stats.behavior_id == &"vault_thief":
+			traits.append("Steals Gold")
+	var trait_str := (" [" + ", ".join(traits) + "]") if not traits.is_empty() else ""
+	var intent_txt := enemy_intent_label.text if enemy_intent_label != null else ""
+	return "%s%s | HP %d/%d Atk %d Def %d | %s" % [
+		_bound_enemy.display_name, trait_str, _bound_enemy.current_hp, _bound_enemy.max_hp, _bound_enemy.attack, _bound_enemy.defense, intent_txt
+	]
 
 
 func _init_enemy_damage_preview() -> void:
@@ -152,15 +185,14 @@ func set_enemy_damage_preview(preview_dmg: int, cur_hp: int, max_hp: int) -> voi
 	_enemy_dmg_preview.visible = true
 
 
-func show_floor_title_card(floor_num: int) -> void:
+func show_floor_title_card(floor_num: int, run_seed: int = 0) -> void:
 	if not is_inside_tree() or vfx_layer == null:
 		return
 	var existing := vfx_layer.get_node_or_null("FloorTitleCard")
 	if existing != null:
 		existing.queue_free()
-	var biome_idx := clampi(floor_num - 1, 0, UIPalette.MAP_BIOME_NAMES.size() - 1)
-	var bname := UIPalette.MAP_BIOME_NAMES[biome_idx]
-	var bmod := RunProgressionController.get_biome_modifier(floor_num)
+	var bname := String(BiomeCatalog.get_biome(floor_num).get("name", "Dungeon"))
+	var bmod := RunProgressionController.get_biome_modifier(floor_num, run_seed)
 	var card := PanelContainer.new()
 	card.name = "FloorTitleCard"
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -286,6 +318,7 @@ func configure_placeholder_combatants() -> void:
 
 
 func bind_combatants(player: CombatantState, enemy: CombatantState) -> void:
+	_bound_enemy = enemy
 	_kill_arena_tweens()
 	_reset_sprite_transforms(false)
 	_clear_active_vfx()
@@ -1199,7 +1232,7 @@ func play_boss_intro_banner(boss_name: String, floor_num: int) -> void:
 	var sub := Label.new()
 	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.add_theme_font_size_override("font_size", 8)
+	sub.add_theme_font_size_override("font_size", UIDesignSystem.FONT_FLOOR)
 	sub.add_theme_color_override("font_color", UIPalette.TEXT_HP)
 	sub.text = "FLOOR %d BOSS ENCOUNTER" % maxi(1, floor_num)
 	vbox.add_child(sub)
@@ -1254,7 +1287,7 @@ func show_relic_trigger_toast(title: String, icon_tex: Texture2D = null) -> void
 
 	var lbl := Label.new()
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lbl.add_theme_font_size_override("font_size", 9)
+	lbl.add_theme_font_size_override("font_size", UIDesignSystem.FONT_FLOOR)
 	lbl.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	lbl.text = title
 	hbox.add_child(lbl)

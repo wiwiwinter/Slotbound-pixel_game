@@ -65,6 +65,13 @@ const MAP_BIOME_PALETTES: Array[Dictionary] = [
 		"landmark": Color("#2B224D"),
 		"landmark_hi": Color("#84E0FF"),
 	},
+	{
+		"bg": Color("#140D22"),
+		"inner": Color("#1E1233"),
+		"frame": Color("#B678FF"),
+		"landmark": Color("#2F1B4A"),
+		"landmark_hi": Color("#D8A6FF"),
+	},
 ]
 const TEXT_MUTED := Color("#D4C8B4")
 const TEXT_ON_CRIMSON := Color("#FFF6E8")

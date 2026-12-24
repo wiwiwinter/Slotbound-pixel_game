@@ -33,6 +33,9 @@ enum Rarity { COMMON, UNCOMMON, RARE, EPIC, LEGENDARY }
 @export var use_cleanse_debuffs: int = 0
 @export var use_hold_charges: int = 0
 @export var use_reroll_charges: int = 0
+@export var use_reveal_map_rows: int = 0
+@export var use_clear_grid_hazards: bool = false
+@export var use_no_skull_next_spin: bool = false
 
 @export_group("Economy")
 @export var gold_value: int = 15
@@ -104,6 +107,12 @@ func format_stat_summary() -> String:
 			parts.append("+%d Hold" % use_hold_charges)
 		if use_reroll_charges > 0:
 			parts.append("+%d Reroll" % use_reroll_charges)
+		if use_reveal_map_rows > 0:
+			parts.append("Scout +%d Row" % use_reveal_map_rows)
+		if use_clear_grid_hazards:
+			parts.append("Clear Grid Hazards")
+		if use_no_skull_next_spin:
+			parts.append("No Skull Next Spin")
 		return "Use: " + (", ".join(parts) if not parts.is_empty() else "Consumable")
 
 	if bonus_attack != 0:

@@ -89,6 +89,7 @@ func _test_floor3_croupier_boss_and_mystery_events() -> void:
 
 	# Mystery Gambling Event
 	var myst_node := gen.build_encounter_of_type(EncounterNodeData.EncounterType.MYSTERY, 2, 4, 8, rng)
+	myst_node.event_variant = &"bone_dealer"
 	_assert_cond(myst_node.get_type_tag() == "Mystery", "Mystery node must report Mystery tag")
 	var player := CombatantState.new(load("res://resources/combat/player_ironclad.tres"))
 	player.add_gold(40)

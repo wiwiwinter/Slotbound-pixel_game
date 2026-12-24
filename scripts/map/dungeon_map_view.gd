@@ -7,7 +7,7 @@ signal closed
 
 const MAP_NODE_SCENE: PackedScene = preload("res://scenes/map/map_node.tscn")
 const ROW_SPACING := 68.0
-const CANVAS_WIDTH := 304.0
+const CANVAS_WIDTH := 312.0
 const TOP_PAD := 44.0
 const BOTTOM_PAD := 48.0
 
@@ -21,8 +21,14 @@ const BOTTOM_PAD := 48.0
 
 var current_map: DungeonMapData = null
 var allow_node_selection: bool = true
+var reveal_radius: int = 2
+var bonus_reveal_rows: int = 0
+var floor_fully_revealed: bool = false
+var run_seed: int = 0
 var node_views: Dictionary = {} # node_id -> MapNodeView
 var _node_centers: Dictionary = {} # node_id -> Vector2
+var _last_revealed_ids: Dictionary = {} # node_id -> true (for reveal fade animation)
+var _last_fog_floor: int = -1
 var _path_layer: Control
 var _hero_marker: TextureRect = null
 var _hero_bob_tween: Tween
@@ -35,6 +41,8 @@ var _jump_me_button: Button = null
 func _ready() -> void:
 	UIDesignSystem.style_card(map_card, UIPalette.FOCUS_GOLD, UIPalette.BG_HUD, 10, 8)
 	floor_title_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+	floor_title_label.clip_text = true
+	floor_title_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	legend_label.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
 	UIDesignSystem.style_button(close_map_button, &"stone")
 	UIDesignSystem.attach_press_feedback(close_map_button)
@@ -213,6 +221,42 @@ func refresh_map(map_data: DungeonMapData, selectable: bool = true) -> void:
 	_rebuild_visuals()
 
 
+func set_fog_modifiers(extra_rows: int = 0, reveal_all: bool = false) -> void:
+	bonus_reveal_rows = maxi(0, extra_rows)
+	floor_fully_revealed = reveal_all
+
+
+func get_effective_reveal_radius() -> int:
+	return maxi(0, reveal_radius + bonus_reveal_rows)
+
+
+func _find_node_row(node_id: String) -> int:
+	if current_map == null or node_id.is_empty():
+		return 0
+	for r in range(current_map.rows.size()):
+		var row_ids: Array = current_map.rows[r]
+		if row_ids.has(node_id):
+			return r
+	var n := current_map.get_node(node_id)
+	return n.row if n != null else 0
+
+
+func is_node_revealed(node: DungeonMapNode) -> bool:
+	if node == null or current_map == null:
+		return false
+	if floor_fully_revealed:
+		return true
+	if node.encounter_type == EncounterNodeData.EncounterType.BOSS:
+		return true
+	if node.node_id == current_map.current_node_id:
+		return true
+	if current_map.visited_node_ids.has(node.node_id):
+		return true
+	var cur_row := _find_node_row(current_map.current_node_id)
+	var node_row := _find_node_row(node.node_id)
+	return node_row <= cur_row + get_effective_reveal_radius()
+
+
 func _rebuild_visuals() -> void:
 	for nid in node_views.keys():
 		var v: Control = node_views[nid]
@@ -224,13 +268,26 @@ func _rebuild_visuals() -> void:
 	if current_map == null:
 		return
 
-	var theme_names := ["Ochre Badlands", "Ashen Crypt", "Gilded Vault", "Abyssal Vault"]
-	var tname: String = theme_names[maxi(0, current_map.floor_number - 1) % theme_names.size()]
-	floor_title_label.text = "Floor %d Map: %s" % [current_map.floor_number, tname]
+	var had_prev_fog := (_last_fog_floor == current_map.floor_number and not _last_revealed_ids.is_empty())
+	if _last_fog_floor != current_map.floor_number:
+		_last_revealed_ids.clear()
+		_last_fog_floor = current_map.floor_number
+
+	if current_map.is_side_area:
+		var sname := current_map.side_area_title if not current_map.side_area_title.is_empty() else "Hidden Vault"
+		floor_title_label.text = "F%d Side Area: %s" % [current_map.floor_number, sname]
+	else:
+		floor_title_label.text = BiomeCatalog.format_floor_header(current_map.floor_number, run_seed)
+	floor_title_label.tooltip_text = floor_title_label.text
 
 	var total_h := TOP_PAD + BOTTOM_PAD + float(maxi(1, current_map.total_rows - 1)) * ROW_SPACING
 	map_canvas.custom_minimum_size = Vector2(CANVAS_WIDTH, total_h)
 	_path_layer.custom_minimum_size = Vector2(CANVAS_WIDTH, total_h)
+
+	var revealed_map: Dictionary = {}
+	for nid_key in current_map.nodes.keys():
+		var mnode: DungeonMapNode = current_map.nodes[nid_key]
+		revealed_map[String(nid_key)] = is_node_revealed(mnode)
 
 	# Row 0 (Start) is at the bottom; Row N-1 (Boss) is at the top peak!
 	for r in range(current_map.rows.size()):
@@ -249,10 +306,16 @@ func _rebuild_visuals() -> void:
 			var center := Vector2(floorf(CANVAS_WIDTH * x_frac + wind), y_pos)
 			_node_centers[nid] = center
 
+			var is_rev := bool(revealed_map.get(nid, false))
 			var view := MAP_NODE_SCENE.instantiate() as MapNodeView
 			map_canvas.add_child(view)
-			view.bind_node(node, allow_node_selection)
+			view.bind_node(node, allow_node_selection, is_rev)
 			view.position = center - view.size * 0.5
+			if had_prev_fog and is_rev and not bool(_last_revealed_ids.get(nid, false)) and not UIMotion.reduced_motion and DisplayServer.get_name() != "headless" and is_inside_tree():
+				var target_alpha := view.modulate.a
+				view.modulate.a = 0.0
+				var rev_tw := view.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+				rev_tw.tween_property(view, "modulate:a", target_alpha, 0.25)
 			view.node_clicked.connect(func(clicked: DungeonMapNode) -> void:
 				_selected_preview_id = clicked.node_id
 				if _path_layer is _MapPathCanvas:
@@ -260,11 +323,13 @@ func _rebuild_visuals() -> void:
 				node_selected.emit(clicked)
 				if encounter_preview != null:
 					var can_go := allow_node_selection and clicked.is_selectable()
-					encounter_preview.show_node(clicked, can_go)
+					var clicked_rev := is_node_revealed(clicked)
+					encounter_preview.show_node(clicked, can_go, clicked_rev)
 			)
 			node_views[nid] = view
 
-	(_path_layer as _MapPathCanvas).set_graph(current_map, _node_centers)
+	_last_revealed_ids = revealed_map.duplicate()
+	(_path_layer as _MapPathCanvas).set_graph(current_map, _node_centers, revealed_map, floor_fully_revealed)
 	_place_hero_marker()
 
 
@@ -332,6 +397,8 @@ class _MapPathCanvas extends Control:
 	const REDRAW_INTERVAL := 1.0 / 15.0  # Throttle parchment redraws to 15 Hz (P3-3)
 	var _map: DungeonMapData = null
 	var _centers: Dictionary = {}
+	var _revealed: Dictionary = {}
+	var _floor_revealed: bool = false
 	var _selected_id: String = ""
 	var _anim_phase: float = 0.0
 	var _redraw_accum: float = 0.0
@@ -347,9 +414,11 @@ class _MapPathCanvas extends Control:
 				_redraw_accum = 0.0
 				queue_redraw()
 
-	func set_graph(m: DungeonMapData, c: Dictionary) -> void:
+	func set_graph(m: DungeonMapData, c: Dictionary, revealed_map: Dictionary = {}, floor_revealed: bool = false) -> void:
 		_map = m
 		_centers = c
+		_revealed = revealed_map
+		_floor_revealed = floor_revealed
 		queue_redraw()
 
 	func set_selected_node(nid: String) -> void:
@@ -412,14 +481,18 @@ class _MapPathCanvas extends Control:
 					draw_arc(bc, 36.0, 0.0, TAU, 24, Color(0.86, 0.24, 0.28, 0.45 * pulse), 2.0)
 					draw_arc(bc, 42.0, 0.0, TAU, 24, Color(0.96, 0.72, 0.26, 0.28 * pulse), 1.5)
 
-		# 3. Curved stepping-stone trails + animated marching gold light pulses
+		# 3. Curved stepping-stone trails + animated marching gold light pulses (Fog-aware)
 		for nid in _map.nodes.keys():
 			var parent_node: DungeonMapNode = _map.nodes[nid]
 			if not _centers.has(nid):
 				continue
+			var parent_rev := bool(_revealed.get(String(nid), true))
 			var p0: Vector2 = _centers[nid]
 			for child_id in parent_node.next_node_ids:
 				if not _centers.has(child_id):
+					continue
+				var child_rev := bool(_revealed.get(String(child_id), true))
+				if not parent_rev and not child_rev:
 					continue
 				var child_node := _map.get_node(child_id)
 				var p1: Vector2 = _centers[child_id]
@@ -440,18 +513,44 @@ class _MapPathCanvas extends Control:
 					col = Color("#FFD98A")
 					dot_sz = 3.0
 
-				_draw_curved_pixel_trail(p0, p1, col, dot_sz, is_available_edge)
+				var partial_fog := not (parent_rev and child_rev)
+				if partial_fog:
+					col.a *= 0.35
+				_draw_curved_pixel_trail(p0, p1, col, dot_sz, is_available_edge and not partial_fog)
 
-		# 4. Fog-of-War veil over unreached upper dungeon rows (above next available row)
-		var cur_n := _map.get_current_node()
-		if cur_n != null and cur_n.row + 2 < _map.rows.size():
-			var fog_row_ids: Array = _map.rows[cur_n.row + 2]
-			var fog_bottom_y := 0.0
-			for fid in fog_row_ids:
-				if _centers.has(String(fid)):
-					fog_bottom_y = maxf(fog_bottom_y, (_centers[String(fid)] as Vector2).y + 24.0)
-			if fog_bottom_y > 10.0:
-				draw_rect(Rect2(Vector2(6, 6), Vector2(size.x - 12, fog_bottom_y - 6.0)), Color(0.05, 0.04, 0.09, 0.30), true)
+		# 4. Fog-of-War shroud with soft feathered gradient over hidden rows (boss summit stays clear)
+		if not _floor_revealed:
+			var lowest_hidden_y := -1.0
+			var highest_hidden_y := 99999.0
+			for nid_fog in _map.nodes.keys():
+				if not bool(_revealed.get(String(nid_fog), true)) and _centers.has(nid_fog):
+					var ny: float = (_centers[nid_fog] as Vector2).y
+					lowest_hidden_y = maxf(lowest_hidden_y, ny)
+					highest_hidden_y = minf(highest_hidden_y, ny)
+			if lowest_hidden_y > 0.0:
+				var top_y := maxf(6.0, highest_hidden_y - 32.0)
+				var bot_y := minf(size.y - 6.0, lowest_hidden_y + 28.0)
+				if bot_y > top_y:
+					# Main fog shroud
+					draw_rect(Rect2(Vector2(6, top_y), Vector2(size.x - 12, bot_y - top_y)), Color(0.05, 0.04, 0.09, 0.44), true)
+					# Soft feathered bottom edge fading toward hero visibility
+					for f_i in range(3):
+						var strip_y := bot_y + float(f_i) * 10.0
+						var strip_a := 0.28 - float(f_i) * 0.09
+						if strip_y + 10.0 < size.y - 6.0 and strip_a > 0.0:
+							draw_rect(Rect2(Vector2(6, strip_y), Vector2(size.x - 12, 10.0)), Color(0.05, 0.04, 0.09, strip_a), true)
+					# Soft feathered top edge before the visible Boss summit
+					for t_i in range(2):
+						var t_y := top_y - float(t_i + 1) * 10.0
+						var t_a := 0.24 - float(t_i) * 0.10
+						if t_y > 6.0 and t_a > 0.0:
+							draw_rect(Rect2(Vector2(6, t_y), Vector2(size.x - 12, 10.0)), Color(0.05, 0.04, 0.09, t_a), true)
+					# Soft dark mist rings around hidden nodes for atmosphere
+					for nid_mist in _map.nodes.keys():
+						if not bool(_revealed.get(String(nid_mist), true)) and _centers.has(nid_mist):
+							var mc: Vector2 = _centers[nid_mist]
+							draw_circle(mc, 34.0, Color(0.04, 0.03, 0.08, 0.22))
+							draw_circle(mc, 22.0, Color(0.04, 0.03, 0.08, 0.18))
 
 		# R1: Selected node golden corner brackets (pulse gently, static under Reduced motion; larger frame for Boss tiles)
 		if not _selected_id.is_empty() and _centers.has(_selected_id):
@@ -484,12 +583,23 @@ class _MapPathCanvas extends Control:
 			# Ancient crypt obelisk & rune
 			draw_rect(Rect2(pos + Vector2(-5, -10), Vector2(10, 18)), col, true)
 			draw_rect(Rect2(pos + Vector2(-2, -6), Vector2(4, 4)), Color("#9B72E8", 0.55), true)
-		else:
-			# Gilded casino diamond banner
+		elif floor_idx == 2:
+			# Frozen vault crystal spire
+			draw_colored_polygon(PackedVector2Array([
+				pos + Vector2(0, -11), pos + Vector2(7, 2), pos + Vector2(3, 10), pos + Vector2(-3, 10), pos + Vector2(-7, 2)
+			]), col)
+			draw_line(pos + Vector2(0, -11), pos + Vector2(0, 8), Color("#84E0FF", 0.55), 1.5)
+		elif floor_idx == 3:
+			# Gilded crypt diamond banner
 			draw_colored_polygon(PackedVector2Array([
 				pos + Vector2(0, -10), pos + Vector2(8, 0), pos + Vector2(0, 10), pos + Vector2(-8, 0)
 			]), col)
 			draw_rect(Rect2(pos - Vector2(2, 2), Vector2(4, 4)), Color("#F5B942", 0.55), true)
+		else:
+			# Void floor obsidian monolith & violet rift eye
+			draw_rect(Rect2(pos + Vector2(-6, -10), Vector2(12, 20)), col, true)
+			draw_arc(pos, 5.0, 0.0, TAU, 12, Color("#D8A6FF", 0.65), 1.5)
+			draw_rect(Rect2(pos - Vector2(1.5, 1.5), Vector2(3, 3)), Color("#F5B942", 0.75), true)
 
 	func _draw_compass_rose(c: Vector2, col: Color) -> void:
 		draw_arc(c, 12.0, 0.0, TAU, 16, Color(col, 0.55), 1.5)

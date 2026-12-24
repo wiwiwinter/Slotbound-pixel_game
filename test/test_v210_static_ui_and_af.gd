@@ -64,7 +64,8 @@ func run_tests() -> void:
 	assert_eq(RunProgressionController.get_biome_modifier(1)["id"], &"badlands_gold", "Floor 1 biome modifier")
 	assert_eq(RunProgressionController.get_biome_modifier(2)["id"], &"crypt_bleed", "Floor 2 biome modifier")
 	assert_eq(RunProgressionController.get_biome_modifier(3)["id"], &"vault_wealth", "Floor 3 biome modifier")
-	assert_eq(RunProgressionController.get_biome_modifier(4)["id"], &"abyssal_charge", "Floor 4+ biome modifier")
+	assert_eq(RunProgressionController.get_biome_modifier(4)["id"], &"gilded_curse", "Floor 4 biome modifier")
+	assert_eq(RunProgressionController.get_biome_modifier(5)["id"], &"abyssal_charge", "Floor 5 biome modifier")
 	record_evidence("Category B -> verified all 4 Floor Biome Modifiers")
 
 	# 4. Category C: 2-Piece Equipment Set Bonuses & Relic Awakening (+)

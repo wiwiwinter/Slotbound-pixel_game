@@ -317,7 +317,7 @@ func _rebuild_list() -> void:
 		rec_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		rec_lbl.custom_minimum_size = Vector2(250, 0)
 		rec_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		rec_lbl.add_theme_font_size_override("font_size", 9)
+		rec_lbl.add_theme_font_size_override("font_size", UIDesignSystem.FONT_FLOOR)
 		rec_lbl.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
 		rec_lbl.text = "All-Time Records:\nBest Floor: F%d  |  Victories: %d  |  Best Heat: %d\nBiggest Single Hit: %d  |  Total Jackpots: %d  |  Daily Streak: %d" % [
 			int(rec.get("best_floor", 0)),
@@ -338,7 +338,7 @@ func _rebuild_list() -> void:
 		ms_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		ms_lbl.custom_minimum_size = Vector2(250, 0)
 		ms_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		ms_lbl.add_theme_font_size_override("font_size", 9)
+		ms_lbl.add_theme_font_size_override("font_size", UIDesignSystem.FONT_FLOOR)
 		ms_lbl.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 		var ms_lines: PackedStringArray = ["Milestones (%d/%d):" % [_save_manager.unlocked_achievements.size(), SaveManager.ACHIEVEMENT_DEFS.size()]]
 		for def in SaveManager.ACHIEVEMENT_DEFS:
@@ -360,7 +360,7 @@ func _rebuild_list() -> void:
 			)
 			var lbl := Label.new()
 			lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			lbl.add_theme_font_size_override("font_size", 9)
+			lbl.add_theme_font_size_override("font_size", UIDesignSystem.FONT_FLOOR)
 			lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			var tag := "[ENDLESS] " if bool(h.get("endless_mode", false)) else ("[VICTORY] " if bool(h.get("is_victory", false)) else "")
 			var best_h := int(h.get("best_hit", 0))

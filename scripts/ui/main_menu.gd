@@ -162,7 +162,7 @@ func _apply_styles() -> void:
 	class_summary_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	version_label.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
 	# M8: Clean player-facing version string synced from project.godot
-	version_label.text = "v%s" % String(ProjectSettings.get_setting("application/config/version", "2.5.0"))
+	version_label.text = "v%s" % String(ProjectSettings.get_setting("application/config/version", "2.6.0"))
 
 	play_button.icon = UIDesignSystem.get_ui_icon(&"normal")
 	select_hero_button.icon = UIDesignSystem.get_ui_icon(&"elite")
@@ -246,7 +246,12 @@ func refresh_from_save(save_manager: SaveManager) -> void:
 		var fl := int(run_data.get("floor_number", 1))
 		var st := int(run_data.get("stage_index", 1))
 		var total_st := int(run_data.get("stages_per_floor", 8))
-		continue_button.text = "Continue Run (Floor %d, Stage %d/%d)" % [fl, st, total_st]
+		var saved_cls := HeroClassData.get_class_def(String(run_data.get("class_id", run_data.get("active_class_id", cid))))
+		var hero_name := String(saved_cls.get("title", "Hero"))
+		var saved_seed := int(run_data.get("run_seed", 0))
+		var seed_part := (" | %s" % RunProgressionController.format_seed_code(saved_seed)) if saved_seed != 0 else ""
+		continue_button.text = "Continue (Floor %d, Stage %d/%d)\n%s%s" % [fl, st, total_st, hero_name, seed_part]
+		continue_button.tooltip_text = "Resume saved run on Floor %d Stage %d/%d as %s%s" % [fl, st, total_st, hero_name, seed_part]
 		UIDesignSystem.style_button(continue_button, &"primary")
 		play_button.text = "NEW RUN (Replaces Save)"
 		UIDesignSystem.style_button(play_button, &"stone")

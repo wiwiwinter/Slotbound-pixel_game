@@ -52,6 +52,7 @@ func _connect_menu_and_settings() -> void:
 	settings_modal.colorblind_cycle_requested.connect(_on_settings_cycle_colorblind)
 	settings_modal.export_backup_requested.connect(_on_settings_export_backup)
 	settings_modal.import_backup_requested.connect(_on_settings_import_backup)
+	settings_modal.replay_tutorial_requested.connect(_on_settings_replay_tutorial)
 	settings_modal.clear_run_save_requested.connect(_on_settings_clear_save)
 	settings_modal.return_to_menu_requested.connect(_on_settings_return_to_menu)
 	settings_modal.closed.connect(_on_settings_closed)
@@ -337,6 +338,17 @@ func _on_settings_import_backup() -> void:
 		settings_modal.show_status("Backup restored! Shards & unlocks synced.", true)
 	else:
 		settings_modal.show_status("Clipboard does not contain a valid SB1: backup code.", false)
+
+
+func _on_settings_replay_tutorial() -> void:
+	if main_menu.visible:
+		if battle_screen.save_manager != null:
+			battle_screen.save_manager.tutorial_completed = false
+			battle_screen.save_manager.save_meta_profile()
+		settings_modal.show_status("Tutorial reset! It will play when you enter combat.", true)
+	else:
+		settings_modal.close_modal()
+		battle_screen.replay_tutorial()
 
 
 func _on_settings_clear_save() -> void:

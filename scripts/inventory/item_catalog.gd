@@ -3,6 +3,7 @@ extends RefCounted
 
 const ALL_ITEM_PATHS := [
 	"res://resources/items/wpn_rusted_broadsword.tres",
+	"res://resources/items/wpn_iron_dagger.tres",
 	"res://resources/items/wpn_twin_fangs.tres",
 	"res://resources/items/wpn_stormblade.tres",
 	"res://resources/items/wpn_sunforged_mace.tres",
@@ -11,6 +12,7 @@ const ALL_ITEM_PATHS := [
 	"res://resources/items/wpn_excalibur_seven.tres",
 	"res://resources/items/wpn_thunderlord_scepter.tres",
 	"res://resources/items/arm_brigandine_coat.tres",
+	"res://resources/items/arm_leather_jerkin.tres",
 	"res://resources/items/arm_shadow_cloak.tres",
 	"res://resources/items/arm_gamblers_vest.tres",
 	"res://resources/items/arm_thornmail_hauberk.tres",
@@ -18,6 +20,7 @@ const ALL_ITEM_PATHS := [
 	"res://resources/items/arm_astral_mantle.tres",
 	"res://resources/items/arm_sovereign_aegis.tres",
 	"res://resources/items/acc_coin_charm.tres",
+	"res://resources/items/acc_copper_ring.tres",
 	"res://resources/items/acc_ward_signet.tres",
 	"res://resources/items/acc_lucky_horseshoe.tres",
 	"res://resources/items/acc_crimson_talisman.tres",
@@ -41,6 +44,10 @@ const ALL_ITEM_PATHS := [
 	"res://resources/items/con_void_blood_nectar.tres",
 	"res://resources/items/con_elixir_of_destiny.tres",
 	"res://resources/items/con_chrono_elixir.tres",
+	"res://resources/items/con_map_fragment.tres",
+	"res://resources/items/con_reroll_token.tres",
+	"res://resources/items/con_hazard_cleanse.tres",
+	"res://resources/items/con_lucky_coin.tres",
 ]
 
 const RARITY_ROLL_WEIGHTS := {

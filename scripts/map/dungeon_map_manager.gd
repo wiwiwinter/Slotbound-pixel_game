@@ -40,8 +40,14 @@ static func generate_floor_map(
 				enc = generator.build_encounter_of_type(
 					prep_type, map.floor_number, stage_idx, map.total_rows, rng
 				)
+			elif r == 3 and r < map.total_rows - 2 and lane == 0:
+				# Stage 4 Mid-Floor Mini-Boss landmark
+				enc = generator.build_encounter_of_type(
+					EncounterNodeData.EncounterType.ELITE, map.floor_number, stage_idx, map.total_rows, rng
+				)
+				enc.subtitle = "Mid-Floor Guardian"
 			else:
-				var et := _pick_branch_type(stage_idx, lane, used_types, rng)
+				var et := _pick_branch_type(map.floor_number, stage_idx, lane, used_types, rng)
 				used_types.append(int(et))
 				enc = generator.build_encounter_of_type(
 					et, map.floor_number, stage_idx, map.total_rows, rng
@@ -102,6 +108,108 @@ static func generate_floor_map(
 		map.visited_node_ids = [start_id]
 		_refresh_available_children(map)
 
+	return map
+
+
+static func generate_side_area_map(
+	floor_num: int,
+	rng: RandomNumberGenerator,
+	generator: DungeonGenerator
+) -> DungeonMapData:
+	var map := DungeonMapData.new()
+	map.floor_number = maxi(1, floor_num)
+	map.total_rows = 3
+	map.is_side_area = true
+	map.side_area_title = "Hidden Relic Vault"
+	map.nodes.clear()
+	map.rows.clear()
+
+	# Row 0: Vault Entrance (Normal skirmish)
+	var enc0 := generator.build_encounter_of_type(
+		EncounterNodeData.EncounterType.NORMAL, map.floor_number, 2, 3, rng
+	)
+	enc0.subtitle = "Side Vault Entrance"
+	var n0 := DungeonMapNode.new()
+	n0.node_id = "side_f%d_r0_l0" % map.floor_number
+	n0.row = 0
+	n0.lane = 0
+	n0.encounter_type = enc0.encounter_type
+	n0.title = enc0.title
+	n0.subtitle = enc0.subtitle
+	n0.encounter_data = enc0
+	n0.state = DungeonMapNode.NodeState.CURRENT
+	map.nodes[n0.node_id] = n0
+	map.rows.append([n0.node_id])
+
+	# Row 1: Branching Vault Choice (Lane 0: Elite Guardian, Lane 1: Treasure Alcove)
+	var row1_ids: Array[String] = []
+	var enc1a := generator.build_encounter_of_type(
+		EncounterNodeData.EncounterType.ELITE, map.floor_number, 3, 3, rng
+	)
+	enc1a.subtitle = "Side Vault Guardian"
+	var n1a := DungeonMapNode.new()
+	n1a.node_id = "side_f%d_r1_l0" % map.floor_number
+	n1a.row = 1
+	n1a.lane = 0
+	n1a.encounter_type = enc1a.encounter_type
+	n1a.title = enc1a.title
+	n1a.subtitle = enc1a.subtitle
+	n1a.encounter_data = enc1a
+	n1a.state = DungeonMapNode.NodeState.LOCKED
+	map.nodes[n1a.node_id] = n1a
+	row1_ids.append(n1a.node_id)
+
+	var enc1b := generator.build_encounter_of_type(
+		EncounterNodeData.EncounterType.TREASURE, map.floor_number, 3, 3, rng
+	)
+	enc1b.title = "Gilded Alcove"
+	enc1b.subtitle = "Side Vault Cache"
+	var n1b := DungeonMapNode.new()
+	n1b.node_id = "side_f%d_r1_l1" % map.floor_number
+	n1b.row = 1
+	n1b.lane = 1
+	n1b.encounter_type = enc1b.encounter_type
+	n1b.title = enc1b.title
+	n1b.subtitle = enc1b.subtitle
+	n1b.encounter_data = enc1b
+	n1b.state = DungeonMapNode.NodeState.LOCKED
+	map.nodes[n1b.node_id] = n1b
+	row1_ids.append(n1b.node_id)
+	map.rows.append(row1_ids)
+
+	# Row 2: Relic Sanctum (Guaranteed Relic Reward!)
+	var enc2 := EncounterNodeData.new()
+	enc2.floor_number = map.floor_number
+	enc2.stage_index = 3
+	enc2.total_stages = 3
+	enc2.encounter_type = EncounterNodeData.EncounterType.MYSTERY
+	enc2.event_variant = &"side_relic_sanctum"
+	enc2.title = "Relic Sanctum"
+	enc2.subtitle = "Guaranteed Relic Reward"
+	enc2.event_sprite = generator._event_sprites.get(EncounterNodeData.EncounterType.TREASURE)
+	var n2 := DungeonMapNode.new()
+	n2.node_id = "side_f%d_r2_l0" % map.floor_number
+	n2.row = 2
+	n2.lane = 0
+	n2.encounter_type = enc2.encounter_type
+	n2.title = enc2.title
+	n2.subtitle = enc2.subtitle
+	n2.encounter_data = enc2
+	n2.is_special = true
+	n2.state = DungeonMapNode.NodeState.LOCKED
+	map.nodes[n2.node_id] = n2
+	map.rows.append([n2.node_id])
+
+	# Connect Room 0 -> both Room 1 branches -> Room 2 Relic Sanctum
+	var conn: Dictionary = {}
+	_link(n0, n1a.node_id, conn)
+	_link(n0, n1b.node_id, conn)
+	_link(n1a, n2.node_id, conn)
+	_link(n1b, n2.node_id, conn)
+
+	map.current_node_id = n0.node_id
+	map.visited_node_ids = [n0.node_id]
+	_refresh_available_children(map)
 	return map
 
 
@@ -210,19 +318,25 @@ static func _lanes_for_row(row_idx: int, total_rows: int, rng: RandomNumberGener
 
 
 static func _pick_branch_type(
+	floor_num: int,
 	stage_idx: int,
 	lane: int,
 	used_types: Array[int],
 	rng: RandomNumberGenerator
 ) -> EncounterNodeData.EncounterType:
 	# Encourage distinct strategic routes across lanes (Combat / Risk / Support / Mystery).
+	# Rest nodes are weighted higher on Floor 1 and leaner on Floor 3+.
 	var pool: Array = [
 		EncounterNodeData.EncounterType.NORMAL,
 		EncounterNodeData.EncounterType.TREASURE,
 		EncounterNodeData.EncounterType.MERCHANT,
-		EncounterNodeData.EncounterType.REST,
 		EncounterNodeData.EncounterType.MYSTERY,
 	]
+	if floor_num <= 1:
+		pool.append(EncounterNodeData.EncounterType.REST)
+		pool.append(EncounterNodeData.EncounterType.REST)
+	elif floor_num == 2 or rng.randf() < 0.45:
+		pool.append(EncounterNodeData.EncounterType.REST)
 	if stage_idx >= 3:
 		pool.append(EncounterNodeData.EncounterType.ELITE)
 

@@ -48,6 +48,7 @@ var current_hp: int = 50
 var block: int = 0
 var attack: int = 7
 var defense: int = 5
+var stolen_gold: int = 0
 var heal_power: int = 6
 var crit_chance: float = 0.15
 var crit_multiplier: float = 1.5
@@ -160,6 +161,7 @@ func load_from_stats(source_stats: CombatStatsData) -> void:
 
 
 func reset_for_new_battle(keep_gold: bool = true) -> void:
+	stolen_gold = 0
 	if stats != null:
 		var saved_gold := gold if keep_gold else 0
 		load_from_stats(stats)
@@ -428,6 +430,10 @@ func apply_damage(incoming_damage: int, is_crit: bool = false, ignore_block: boo
 	var raw := maxi(0, incoming_damage)
 	if raw == 0 or not is_alive():
 		return {"incoming": 0, "blocked": 0, "hp_lost": 0, "is_crit": is_crit}
+
+	if not ignore_block and stats != null and stats.min_damage_threshold > 0 and raw < stats.min_damage_threshold:
+		damaged.emit(raw, raw, 0, is_crit)
+		return {"incoming": raw, "blocked": raw, "hp_lost": 0, "is_crit": is_crit}
 
 	var blocked := 0
 	if not ignore_block and block > 0:

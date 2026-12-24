@@ -41,6 +41,7 @@ var relic_manager: RelicManager = null
 var is_spinning: bool = false
 var combat_locked: bool = false
 var is_last_spin_reroll: bool = false
+var is_last_spin_nudge: bool = false
 var wager_armed: bool = false
 var multi_line_enabled: bool = false
 var _player_gold_cache: int = 0
@@ -50,6 +51,9 @@ var last_result: SlotSpinResult = null
 var held_reels: Array[bool] = [false, false, false]
 var hold_charges: int = 2
 var reroll_charges: int = 1
+var nudge_charges: int = 1
+var nudge_armed: bool = false
+var no_skull_next_spin: bool = false
 var last_spin_had_near_miss_tension: bool = false
 var free_wager_available: bool = false
 
@@ -63,6 +67,8 @@ var _combo_flash_tween: Tween
 var _ult_pulse_tween: Tween
 var _was_ult_ready: bool = false
 var _lever_drag_start_y: float = -1.0
+var _reel_swipe_start_y: float = -1.0
+var nudge_button: Button = null
 
 
 func _ready() -> void:
@@ -163,6 +169,9 @@ func _connect_signals() -> void:
 		)
 	if lever_animation != null:
 		lever_animation.pull_impacted.connect(_on_lever_pull_impacted)
+	if reel_well != null:
+		reel_well.gui_input.connect(_on_reel_well_gui_input)
+	_ensure_nudge_button()
 	for idx in range(hold_buttons.size()):
 		hold_buttons[idx].pressed.connect(func() -> void: toggle_reel_hold(idx))
 	for idx in range(reel_controllers.size()):
@@ -171,6 +180,43 @@ func _connect_signals() -> void:
 		rc.reel_ticked.connect(_on_reel_ticked)
 		rc.reel_stopped.connect(_on_single_reel_stopped)
 		rc.symbol_tapped.connect(_on_reel_symbol_tapped)
+
+
+func _ensure_nudge_button() -> void:
+	if nudge_button != null or reroll_button == null or reroll_button.get_parent() == null:
+		return
+	nudge_button = Button.new()
+	nudge_button.name = "NudgeButton"
+	nudge_button.custom_minimum_size = Vector2(56, 44)
+	nudge_button.add_theme_font_size_override("font_size", 10)
+	nudge_button.text = "Nudge 1"
+	nudge_button.tooltip_text = "Arm Nudge: tap top or bottom symbol of a reel to pull it onto the center line"
+	UIDesignSystem.style_button(nudge_button, &"stone")
+	UIDesignSystem.attach_press_feedback(nudge_button)
+	nudge_button.pressed.connect(toggle_nudge_mode)
+	reroll_button.get_parent().add_child(nudge_button)
+
+
+func _on_reel_well_gui_input(event: InputEvent) -> void:
+	if is_spinning or combat_locked or current_state != ViewState.READY:
+		return
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				_reel_swipe_start_y = mb.position.y
+			else:
+				if _reel_swipe_start_y >= 0.0 and (mb.position.y - _reel_swipe_start_y) >= 26.0:
+					request_spin(spin_button)
+				_reel_swipe_start_y = -1.0
+	elif event is InputEventScreenTouch:
+		var st := event as InputEventScreenTouch
+		if st.pressed:
+			_reel_swipe_start_y = st.position.y
+		else:
+			if _reel_swipe_start_y >= 0.0 and (st.position.y - _reel_swipe_start_y) >= 26.0:
+				request_spin(spin_button)
+			_reel_swipe_start_y = -1.0
 
 
 func _initialize_reels() -> void:
@@ -213,6 +259,10 @@ func show_symbol_tooltip(reel_idx: int, row_idx: int = 1) -> void:
 func _on_reel_symbol_tapped(reel_idx: int, row_idx: int, _symbol: SlotSymbolData) -> void:
 	if is_spinning:
 		return
+	if nudge_armed and nudge_charges > 0 and last_result != null:
+		var dir := 1 if row_idx == 0 else -1
+		if nudge_reel(reel_idx, dir):
+			return
 	show_symbol_tooltip(reel_idx, row_idx)
 	sfx_hooks.play_cue(&"reel_tick", 1.12)
 
@@ -398,7 +448,7 @@ var cell_hazards: Dictionary = {}  # Vector2i(col, row) -> {"kind": StringName, 
 var pattern_floor_scale: float = 1.0
 
 
-func reset_battle_charges(max_holds: int = 2, max_rerolls: int = 1) -> void:
+func reset_battle_charges(max_holds: int = 2, max_rerolls: int = 1, max_nudges: int = 1) -> void:
 	held_reels = [false, false, false]
 	clear_enemy_reel_lock()
 	clear_cell_hazards()
@@ -406,7 +456,61 @@ func reset_battle_charges(max_holds: int = 2, max_rerolls: int = 1) -> void:
 		relic_manager.reset_battle_counters()
 	hold_charges = maxi(0, max_holds)
 	reroll_charges = maxi(0, max_rerolls)
+	nudge_charges = maxi(0, max_nudges)
+	nudge_armed = false
+	no_skull_next_spin = false
+	last_result = null
+	is_last_spin_nudge = false
 	_refresh_manipulation_controls()
+
+
+func arm_no_skull_next_spin() -> void:
+	no_skull_next_spin = true
+	if readout_label != null:
+		readout_label.text = "Lucky Coin active: Next spin has NO Skulls!"
+
+
+func toggle_nudge_mode() -> void:
+	if is_spinning or combat_locked or current_state != ViewState.READY or nudge_charges <= 0 or last_result == null:
+		nudge_armed = false
+		_refresh_manipulation_controls()
+		return
+	nudge_armed = not nudge_armed
+	if readout_label != null:
+		readout_label.text = "NUDGE ARMED: Tap top/bottom cell of any reel to shift it!" if nudge_armed else "Nudge cancelled."
+	_refresh_manipulation_controls()
+
+
+func nudge_reel(reel_idx: int, direction: int) -> bool:
+	if is_spinning or combat_locked or current_state != ViewState.READY:
+		return false
+	if nudge_charges <= 0 or last_result == null or probability_config == null:
+		return false
+	if reel_idx < 0 or reel_idx >= reel_controllers.size():
+		return false
+	if reel_idx == enemy_locked_reel and enemy_lock_spins_remaining > 0:
+		return false
+
+	var rc := reel_controllers[reel_idx]
+	if rc.current_window.size() < 3:
+		return false
+	var w := rc.current_window
+	var rotated: Array[SlotSymbolData] = []
+	if direction >= 0:
+		# Nudge down: top symbol (row 0) moves onto center payline (row 1)
+		rotated = [w[2], w[0], w[1]]
+	else:
+		# Nudge up: bottom symbol (row 2) moves onto center payline (row 1)
+		rotated = [w[1], w[2], w[0]]
+
+	nudge_charges = maxi(0, nudge_charges - 1)
+	nudge_armed = false
+	is_last_spin_reroll = true  # Never double-age cell hazards on Nudge
+	is_last_spin_nudge = true
+	rc.setup_initial_window(rotated, probability_config, rng)
+	sfx_hooks.play_cue(&"reel_stop", 1.20)
+	_finalize_spin()
+	return true
 
 
 func set_cell_hazard(cell: Vector2i, kind: StringName, turns: int) -> void:
@@ -555,6 +659,7 @@ func _start_spin_sequence(source_control: Control, as_reroll: bool) -> bool:
 	_focus_restore_target = source_control if (source_control != null and source_control.has_focus()) else null
 	is_spinning = true
 	is_last_spin_reroll = as_reroll
+	is_last_spin_nudge = false
 	last_spin_had_near_miss_tension = false
 	spin_count += 1
 	_pending_windows.clear()
@@ -593,9 +698,23 @@ func _start_spin_sequence(source_control: Control, as_reroll: bool) -> bool:
 			_pending_windows.append(reel_controllers[col_idx].current_window.duplicate())
 		else:
 			var target_win := probability_config.roll_reel_window(rng, col_idx, 3)
+			if no_skull_next_spin:
+				for wi in range(target_win.size()):
+					if target_win[wi] != null and target_win[wi].symbol_id == &"skull":
+						var safe_sym := probability_config.get_symbol_by_id(&"gold")
+						for _attempt in range(6):
+							var cand := probability_config.roll_symbol(rng, col_idx)
+							if cand != null and cand.symbol_id != &"skull":
+								safe_sym = cand
+								break
+						if safe_sym != null:
+							target_win[wi] = safe_sym
 			if relic_manager != null:
 				target_win = relic_manager.manipulate_rolled_window(col_idx, target_win, probability_config, rng)
 			_pending_windows.append(target_win)
+
+	if no_skull_next_spin and not as_reroll:
+		no_skull_next_spin = false
 
 	if relic_manager != null:
 		relic_manager.manipulate_payline(_pending_windows, effective_locked, probability_config, rng)
@@ -737,7 +856,7 @@ func _finalize_spin() -> void:
 		last_result.summary_text += " (%s)" % ", ".join(relic_manager.last_spin_manipulations)
 
 	held_reels = [false, false, false]
-	if enemy_lock_spins_remaining > 0:
+	if not is_last_spin_reroll and enemy_lock_spins_remaining > 0:
 		enemy_lock_spins_remaining -= 1
 		if enemy_lock_spins_remaining <= 0:
 			enemy_locked_reel = -1
@@ -905,6 +1024,10 @@ func _refresh_manipulation_controls() -> void:
 	UIDesignSystem.style_button(wager_button, &"amber" if wager_armed else (&"selected" if free_wager_available else &"stone"))
 	reroll_button.disabled = locked or reroll_charges <= 0
 	reroll_button.text = "Reroll (%d)" % reroll_charges
+	if nudge_button != null:
+		nudge_button.disabled = locked or nudge_charges <= 0 or last_result == null
+		nudge_button.text = ("Nudge*" if nudge_armed else "Nudge %d" % nudge_charges)
+		UIDesignSystem.style_button(nudge_button, &"amber" if nudge_armed else &"stone")
 
 	for idx in range(hold_buttons.size()):
 		var btn := hold_buttons[idx]
@@ -927,6 +1050,8 @@ func _set_all_controls_disabled(disabled_flag: bool) -> void:
 	spin_button.disabled = disabled_flag
 	wager_button.disabled = disabled_flag
 	reroll_button.disabled = disabled_flag
+	if nudge_button != null:
+		nudge_button.disabled = disabled_flag
 	for btn in hold_buttons:
 		btn.disabled = disabled_flag
 

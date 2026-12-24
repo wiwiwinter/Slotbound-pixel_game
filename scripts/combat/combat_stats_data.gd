@@ -23,6 +23,8 @@ extends Resource
 @export var boss_phase2_hex_stacks: int = 2
 @export var starting_block: int = 0
 @export var starting_regen_stacks: int = 0
+@export var min_damage_threshold: int = 0
+@export var refogs_map_on_death: bool = false
 @export var min_floor: int = 1
 @export var max_floor: int = 99
 

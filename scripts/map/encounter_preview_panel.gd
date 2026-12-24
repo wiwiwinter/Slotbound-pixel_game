@@ -40,10 +40,28 @@ func _ready() -> void:
 	)
 
 
-func show_node(node: DungeonMapNode, can_enter: bool = true) -> void:
+func show_node(node: DungeonMapNode, can_enter: bool = true, revealed: bool = true) -> void:
 	current_node = node
 	if node == null:
 		visible = false
+		return
+
+	if not revealed:
+		title_label.text = "Unknown Location"
+		category_label.text = "SHROUDED IN FOG"
+		difficulty_label.text = "Difficulty: Unknown"
+		difficulty_label.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
+		rewards_label.text = "Bonus: +10% Gold if entered while fogged"
+		desc_label.text = "Thick dungeon fog hides what waits here. Advance closer or use a Map Fragment to scout ahead."
+		preview_icon.texture = UIDesignSystem.get_ui_icon(&"prism")
+		enter_button.visible = can_enter
+		enter_button.disabled = not can_enter
+		visible = true
+		UIMotion.pop_in(self)
+		if can_enter:
+			enter_button.grab_focus()
+		else:
+			back_button.grab_focus()
 		return
 
 	title_label.text = node.title

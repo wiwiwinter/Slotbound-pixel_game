@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/items/wpn_twin_fangs.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_script")
+item_id = &"iron_dagger"
+display_name = "Iron Dagger"
+category = 0
+rarity = 0
+icon = ExtResource("2_icon")
+description = "Balanced starter blade with a keen edge (+1 Atk, +4% Crit)."
+bonus_attack = 1
+bonus_defense = 0
+bonus_max_hp = 0
+bonus_heal_power = 0
+bonus_crit_chance = 0.04
+symbol_weight_bonuses = {}
+gold_value = 16

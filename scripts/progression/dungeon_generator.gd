@@ -9,6 +9,10 @@ const NORMAL_ENEMY_PATHS := [
 	"res://resources/combat/enemy_crypt_boneguard.tres",
 	"res://resources/combat/enemy_chain_jailer.tres",
 	"res://resources/combat/enemy_gilded_mimic.tres",
+	"res://resources/combat/enemy_vault_thief.tres",
+	"res://resources/combat/enemy_iron_locksmith.tres",
+	"res://resources/combat/enemy_hazard_mage.tres",
+	"res://resources/combat/enemy_armored_sentinel.tres",
 ]
 
 const ELITE_ENEMY_PATHS := [
@@ -16,6 +20,7 @@ const ELITE_ENEMY_PATHS := [
 	"res://resources/combat/enemy_gilded_reaver.tres",
 	"res://resources/combat/enemy_hexweaver_archon.tres",
 	"res://resources/combat/enemy_void_croupier.tres",
+	"res://resources/combat/enemy_fog_hunter.tres",
 ]
 
 const BOSS_ENEMY_PATHS := [
@@ -62,7 +67,12 @@ func _load_pools() -> void:
 
 
 static func compute_difficulty_multiplier(floor_num: int, stage_idx: int) -> float:
-	var floor_factor := 1.0 + float(maxi(0, floor_num - 1)) * 0.35
+	var f := maxi(1, floor_num)
+	var floor_factor := (
+		1.0 + float(f - 1) * 0.35
+		if f <= 3
+		else 1.70 + float(f - 3) * 0.22
+	)
 	var stage_factor := 1.0 + float(maxi(0, stage_idx - 1)) * 0.06
 	return floor_factor * stage_factor
 

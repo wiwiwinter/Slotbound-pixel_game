@@ -249,7 +249,7 @@ func _add_stats_cue_label() -> void:
 	cue.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cue.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cue.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	cue.add_theme_font_size_override("font_size", 8)
+	cue.add_theme_font_size_override("font_size", UIDesignSystem.FONT_FLOOR)
 	cue.add_theme_color_override("font_color", Color("#C4B38A"))
 	cue.text = "Stats ▸"
 	top_stats.add_child(cue)

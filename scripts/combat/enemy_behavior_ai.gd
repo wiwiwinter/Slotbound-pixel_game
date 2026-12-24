@@ -286,6 +286,90 @@ static func choose_intent(enemy: CombatantState, turn_idx: int, player: Combatan
 					it["corrupt_turns"] = 2
 					return it
 
+		&"vault_thief":
+			match step:
+				0:
+					var d := maxi(2, atk - 1)
+					var it := _intent(&"pickpocket", "Pickpocket", d, 1, 0, &"", 0, "Next: Steal %d (-6G)" % d)
+					it["steal_gold"] = 6
+					return it
+				1:
+					var d := maxi(3, roundi(float(atk) * 0.58))
+					return _intent(&"quick_slash", "Quick Slash", d, 2, 0, &"", 0, "Next: Slash %dx2" % d)
+				_:
+					var blk := maxi(2, def)
+					var it := _intent(&"snatch_dash", "Snatch", atk, 1, blk, &"", 0, "Next: Snatch %d (-8G)" % atk)
+					it["steal_gold"] = 8
+					return it
+
+		&"iron_locksmith":
+			match step:
+				0:
+					var d := maxi(2, atk - 1)
+					var it := _intent(&"tumbler_lock", "Tumbler Lock", d, 1, 0, &"", 0, "Next: Lock R2 (2T) %d" % d)
+					it["lock_reel"] = 1
+					it["lock_reel_spins"] = 2
+					return it
+				1:
+					var blk := def + 3
+					return _intent(&"keyblade_jab", "Keyblade", atk, 1, blk, &"", 0, "Next: Jab %d +%dB" % [atk, blk])
+				_:
+					var d := roundi(float(atk) * 1.30)
+					var it := _intent(&"deadbolt_slam", "Deadbolt", d, 1, 0, &"", 0, "Next: Lock R1 (2T) %d" % d)
+					it["lock_reel"] = 0
+					it["lock_reel_spins"] = 2
+					return it
+
+		&"hazard_mage":
+			match step:
+				0:
+					var d := maxi(2, atk - 1)
+					var it := _intent(&"ember_hex", "Ember Hex", d, 1, 0, &"", 0, "Next: Burn Cell %d" % d)
+					it["corrupt_cell"] = &"burn"
+					it["corrupt_turns"] = 2
+					return it
+				1:
+					var d := maxi(2, atk - 1)
+					var it := _intent(&"rime_bolt", "Rime Bolt", d, 1, 0, &"", 0, "Next: Frost Cell %d" % d)
+					it["corrupt_cell"] = &"frost"
+					it["corrupt_turns"] = 2
+					return it
+				_:
+					var d := atk + 2
+					var it := _intent(&"searing_nova", "Searing Nova", d, 1, def, &"", 0, "Next: Nova %d +Burn" % d)
+					it["corrupt_cell"] = &"burn"
+					it["corrupt_turns"] = 3
+					return it
+
+		&"armored_sentinel":
+			match step:
+				0:
+					var d := maxi(2, atk - 2)
+					var blk := def + 6
+					return _intent(&"tower_shield", "Tower Shield", d, 1, blk, &"", 0, "Next: Shield %d +%dB" % [d, blk])
+				1:
+					var d := atk + 1
+					return _intent(&"heavy_mace", "Heavy Mace", d, 1, 0, &"", 0, "Next: Mace %d" % d)
+				_:
+					var d := atk + maxi(2, def)
+					return _intent(&"fortress_slam", "Fortress Slam", d, 1, 0, &"weakened", 2, "Next: Slam %d +2 WKN" % d)
+
+		&"fog_hunter":
+			match step:
+				0:
+					var d := maxi(4, roundi(float(atk) * 0.65))
+					return _intent(&"mist_ambush", "Mist Ambush", d, 2, 0, &"bleed", 2, "Next: Ambush %dx2 +BLD" % d)
+				1:
+					var d := maxi(3, atk - 1)
+					var blk := def + 5
+					var it := _intent(&"shroud_step", "Shroud Step", d, 1, blk, &"", 0, "Next: Shroud %d +Curse" % d)
+					it["corrupt_cell"] = &"curse"
+					it["corrupt_turns"] = 2
+					return it
+				_:
+					var d := roundi(float(atk) * 1.40)
+					return _intent(&"shadow_rend", "Shadow Rend", d, 1, 0, &"vulnerable", 2, "Next: Rend %d +2 VLN" % d)
+
 	# Default skirmisher pattern (Dune Raider)
 	match step:
 		0:
@@ -324,6 +408,7 @@ static func _intent(
 		"lock_reel": -1,
 		"lock_reel_spins": 0,
 		"steal_block": 0,
+		"steal_gold": 0,
 		"corrupt_cell": &"",
 		"corrupt_turns": 0,
 		"display": display,

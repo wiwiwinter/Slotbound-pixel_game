@@ -683,7 +683,7 @@ func _rebuild_stats_panel() -> void:
 	var cpassive := Label.new()
 	cpassive.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cpassive.text = String(cdef.get("passive_desc", cdef.get("tagline", "")))
-	cpassive.add_theme_font_size_override("font_size", 9)
+	cpassive.add_theme_font_size_override("font_size", UIDesignSystem.FONT_FLOOR)
 	cpassive.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
 	cpassive.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	binfo.add_child(cpassive)
@@ -723,7 +723,7 @@ func _rebuild_stats_panel() -> void:
 	var badges := _player_state.format_status_badges()
 	var st_lbl := Label.new()
 	st_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	st_lbl.add_theme_font_size_override("font_size", 9)
+	st_lbl.add_theme_font_size_override("font_size", UIDesignSystem.FONT_FLOOR)
 	st_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	st_lbl.text = "Statuses: %s" % (badges if not badges.is_empty() else "None active")
 	st_lbl.add_theme_color_override("font_color", UIPalette.TEXT_GOLD if not badges.is_empty() else UIPalette.TEXT_MUTED)
@@ -732,7 +732,7 @@ func _rebuild_stats_panel() -> void:
 	var syn_txt := _relic_manager.format_synergies_summary() if _relic_manager != null else ""
 	var syn_lbl := Label.new()
 	syn_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	syn_lbl.add_theme_font_size_override("font_size", 9)
+	syn_lbl.add_theme_font_size_override("font_size", UIDesignSystem.FONT_FLOOR)
 	syn_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	syn_lbl.text = syn_txt if not syn_txt.is_empty() else "Synergies: None active yet"
 	syn_lbl.add_theme_color_override("font_color", UIPalette.TEXT_MANA if not syn_txt.is_empty() else UIPalette.TEXT_MUTED)
@@ -742,7 +742,7 @@ func _rebuild_stats_panel() -> void:
 	if not up_syms_txt.is_empty():
 		var sym_lv_lbl := Label.new()
 		sym_lv_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		sym_lv_lbl.add_theme_font_size_override("font_size", 9)
+		sym_lv_lbl.add_theme_font_size_override("font_size", UIDesignSystem.FONT_FLOOR)
 		sym_lv_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		sym_lv_lbl.text = "Upgraded Reels: " + up_syms_txt
 		sym_lv_lbl.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
@@ -796,7 +796,7 @@ func _rebuild_stats_panel() -> void:
 			var lbl := Label.new()
 			lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			lbl.add_theme_font_size_override("font_size", 9)
+			lbl.add_theme_font_size_override("font_size", UIDesignSystem.FONT_FLOOR)
 			lbl.text = "%s\n%.1f%%%s" % [sym.display_name.left(6), pct, "+" if boosted else ""]
 			lbl.add_theme_color_override("font_color", UIPalette.TEXT_GOLD if boosted else UIPalette.TEXT_PRIMARY)
 			ch.add_child(lbl)
@@ -817,7 +817,7 @@ func _make_stat_tile(caption: String, value_text: String, val_color: Color) -> P
 	cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cap.text = caption
-	cap.add_theme_font_size_override("font_size", 9)
+	cap.add_theme_font_size_override("font_size", UIDesignSystem.FONT_FLOOR)
 	cap.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
 	hbox.add_child(cap)
 

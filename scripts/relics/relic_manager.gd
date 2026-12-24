@@ -186,6 +186,14 @@ func _has_potion_or_heart_gear() -> bool:
 var _battle_spin_counter: int = 0
 
 
+func get_map_reveal_radius_bonus() -> int:
+	var total := 0
+	for rel in collected_relics:
+		if rel != null and rel.map_reveal_radius_bonus > 0:
+			total += rel.map_reveal_radius_bonus
+	return total
+
+
 func reset_battle_counters() -> void:
 	_battle_spin_counter = 0
 

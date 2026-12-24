@@ -115,18 +115,18 @@ func notify_spin_started() -> void:
 		phase = BattlePhase.PLAYER_SPINNING
 
 
-func resolve_reroll_spin(spin_result: SlotSpinResult) -> void:
+func resolve_reroll_spin(spin_result: SlotSpinResult, is_nudge: bool = false) -> void:
 	if phase == BattlePhase.VICTORY or phase == BattlePhase.DEFEAT:
 		return
 
-	if relic_manager != null and relic_manager.get_reroll_block_bonus() > 0:
+	if not is_nudge and relic_manager != null and relic_manager.get_reroll_block_bonus() > 0:
 		player_state.add_block(relic_manager.get_reroll_block_bonus())
 		_block_stale = false
 
 	var player_report := SlotCombatResolver.resolve_player_spin(
 		spin_result, player_state, enemy_state, rng, relic_manager
 	)
-	player_report.combat_log_line = "[Reroll] " + player_report.combat_log_line
+	player_report.combat_log_line = ("[Nudge] " if is_nudge else "[Reroll] ") + player_report.combat_log_line
 	total_damage_dealt += player_report.enemy_hp_lost
 	gold_earned_this_battle += player_report.player_gold_gained
 
@@ -275,6 +275,11 @@ func _build_enemy_intent(turn_idx: int) -> Dictionary:
 
 
 func _build_battle_summary(is_victory: bool) -> Dictionary:
+	if is_victory and enemy_state != null and enemy_state.stolen_gold > 0 and player_state != null:
+		var recovered := enemy_state.stolen_gold
+		enemy_state.stolen_gold = 0
+		player_state.add_gold(recovered)
+		gold_earned_this_battle += recovered
 	return {
 		"is_victory": is_victory,
 		"turns": turn_number,

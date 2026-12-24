@@ -4,6 +4,7 @@ class_name MapNodeView
 signal node_clicked(map_node: DungeonMapNode)
 
 var map_node: DungeonMapNode = null
+var is_revealed: bool = true
 var _pulse_tween: Tween
 var _tag_label: Label
 
@@ -32,8 +33,9 @@ func _ready() -> void:
 	add_child(_tag_label)
 
 
-func bind_node(node: DungeonMapNode, allow_selection: bool = true) -> void:
+func bind_node(node: DungeonMapNode, allow_selection: bool = true, revealed: bool = true) -> void:
 	map_node = node
+	is_revealed = revealed
 	if _pulse_tween != null and _pulse_tween.is_valid():
 		_pulse_tween.kill()
 	scale = Vector2.ONE
@@ -48,15 +50,30 @@ func bind_node(node: DungeonMapNode, allow_selection: bool = true) -> void:
 	size = sz
 	pivot_offset = sz * 0.5
 
-	icon = _icon_for_type(node.encounter_type)
-	text = ""
-	tooltip_text = "%s (%s)\n%s" % [node.title, _type_name(node.encounter_type), node.subtitle]
-
 	# Allow tapping ANY node to inspect its encounter details & plan your route;
 	# actual entry is still gated by allow_selection and node.is_selectable().
 	disabled = false
 	var can_click := allow_selection and node.is_selectable()
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if (can_click or node.state != DungeonMapNode.NodeState.COMPLETED) else Control.CURSOR_ARROW
+
+	if not revealed:
+		icon = UIDesignSystem.get_ui_icon(&"prism")
+		text = ""
+		tooltip_text = "Unknown\nAdvance closer to scout this location."
+		var fog_bg := Color("#231D2D") if can_click else Color("#181320")
+		var fog_border := Color("#8B7D9E") if can_click else Color("#433952")
+		var fog_box := UIPalette.make_pixel_box(fog_bg, fog_border, 2 if can_click else 1, 2, 4, 4)
+		var fog_hov := UIPalette.make_pixel_box(fog_bg.lightened(0.12), Color("#A696BA"), 2, 2, 4, 4)
+		add_theme_stylebox_override("normal", fog_box)
+		add_theme_stylebox_override("hover", fog_hov)
+		add_theme_stylebox_override("disabled", fog_box)
+		modulate = Color(0.68, 0.66, 0.76, 0.88) if can_click else Color(0.56, 0.54, 0.64, 0.78)
+		_set_tag("NEXT" if can_click else "?", Color("#B6A8CC") if can_click else UIPalette.TEXT_MUTED)
+		return
+
+	icon = _icon_for_type(node.encounter_type)
+	text = ""
+	tooltip_text = "%s (%s)\n%s" % [node.title, _type_name(node.encounter_type), node.subtitle]
 
 	match node.state:
 		DungeonMapNode.NodeState.COMPLETED:

@@ -171,6 +171,92 @@ static func build_options(
 			})
 			return opts
 
+		&"cartographer":
+			var chart_cost := 18 + (f - 1) * 5
+			var opts: Array[Dictionary] = [
+				{
+					"id": &"cartographer_chart",
+					"label": "Buy Full Floor Chart (%dG): Reveal entire floor & +1 Luck" % chart_cost,
+					"kind": &"reveal_floor_map",
+					"luck_gain": 1,
+					"cost": chart_cost,
+				},
+			]
+			var frag := catalog.get_item(&"map_fragment") if catalog != null else null
+			if frag != null:
+				opts.append({
+					"id": &"cartographer_fragment",
+					"label": "Take Torn Chart: [Common] Map Fragment (+1 Scout Row)",
+					"kind": &"item_drop",
+					"item": frag,
+					"cost": 0,
+				})
+			opts.append({
+				"id": &"cartographer_sketch",
+				"label": "Sketch Safe Route (+10 Gold)",
+				"kind": &"gold",
+				"amount": 10,
+				"cost": 0,
+			})
+			return opts
+
+		&"hidden_vault":
+			return [
+				{
+					"id": &"vault_enter",
+					"label": "Enter Hidden Vault (3-Room Side Area -> Guaranteed Relic!)",
+					"kind": &"enter_side_area",
+					"cost": 0,
+				},
+				{
+					"id": &"vault_threshold",
+					"label": "Loot the Threshold (+15 Gold)",
+					"kind": &"gold",
+					"amount": 15,
+					"cost": 0,
+				},
+				{
+					"id": &"vault_rest",
+					"label": "Catch Your Breath (Heal +14 HP)",
+					"kind": &"heal",
+					"amount": 14,
+					"cost": 0,
+				},
+			]
+
+		&"side_relic_sanctum":
+			var opts: Array[Dictionary] = []
+			if relic_mgr != null:
+				var owned := relic_mgr.get_owned_relic_ids()
+				var r1 := relic_mgr.catalog.roll_unowned_relic(use_rng, owned, ItemData.Rarity.UNCOMMON)
+				if r1 != null:
+					opts.append({
+						"id": &"sanctum_relic_1",
+						"label": "Claim Relic: [%s] %s" % [r1.get_rarity_name(), r1.display_name],
+						"kind": &"relic_drop",
+						"relic": r1,
+						"cost": 0,
+					})
+					var owned2 := owned.duplicate()
+					owned2.append(r1.relic_id)
+					var r2 := relic_mgr.catalog.roll_unowned_relic(use_rng, owned2, ItemData.Rarity.RARE)
+					if r2 != null:
+						opts.append({
+							"id": &"sanctum_relic_2",
+							"label": "Claim Relic: [%s] %s" % [r2.get_rarity_name(), r2.display_name],
+							"kind": &"relic_drop",
+							"relic": r2,
+							"cost": 0,
+						})
+			opts.append({
+				"id": &"sanctum_gold",
+				"label": "Vault Tribute (+45 Gold & Heal +16 HP)",
+				"kind": &"mystery_cashout",
+				"amount": 45,
+				"cost": 0,
+			})
+			return opts
+
 		_:
 			var ante := maxi(10, roundi(float(player.gold) * 0.5)) if player != null else 10
 			var opts: Array[Dictionary] = [
@@ -275,4 +361,13 @@ static func apply_effect(
 			if prob_config != null:
 				prob_config.add_weight_modifier(&"skull", -2.0)
 			return "Gathered Rune Dust: +%dG and -2 Skull weight." % dust_g
+		&"reveal_floor_map":
+			var luck_add := int(option.get("luck_gain", 1))
+			if luck_add > 0:
+				player.luck += luck_add
+				if prob_config != null:
+					prob_config.set_luck_points(player.luck)
+				if relic_mgr != null:
+					relic_mgr.notify_external_luck_or_stat_change()
+			return "Cartographer's Chart: Entire floor fog lifted (+%d Luck)!" % luck_add
 	return ""

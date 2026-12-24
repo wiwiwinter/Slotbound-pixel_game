@@ -62,6 +62,8 @@ var _consumable_confirm_icon: TextureRect = null
 var _consumable_confirm_title: Label = null
 var _consumable_confirm_stats: Label = null
 var _consumable_confirm_desc: Label = null
+var copy_seed_button: Button = null
+var _last_run_seed_code: String = ""
 var consumable_confirm_use_button: Button = null
 var consumable_confirm_cancel_button: Button = null
 var bestiary_scroll: ScrollContainer = null
@@ -201,7 +203,7 @@ func _ready() -> void:
 	progression_controller.run_started.connect(_on_run_started)
 	progression_controller.floor_started.connect(func(fl: int) -> void:
 		if battle_arena != null and DisplayServer.get_name() != "headless":
-			battle_arena.show_floor_title_card(fl)
+			battle_arena.show_floor_title_card(fl, progression_controller.run_seed)
 	)
 	progression_controller.map_updated.connect(_on_progression_map_updated)
 	progression_controller.high_low_minigame_requested.connect(_on_high_low_minigame_requested)
@@ -353,7 +355,7 @@ func _build_consumable_confirm_modal() -> void:
 
 	var prompt_lbl := Label.new()
 	prompt_lbl.text = "Use Consumable?"
-	prompt_lbl.add_theme_font_size_override("font_size", 9)
+	prompt_lbl.add_theme_font_size_override("font_size", UIDesignSystem.FONT_FLOOR)
 	prompt_lbl.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
 	title_box.add_child(prompt_lbl)
 
@@ -369,7 +371,7 @@ func _build_consumable_confirm_modal() -> void:
 	vbox.add_child(_consumable_confirm_stats)
 
 	_consumable_confirm_desc = Label.new()
-	_consumable_confirm_desc.add_theme_font_size_override("font_size", 9)
+	_consumable_confirm_desc.add_theme_font_size_override("font_size", UIDesignSystem.FONT_FLOOR)
 	_consumable_confirm_desc.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
 	_consumable_confirm_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vbox.add_child(_consumable_confirm_desc)
@@ -451,6 +453,12 @@ func _on_item_consumed(item: ItemData, summary_text: String) -> void:
 			slot_machine_panel.grant_bonus_holds(item.use_hold_charges)
 		if item.use_reroll_charges > 0:
 			slot_machine_panel.grant_bonus_rerolls(item.use_reroll_charges)
+		if item.use_reveal_map_rows > 0 and progression_controller != null:
+			progression_controller.grant_floor_map_reveal_rows(item.use_reveal_map_rows)
+		if item.use_clear_grid_hazards:
+			slot_machine_panel.clear_cell_hazards()
+		if item.use_no_skull_next_spin:
+			slot_machine_panel.arm_no_skull_next_spin()
 	slot_machine_panel.sfx_hooks.play_cue(&"potion_gulp")
 	battle_arena.set_combat_banner(summary_text)
 	_sync_hud_and_arena()
@@ -764,7 +772,7 @@ func _on_slot_reroll_started() -> void:
 
 func _on_slot_spin_completed(result: SlotSpinResult) -> void:
 	if slot_machine_panel.is_last_spin_reroll:
-		combat_controller.resolve_reroll_spin(result)
+		combat_controller.resolve_reroll_spin(result, slot_machine_panel.is_last_spin_nudge)
 	else:
 		combat_controller.resolve_spin_turn(result)
 
@@ -814,6 +822,7 @@ func _on_encounter_activated(encounter: EncounterNodeData) -> void:
 		choice_buttons_box.visible = false
 		slot_machine_panel.set_combat_locked(false)
 		combat_controller.start_encounter_battle(encounter.enemy_stats)
+		_apply_opening_biome_and_affix_rules(encounter)
 		if encounter.encounter_type == EncounterNodeData.EncounterType.BOSS:
 			slot_machine_panel.sfx_hooks.play_cue(&"boss_roar")
 			battle_arena.play_boss_intro_banner(encounter.title, encounter.floor_number)
@@ -831,6 +840,44 @@ func _on_encounter_activated(encounter: EncounterNodeData) -> void:
 		_sync_hud_only()
 
 
+func _apply_opening_biome_and_affix_rules(encounter: EncounterNodeData) -> void:
+	if encounter == null or slot_machine_panel == null:
+		return
+	var f := maxi(1, encounter.floor_number)
+	var b := BiomeCatalog.get_biome(f)
+	var seed_val := progression_controller.run_seed if progression_controller != null else 0
+	var emod := BiomeCatalog.get_endless_modifier(f, seed_val)
+
+	# 1. Hazard-interacting Elite affixes
+	match encounter.affix_id:
+		&"smoldering":
+			slot_machine_panel.corrupt_random_cell(&"burn", 2)
+		&"glacial":
+			slot_machine_panel.corrupt_random_cell(&"frost", 2)
+		&"shrouded":
+			slot_machine_panel.corrupt_random_cell(&"curse", 2)
+
+	# 2. Biome hazard bias (Floors 2-5: Elite/Boss or even stages open with biome hazard)
+	var bias: StringName = b.get("hazard_bias", &"")
+	if not bias.is_empty() and (encounter.encounter_type != EncounterNodeData.EncounterType.NORMAL or encounter.stage_index % 2 == 0):
+		slot_machine_panel.corrupt_random_cell(bias, 2)
+
+	# 3. Floor 5 Void Floor & Floor 6+ Void Shackle: 1 reel locked for 1 spin at combat start
+	var lock_opening := bool(b.get("opening_reel_lock", false)) or bool(emod.get("opening_reel_lock", false))
+	if lock_opening:
+		var reel_idx := encounter.stage_index % 3
+		slot_machine_panel.lock_reel_for_spins(reel_idx, 1)
+
+	# 4. Floor 6+ seeded endless modifier hazards / opening enemy block
+	if not emod.is_empty():
+		var e_haz: StringName = emod.get("hazard_kind", &"")
+		if not e_haz.is_empty():
+			slot_machine_panel.corrupt_random_cell(e_haz, 2)
+		var e_blk := int(emod.get("opening_enemy_block", 0))
+		if e_blk > 0 and combat_controller != null and combat_controller.enemy_state != null:
+			combat_controller.enemy_state.add_block(e_blk)
+
+
 func _on_modal_choices_ready(
 	step: int,
 	title: String,
@@ -844,6 +891,8 @@ func _on_modal_choices_ready(
 	outcome_body_label.text = body
 
 	restart_battle_button.visible = false
+	if copy_seed_button != null:
+		copy_seed_button.visible = false
 	choice_buttons_box.visible = true
 
 	var first_focus_btn: Button = null
@@ -872,6 +921,7 @@ func _on_modal_choices_ready(
 		first_focus_btn.grab_focus()
 
 	if step == RunProgressionController.RunStep.PATH_SELECTION and progression_controller.current_map != null and progression_controller.stage_index > 1:
+		_sync_map_fog_state()
 		dungeon_map_view.open_map(progression_controller.current_map, true, false)
 
 	if step == RunProgressionController.RunStep.REWARD_SELECTION:
@@ -924,15 +974,33 @@ func _apply_reward_rarity_border(btn: Button, label_text: String) -> void:
 	btn.add_theme_color_override("font_color", accent.lightened(0.25))
 
 
+func _sync_map_fog_state() -> void:
+	if progression_controller == null:
+		return
+	var eff := progression_controller.get_effective_reveal_radius()
+	var all_rev := progression_controller.floor_map_revealed
+	if dungeon_map_view != null:
+		dungeon_map_view.run_seed = progression_controller.run_seed
+		dungeon_map_view.reveal_radius = eff
+		dungeon_map_view.set_fog_modifiers(0, all_rev)
+
+
 func open_full_map(selectable: bool = false) -> void:
 	if progression_controller == null or progression_controller.current_map == null:
 		return
+	_sync_map_fog_state()
 	dungeon_map_view.open_map(progression_controller.current_map, selectable, not selectable)
 
 
 func _on_progression_map_updated(map_data: DungeonMapData) -> void:
+	_sync_map_fog_state()
 	if compact_map_view != null:
-		compact_map_view.bind_map(map_data)
+		var rad := progression_controller.get_effective_reveal_radius() if progression_controller != null else 2
+		var all_rev := progression_controller.floor_map_revealed if progression_controller != null else false
+		var rseed := progression_controller.run_seed if progression_controller != null else 0
+		compact_map_view.bind_map(map_data, rad, all_rev, rseed)
+	if dungeon_map_view != null and dungeon_map_view.visible:
+		dungeon_map_view.refresh_map(map_data, dungeon_map_view.allow_node_selection)
 
 
 func _on_map_encounter_entered(map_node: DungeonMapNode) -> void:
@@ -971,6 +1039,33 @@ func _on_progression_choice_pressed(option_index: int) -> void:
 		slot_machine_panel.spin_button.grab_focus()
 
 
+func _ensure_copy_seed_button() -> void:
+	if copy_seed_button != null or restart_battle_button == null or restart_battle_button.get_parent() == null:
+		return
+	copy_seed_button = Button.new()
+	copy_seed_button.name = "CopySeedButton"
+	copy_seed_button.custom_minimum_size = Vector2(0, 44)
+	copy_seed_button.add_theme_font_size_override("font_size", 11)
+	copy_seed_button.visible = false
+	UIDesignSystem.style_button(copy_seed_button, &"stone")
+	UIDesignSystem.attach_press_feedback(copy_seed_button)
+	copy_seed_button.pressed.connect(func() -> void:
+		if not _last_run_seed_code.is_empty():
+			if DisplayServer.get_name() != "headless":
+				DisplayServer.clipboard_set(_last_run_seed_code)
+			copy_seed_button.text = "Seed Copied! (%s)" % _last_run_seed_code
+	)
+	restart_battle_button.get_parent().add_child(copy_seed_button)
+
+
+func replay_tutorial() -> void:
+	if save_manager != null:
+		save_manager.tutorial_completed = false
+		save_manager.save_meta_profile()
+	if _tutorial_ctrl != null:
+		_tutorial_ctrl.start_tutorial()
+
+
 func _on_run_defeated(summary: Dictionary) -> void:
 	slot_machine_panel.set_combat_locked(true)
 	_sync_hud_and_arena()
@@ -980,10 +1075,14 @@ func _on_run_defeated(summary: Dictionary) -> void:
 		"panel",
 		UIPalette.make_pixel_box(UIPalette.BG_HUD, UIPalette.ACCENT_CRIMSON, 2, 0, 10, 10)
 	)
+	var seed_val := progression_controller.run_seed if progression_controller != null else 0
+	_last_run_seed_code = RunProgressionController.format_seed_code(seed_val) if seed_val != 0 else ""
+	var seed_display := _last_run_seed_code if not _last_run_seed_code.is_empty() else "Random"
+	var relic_cnt := relic_manager.collected_relics.size() if relic_manager != null else 0
 	outcome_title_label.text = "Defeat (Endless)" if bool(summary.get("endless_mode", false)) else "Defeat"
 	outcome_title_label.add_theme_color_override("font_color", UIPalette.TEXT_HP)
 	outcome_body_label.text = (
-		"Fell on Floor %d, Stage %d/%d (Turn %d).\nEncounters Cleared: %d  |  Gold: %dG\n%s\nEarned +%d Soul Shards (Total: %d)"
+		"Fell on Floor %d, Stage %d/%d (Turn %d).\nEncounters: %d  |  Gold: %dG  |  Relics: %d\nSeed: %s\n%s\nEarned +%d Soul Shards (Total: %d)"
 		% [
 			int(summary.get("floor_number", 1)),
 			int(summary.get("stage_index", 1)),
@@ -991,6 +1090,8 @@ func _on_run_defeated(summary: Dictionary) -> void:
 			int(summary.get("turns", 1)),
 			int(summary.get("encounters_cleared", 0)),
 			combat_controller.player_state.gold if combat_controller.player_state != null else 0,
+			relic_cnt,
+			seed_display,
 			RunStats.format_summary_lines(summary),
 			int(summary.get("shards_earned", 0)),
 			save_manager.soul_shards if save_manager != null else 0,
@@ -999,6 +1100,10 @@ func _on_run_defeated(summary: Dictionary) -> void:
 	choice_buttons_box.visible = false
 	restart_battle_button.visible = true
 	restart_battle_button.text = "Start New Run"
+	_ensure_copy_seed_button()
+	if copy_seed_button != null:
+		copy_seed_button.text = "Copy Seed (%s)" % _last_run_seed_code
+		copy_seed_button.visible = not _last_run_seed_code.is_empty()
 	battle_arena.set_combat_banner("Run Ended on Floor %d" % int(summary.get("floor_number", 1)))
 	outcome_overlay.visible = true
 	UIMotion.pop_in(outcome_card)
@@ -1010,15 +1115,21 @@ func _on_run_victory(summary: Dictionary) -> void:
 	_sync_hud_and_arena()
 	slot_machine_panel.sfx_hooks.play_cue(&"battle_victory")
 
+	var seed_val := progression_controller.run_seed if progression_controller != null else 0
+	_last_run_seed_code = RunProgressionController.format_seed_code(seed_val) if seed_val != 0 else ""
+	var seed_display := _last_run_seed_code if not _last_run_seed_code.is_empty() else "Random"
+	var relic_cnt := relic_manager.collected_relics.size() if relic_manager != null else 0
 	UIDesignSystem.style_card(outcome_card, UIPalette.FOCUS_GOLD, UIPalette.BG_HUD, 10, 10)
 	outcome_title_label.text = "RUN VICTORY!"
 	outcome_title_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	outcome_body_label.text = (
-		"Conquered Floor %d and broke the House!\nEncounters Cleared: %d  |  Gold: %dG\n%s\nEarned +%d Soul Shards (Total: %d)"
+		"Conquered Floor %d and broke the House!\nEncounters: %d  |  Gold: %dG  |  Relics: %d\nSeed: %s\n%s\nEarned +%d Soul Shards (Total: %d)"
 		% [
 			int(summary.get("floor_number", 3)),
 			int(summary.get("encounters_cleared", 0)),
 			int(summary.get("gold", 0)),
+			relic_cnt,
+			seed_display,
 			RunStats.format_summary_lines(summary),
 			int(summary.get("shards_earned", 0)),
 			save_manager.soul_shards if save_manager != null else 0,
@@ -1027,6 +1138,10 @@ func _on_run_victory(summary: Dictionary) -> void:
 	choice_buttons_box.visible = false
 	restart_battle_button.visible = true
 	restart_battle_button.text = "Start New Run"
+	_ensure_copy_seed_button()
+	if copy_seed_button != null:
+		copy_seed_button.text = "Copy Seed (%s)" % _last_run_seed_code
+		copy_seed_button.visible = not _last_run_seed_code.is_empty()
 	battle_arena.set_combat_banner("Victory! The Croupier Lich defeated!")
 	outcome_overlay.visible = true
 	UIMotion.pop_in(outcome_card)
@@ -1106,10 +1221,10 @@ func _on_round_resolved(
 	)
 	if combat_controller.player_state != null and combat_controller.player_state.is_alive():
 		combat_controller.player_state.add_ultimate_charge(1)
-		# Floor Biome Modifiers (Category B #9)
+		# Floor Biome Modifiers (Category B #9) - use base biome rule_id so Endless Floor 6+ keeps biome bonuses
 		if progression_enabled and progression_controller != null:
-			var bmod := RunProgressionController.get_biome_modifier(progression_controller.floor_number)
-			match bmod["id"]:
+			var base_rule_id: StringName = BiomeCatalog.get_biome(progression_controller.floor_number).get("rule_id", &"")
+			match base_rule_id:
 				&"badlands_gold":
 					if spin != null and spin.is_winning_spin:
 						combat_controller.player_state.add_gold(2)

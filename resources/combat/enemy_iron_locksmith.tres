@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="CombatStatsData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/combat_stats_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/enemy_chain_jailer.png" id="2_sprite"]
+
+[resource]
+script = ExtResource("1_script")
+unit_id = &"iron_locksmith"
+display_name = "Iron Locksmith"
+max_hp = 46
+base_attack = 7
+base_defense = 5
+base_heal_power = 0
+crit_chance = 0.08
+crit_multiplier = 1.5
+starting_luck = 0
+sprite = ExtResource("2_sprite")
+behavior_id = &"iron_locksmith"
+is_boss = false
+min_floor = 2
+max_floor = 99
+gold_bounty_min = 13
+gold_bounty_max = 17
+preferred_loot_ids = Array[StringName]([&"loaded_gauntlets", &"loaded_token", &"ward_signet"])
+preferred_reward_symbol = &"shield"
+relic_drop_chance = 0.22

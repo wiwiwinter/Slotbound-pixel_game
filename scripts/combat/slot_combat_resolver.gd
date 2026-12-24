@@ -519,6 +519,7 @@ static func resolve_enemy_intent(
 	var lock_reel: int = int(intent.get("lock_reel", -1))
 	var lock_reel_spins: int = int(intent.get("lock_reel_spins", 0))
 	var steal_block: int = int(intent.get("steal_block", 0))
+	var steal_gold: int = int(intent.get("steal_gold", 0))
 	var corrupt_kind: StringName = intent.get("corrupt_cell", &"")
 	var corrupt_turns: int = int(intent.get("corrupt_turns", 0))
 	var move_name: String = String(intent.get("label", "Strike"))
@@ -604,6 +605,13 @@ static func resolve_enemy_intent(
 		player.block = maxi(0, player.block - stolen)
 		enemy.add_block(stolen)
 		parts.append("Stole %d Blk" % stolen)
+
+	if steal_gold > 0 and player.is_alive() and enemy.is_alive() and player.gold > 0:
+		var taken := mini(steal_gold, player.gold)
+		player.gold = maxi(0, player.gold - taken)
+		player.gold_changed.emit(player.gold)
+		enemy.stolen_gold += taken
+		parts.append("Stole %dG" % taken)
 
 	if not corrupt_kind.is_empty() and corrupt_turns > 0 and player.is_alive() and enemy.is_alive():
 		report.corrupt_cell_kind = corrupt_kind

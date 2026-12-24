@@ -1,0 +1,190 @@
+extends SceneTree
+
+var _passed: int = 0
+var _failed: int = 0
+
+
+func _check(cond: bool, msg: String) -> void:
+	if cond:
+		_passed += 1
+	else:
+		_failed += 1
+		printerr("[FAIL] ", msg)
+
+
+func _init() -> void:
+	call_deferred("_run")
+
+
+func _run() -> void:
+	print("=== SLOTBOUND v2.6.0 Fog of War Test Suite ===")
+	_test_fog_visibility_and_preview()
+	_test_save_resume_and_seed_invariance()
+	_test_reduced_motion_reveal()
+	_test_gameplay_hooks()
+
+	print("=== Fog of War Tests: %d passed, %d failed ===" % [_passed, _failed])
+	quit(0 if _failed == 0 else 1)
+
+
+func _make_map(seed_val: int) -> DungeonMapData:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_val
+	var gen := DungeonGenerator.new()
+	return DungeonMapManager.generate_floor_map(1, 8, rng, gen, false)
+
+
+func _test_fog_visibility_and_preview() -> void:
+	var scene := load("res://scenes/map/dungeon_map.tscn") as PackedScene
+	var view := scene.instantiate() as DungeonMapView
+	root.add_child(view)
+
+	var map_data := _make_map(4242)
+	view.open_map(map_data, true, true)
+
+	# Row 0 (current), Row 1, Row 2 revealed; Rows 3..6 hidden; Row 7 (Boss) always revealed.
+	for r in range(map_data.rows.size()):
+		for nid in map_data.rows[r]:
+			var node := map_data.get_node(String(nid))
+			var nv: MapNodeView = view.node_views.get(String(nid))
+			_check(nv != null, "MapNodeView exists for %s" % String(nid))
+			if r <= 2 or r == map_data.rows.size() - 1:
+				_check(view.is_node_revealed(node), "Row %d node %s must be revealed" % [r, String(nid)])
+				if nv != null:
+					_check(nv.is_revealed, "MapNodeView for row %d must be revealed" % r)
+			else:
+				_check(not view.is_node_revealed(node), "Row %d node %s must be hidden in fog" % [r, String(nid)])
+				if nv != null:
+					_check(not nv.is_revealed, "MapNodeView for row %d must be hidden" % r)
+					_check(nv.tooltip_text.begins_with("Unknown"), "Hidden node tooltip must say Unknown")
+
+	# Tapping a hidden node shows Unknown preview and still allows entry if can_enter is true.
+	var hidden_id := String(map_data.rows[4][0])
+	var hidden_node := map_data.get_node(hidden_id)
+	view.encounter_preview.show_node(hidden_node, false, false)
+	_check(view.encounter_preview.title_label.text == "Unknown Location", "Hidden preview title must be Unknown Location")
+	_check(view.encounter_preview.category_label.text == "SHROUDED IN FOG", "Hidden preview category must say SHROUDED IN FOG")
+	_check(not view.encounter_preview.enter_button.visible, "Non-selectable hidden node hides Enter button")
+
+	view.encounter_preview.show_node(hidden_node, true, false)
+	_check(view.encounter_preview.enter_button.visible and not view.encounter_preview.enter_button.disabled, "Selectable hidden node still allows walking in")
+
+	view.queue_free()
+
+
+func _test_save_resume_and_seed_invariance() -> void:
+	# Same seed generates identical map structure & node ids.
+	var m1 := _make_map(77777)
+	var m2 := _make_map(77777)
+	_check(m1.rows == m2.rows, "Seeded map rows are invariant with Fog of War")
+	_check(m1.nodes.size() == m2.nodes.size(), "Seeded map node count is invariant")
+
+	# Advance mid-floor, serialize, deserialize, and confirm fog matches restored position.
+	var next_avail := m1.get_available_nodes()
+	_check(not next_avail.is_empty(), "Row 1 has available node")
+	DungeonMapManager.advance_to_node(m1, next_avail[0].node_id)
+	var next_avail2 := m1.get_available_nodes()
+	if not next_avail2.is_empty():
+		DungeonMapManager.advance_to_node(m1, next_avail2[0].node_id)
+
+	var saved := m1.to_dict()
+	var restored := DungeonMapData.from_dict(saved)
+
+	var scene := load("res://scenes/map/dungeon_map.tscn") as PackedScene
+	var view := scene.instantiate() as DungeonMapView
+	root.add_child(view)
+	view.open_map(restored, true, true)
+
+	# Now at row 2 -> rows 0..4 revealed, row 5..6 hidden, boss row 7 revealed.
+	var row4_node := restored.get_node(String(restored.rows[4][0]))
+	var row5_node := restored.get_node(String(restored.rows[5][0]))
+	var boss_node := restored.get_node(String(restored.rows[7][0]))
+	_check(view.is_node_revealed(row4_node), "Restored mid-floor row 4 must be revealed")
+	_check(not view.is_node_revealed(row5_node), "Restored mid-floor row 5 must stay fogged")
+	_check(view.is_node_revealed(boss_node), "Restored mid-floor boss must stay revealed")
+
+	view.queue_free()
+
+
+func _test_reduced_motion_reveal() -> void:
+	var prev_rm := UIMotion.reduced_motion
+	UIMotion.reduced_motion = true
+
+	var scene := load("res://scenes/map/dungeon_map.tscn") as PackedScene
+	var view := scene.instantiate() as DungeonMapView
+	root.add_child(view)
+	var m := _make_map(1357)
+	view.open_map(m, true, true)
+
+	var avail := m.get_available_nodes()
+	DungeonMapManager.advance_to_node(m, avail[0].node_id)
+	view.refresh_map(m, true)
+	var row3_node := m.get_node(String(m.rows[3][0]))
+	var nv3: MapNodeView = view.node_views.get(row3_node.node_id)
+	_check(view.is_node_revealed(row3_node), "Moving to row 1 reveals row 3")
+	_check(nv3 != null and nv3.is_revealed and nv3.modulate.a > 0.5, "Reduced motion reveals node immediately without zero-alpha fade")
+
+	UIMotion.reduced_motion = prev_rm
+	view.queue_free()
+
+
+func _test_gameplay_hooks() -> void:
+	# 1. Scout's Lantern relic (+1 reveal radius)
+	var rcat := RelicCatalog.new()
+	var lantern := rcat.get_relic(&"scouts_lantern")
+	_check(lantern != null, "RelicCatalog contains scouts_lantern")
+	_check(lantern != null and lantern.map_reveal_radius_bonus == 1, "Scout's Lantern grants +1 reveal radius")
+
+	var rm := RelicManager.new()
+	root.add_child(rm)
+	rm.add_relic(lantern)
+	_check(rm.get_map_reveal_radius_bonus() == 1, "RelicManager sums map_reveal_radius_bonus == 1")
+
+	# 2. Map Fragment consumable (+1 reveal row)
+	var icat := ItemCatalog.new()
+	var frag := icat.get_item(&"map_fragment")
+	_check(frag != null, "ItemCatalog contains map_fragment")
+	_check(frag != null and frag.use_reveal_map_rows == 1, "Map Fragment has use_reveal_map_rows == 1")
+	_check(frag != null and frag.format_stat_summary().contains("Scout +1 Row"), "Map Fragment summary mentions Scout +1 Row")
+
+	# 3. Cartographer Mystery Event
+	_check(EncounterNodeData.MYSTERY_VARIANTS.has(&"cartographer"), "MYSTERY_VARIANTS includes cartographer")
+	var enc := EncounterNodeData.new()
+	enc.encounter_type = EncounterNodeData.EncounterType.MYSTERY
+	enc.event_variant = &"cartographer"
+	enc.floor_number = 1
+	var player := CombatantState.new()
+	player.max_hp = 50
+	player.current_hp = 50
+	player.gold = 50
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 99
+	var opts := MysteryEventCatalog.build_options(enc, player, icat, rng, rm)
+	_check(opts.size() == 3, "Cartographer event offers 3 options (got %d)" % opts.size())
+	_check(StringName(opts[0].get("kind", &"")) == &"reveal_floor_map", "Cartographer option 0 is reveal_floor_map")
+
+	# 4. RunProgressionController fog helpers + Unknown Path +10% Gold bonus
+	var prog := RunProgressionController.new()
+	root.add_child(prog)
+	prog.bind_relic_manager(rm)
+	prog.current_map = _make_map(8888)
+	_check(prog.get_effective_reveal_radius() == 3, "Effective reveal radius = 2 base + 1 Scout's Lantern == 3")
+	prog.grant_floor_map_reveal_rows(1)
+	_check(prog.get_effective_reveal_radius() == 4, "Map Fragment adds +1 reveal row (effective == 4)")
+	prog.reveal_entire_floor_map()
+	var row6_node := prog.current_map.get_node(String(prog.current_map.rows[6][0]))
+	_check(prog.is_map_node_revealed(row6_node), "reveal_entire_floor_map reveals row 6")
+
+	# Test +10% gold bonus when entering a fogged node (simulate radius 0).
+	prog.floor_map_revealed = false
+	prog.floor_bonus_reveal_rows = 0
+	prog.base_reveal_radius = 0
+	rm.reset_for_new_run()
+	var child_node := prog.current_map.get_available_nodes()[0]
+	child_node.encounter_data.gold_reward = 20
+	_check(not prog.is_map_node_revealed(child_node), "Child node is fogged when effective radius is 0")
+	prog.select_map_node(child_node.node_id, player)
+	_check(child_node.encounter_data.gold_reward == 22, "Entering a fogged node grants +10%% gold (20 -> 22, got %d)" % child_node.encounter_data.gold_reward)
+
+	prog.queue_free()
+	rm.queue_free()

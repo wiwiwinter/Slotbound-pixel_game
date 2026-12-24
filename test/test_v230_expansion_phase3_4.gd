@@ -121,17 +121,17 @@ func _test_g3_enemy_locked_reel() -> void:
 
 func _test_phase3_content_catalogs() -> void:
 	var rcat := RelicCatalog.new()
-	_check(rcat.get_all_relics().size() == 15, "Phase 3: RelicCatalog has 15 relics (got %d)" % rcat.get_all_relics().size())
+	_check(rcat.get_all_relics().size() >= 15, "Phase 3: RelicCatalog has at least 15 relics (got %d)" % rcat.get_all_relics().size())
 	for rel in rcat.get_all_relics():
 		_check(rel.icon != null and not rel.description.is_empty(), "Phase 3: Relic %s has icon & desc" % String(rel.relic_id))
 
 	var icat := ItemCatalog.new()
-	_check(icat.get_all_items().size() == 39, "Phase 3: ItemCatalog has 39 items (got %d)" % icat.get_all_items().size())
+	_check(icat.get_all_items().size() >= 39, "Phase 3: ItemCatalog has at least 39 items (got %d)" % icat.get_all_items().size())
 	for req_id in [&"loaded_gauntlets", &"clover_signet", &"chrono_elixir"]:
 		var it := icat.get_item(req_id)
 		_check(it != null and it.icon != null, "Phase 3: Item %s loaded with icon" % String(req_id))
 
-	_check(CodexData.BESTIARY_ENTRIES.size() == 15, "Phase 3: Bestiary has 15 entries")
+	_check(CodexData.BESTIARY_ENTRIES.size() >= 15, "Phase 3: Bestiary has at least 15 entries")
 
 
 func _test_phase3_new_enemies_and_events() -> void:

@@ -1,8 +1,8 @@
-# SLOTBOUND Android Release Checklist (`v2.5.0`, Version Code `14`)
+# SLOTBOUND Android Release Checklist (`v2.6.0`, Version Code `15`)
 
 ## 1. Project & Export Configuration
 - **App ID:** `com.slotbound.roguelike`
-- **Version:** `2.5.0` (`version/code = 14`) - sync `project.godot` and `export_presets.cfg` using `tools/bump_version.ps1`.
+- **Version:** `2.6.0` (`version/code = 15`) - sync `project.godot` and `export_presets.cfg` using `tools/bump_version.ps1`.
 - **Android SDK:** Release AAB preset (`use_gradle_build=true`) targets `min_sdk = 24`, `target_sdk = 36` (Google Play requirement since Aug 31, 2026). Debug APK preset uses the prebuilt Godot template (`use_gradle_build=false`) with `permissions/vibrate=true`.
 - **Architectures:** `arm64-v8a` + `armeabi-v7a`.
 - **Permissions:** `permissions/vibrate=true` enabled for `HapticsHelper`.
@@ -13,7 +13,7 @@
 ## 2. Build & 16 KB Page-Size Verification
 ```powershell
 # Bump version across project.godot and export_presets.cfg
-powershell -ExecutionPolicy Bypass -File tools/bump_version.ps1 -VersionName "2.5.0" -VersionCode 14
+powershell -ExecutionPolicy Bypass -File tools/bump_version.ps1 -VersionName "2.6.0" -VersionCode 15
 
 # Export Debug APK
 godot --headless --path . --export-debug "Android Debug APK" build/android/slotbound-debug.apk

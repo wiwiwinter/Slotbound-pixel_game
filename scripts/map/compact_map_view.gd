@@ -8,6 +8,9 @@ signal expand_map_requested
 @onready var expand_hint: Label = %CompactExpandHint
 
 var _current_map: DungeonMapData = null
+var _reveal_radius: int = 2
+var _floor_revealed: bool = false
+var _run_seed: int = 0
 
 
 func _ready() -> void:
@@ -25,9 +28,23 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 
 
-func bind_map(map_data: DungeonMapData) -> void:
+func bind_map(map_data: DungeonMapData, reveal_radius: int = 2, floor_revealed: bool = false, seed_val: int = 0) -> void:
 	_current_map = map_data
+	_reveal_radius = maxi(0, reveal_radius)
+	_floor_revealed = floor_revealed
+	_run_seed = seed_val
 	_rebuild_strip()
+
+
+func _find_current_row() -> int:
+	if _current_map == null:
+		return 0
+	for r in range(_current_map.rows.size()):
+		var row_ids: Array = _current_map.rows[r]
+		if row_ids.has(_current_map.current_node_id):
+			return r
+	var cur := _current_map.get_current_node()
+	return cur.row if cur != null else 0
 
 
 func _rebuild_strip() -> void:
@@ -39,11 +56,11 @@ func _rebuild_strip() -> void:
 		floor_tag.text = "F1 Map"
 		return
 
-	floor_tag.text = "F%d" % _current_map.floor_number
-	var bmod := RunProgressionController.get_biome_modifier(_current_map.floor_number)
+	floor_tag.text = "SIDE" if _current_map.is_side_area else ("F%d" % _current_map.floor_number)
+	var bmod := RunProgressionController.get_biome_modifier(_current_map.floor_number, _run_seed)
 	tooltip_text = "Floor %d - %s: %s (Tap for full 2D Map)" % [_current_map.floor_number, String(bmod["title"]), String(bmod["desc"])]
 	var cur := _current_map.get_current_node()
-	var cur_row := cur.row if cur != null else 0
+	var cur_row := _find_current_row()
 
 	for r in range(_current_map.total_rows):
 		if r > 0:
@@ -60,6 +77,7 @@ func _rebuild_strip() -> void:
 		var is_cur := r == cur_row
 		var is_done := r < cur_row
 		var is_next := r == cur_row + 1
+		var is_fogged := (not _floor_revealed) and (not is_boss) and (r > cur_row + _reveal_radius)
 
 		var bg := Color("#1E1826")
 		var border := Color("#4B3F57")
@@ -69,7 +87,7 @@ func _rebuild_strip() -> void:
 		elif is_done:
 			bg = Color("#2C2434")
 			border = Color("#8C7654")
-		elif is_next:
+		elif is_next and not is_fogged:
 			bg = Color("#3A2E46")
 			border = UIPalette.TEXT_GOLD
 		elif is_boss:
@@ -83,8 +101,10 @@ func _rebuild_strip() -> void:
 		ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		ic.texture = _pick_row_icon(r, is_boss, is_cur, cur)
-		if is_done:
+		ic.texture = UIDesignSystem.get_ui_icon(&"prism") if is_fogged else _pick_row_icon(r, is_boss, is_cur, cur)
+		if is_fogged:
+			ic.modulate = Color(0.55, 0.52, 0.62, 0.65)
+		elif is_done:
 			ic.modulate = Color(0.75, 0.72, 0.68, 0.75)
 		elif not is_cur and not is_next and not is_boss:
 			ic.modulate = Color(0.65, 0.65, 0.70, 0.75)

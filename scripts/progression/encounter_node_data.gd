@@ -11,6 +11,8 @@ const MYSTERY_VARIANTS: Array[StringName] = [
 	&"rune_forge",
 	&"clockwork_smith",
 	&"cursed_shrine",
+	&"cartographer",
+	&"hidden_vault",
 ]
 
 const MYSTERY_VARIANT_INFO := {
@@ -21,6 +23,9 @@ const MYSTERY_VARIANT_INFO := {
 	&"rune_forge": {"title": "Whispering Rune Forge", "subtitle": "Upgrade a reel symbol at a price"},
 	&"clockwork_smith": {"title": "Clockwork Smith", "subtitle": "Recalibrate a drum symbol or temper your blade"},
 	&"cursed_shrine": {"title": "Cursed Vault Shrine", "subtitle": "Trade vitality for relics or claim a modest tithe"},
+	&"cartographer": {"title": "Blind Cartographer", "subtitle": "Purchase a complete floor chart or claim a Map Fragment"},
+	&"hidden_vault": {"title": "Hidden Passage", "subtitle": "A fog-shrouded doorway leading to a 3-room Relic Vault"},
+	&"side_relic_sanctum": {"title": "Relic Sanctum", "subtitle": "Claim a guaranteed dungeon Relic before returning to the floor"},
 }
 
 var floor_number: int = 1
@@ -29,7 +34,7 @@ var total_stages: int = 8
 var encounter_type: EncounterType = EncounterType.NORMAL
 var title: String = ""
 var subtitle: String = ""
-const ELITE_AFFIXES: Array[StringName] = [&"bulwark", &"brutal", &"warded", &"mending"]
+const ELITE_AFFIXES: Array[StringName] = [&"bulwark", &"brutal", &"warded", &"mending", &"smoldering", &"glacial", &"shrouded"]
 
 var enemy_stats: CombatStatsData = null
 var base_enemy_stats: CombatStatsData = null

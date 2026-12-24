@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="CombatStatsData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/combat_stats_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/enemy_reaver.png" id="2_sprite"]
+
+[resource]
+script = ExtResource("1_script")
+unit_id = &"fog_hunter"
+display_name = "Fog Hunter"
+max_hp = 68
+base_attack = 9
+base_defense = 5
+base_heal_power = 0
+crit_chance = 0.16
+crit_multiplier = 1.55
+starting_luck = 0
+sprite = ExtResource("2_sprite")
+behavior_id = &"fog_hunter"
+is_boss = false
+refogs_map_on_death = true
+min_floor = 2
+max_floor = 99
+gold_bounty_min = 24
+gold_bounty_max = 32
+preferred_loot_ids = Array[StringName]([&"shadow_cloak", &"map_fragment", &"twin_fangs"])
+preferred_reward_symbol = &"diamond"
+relic_drop_chance = 1.0

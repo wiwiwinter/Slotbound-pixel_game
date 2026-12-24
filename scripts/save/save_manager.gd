@@ -1019,6 +1019,11 @@ func save_active_run(
 			"tri_line_unlocked": sm.tri_line_unlocked if sm != null else false,
 		},
 		"dungeon_map": pc.current_map.to_dict() if pc.current_map != null else {},
+		"parent_floor_map": pc._parent_floor_map.to_dict() if pc._parent_floor_map != null else {},
+		"parent_stage_index": pc._parent_stage_index,
+		"floor_bonus_reveal_rows": pc.floor_bonus_reveal_rows,
+		"floor_fog_penalty_rows": pc.floor_fog_penalty_rows,
+		"floor_map_revealed": pc.floor_map_revealed,
 	}
 	if pc.step == RunProgressionController.RunStep.IN_COMBAT and (combat_ctrl != null or slot_panel != null):
 		var bstate: Dictionary = {}
@@ -1026,11 +1031,24 @@ func save_active_run(
 			bstate["turn_number"] = combat_ctrl.turn_number
 			if combat_ctrl.enemy_state != null:
 				bstate["enemy_hp"] = combat_ctrl.enemy_state.current_hp
+				bstate["enemy_stolen_gold"] = combat_ctrl.enemy_state.stolen_gold
 			bstate["combat_rng_state"] = str(combat_ctrl.rng.state)
 		if slot_panel != null:
 			bstate["hold_charges"] = slot_panel.hold_charges
 			bstate["reroll_charges"] = slot_panel.reroll_charges
+			bstate["nudge_charges"] = slot_panel.nudge_charges
+			bstate["no_skull_next_spin"] = slot_panel.no_skull_next_spin
 			bstate["slot_rng_state"] = str(slot_panel.rng.state)
+			var haz_list: Array = []
+			for hpos in slot_panel.cell_hazards.keys():
+				var hdict: Dictionary = slot_panel.cell_hazards[hpos]
+				haz_list.append({
+					"c": (hpos as Vector2i).x,
+					"r": (hpos as Vector2i).y,
+					"kind": String(hdict.get("kind", "")),
+					"turns": int(hdict.get("turns", 1)),
+				})
+			bstate["cell_hazards"] = haz_list
 		payload["battle_state"] = bstate
 
 	var ok := JsonStore.write_json_safe(get_run_path(), payload)
@@ -1192,6 +1210,17 @@ func apply_active_run(
 	var saved_node_id := String(data.get("current_map_node_id", ""))
 	var raw_map: Variant = data.get("dungeon_map", {})
 	var saved_map_dict: Dictionary = raw_map as Dictionary if raw_map is Dictionary else {}
+	pc.floor_bonus_reveal_rows = maxi(0, int(data.get("floor_bonus_reveal_rows", 0)))
+	pc.floor_fog_penalty_rows = maxi(0, int(data.get("floor_fog_penalty_rows", 0)))
+	pc.floor_map_revealed = bool(data.get("floor_map_revealed", false))
+	var raw_pmap: Variant = data.get("parent_floor_map", {})
+	if raw_pmap is Dictionary and not (raw_pmap as Dictionary).is_empty():
+		pc._parent_floor_map = DungeonMapData.from_dict(raw_pmap as Dictionary)
+		DungeonMapManager.rebuild_missing_encounters(pc._parent_floor_map, pc.rng, pc.generator)
+		pc._parent_stage_index = clampi(int(data.get("parent_stage_index", 1)), 1, pc.stages_per_floor)
+	else:
+		pc._parent_floor_map = null
+		pc._parent_stage_index = 1
 	pc.resume_from_saved_state(saved_step, saved_enc_type, saved_node_id, saved_map_dict, player)
 	var raw_bs: Variant = data.get("battle_state", {})
 	if saved_step == int(RunProgressionController.RunStep.IN_COMBAT) and raw_bs is Dictionary and not (raw_bs as Dictionary).is_empty():
@@ -1201,6 +1230,8 @@ func apply_active_run(
 			if combat_ctrl.enemy_state != null and bs_dict.has("enemy_hp"):
 				combat_ctrl.enemy_state.current_hp = clampi(int(bs_dict["enemy_hp"]), 1, combat_ctrl.enemy_state.max_hp)
 				combat_ctrl.enemy_state.hp_changed.emit(combat_ctrl.enemy_state.current_hp, combat_ctrl.enemy_state.max_hp)
+			if combat_ctrl.enemy_state != null and bs_dict.has("enemy_stolen_gold"):
+				combat_ctrl.enemy_state.stolen_gold = maxi(0, int(bs_dict["enemy_stolen_gold"]))
 			var c_state_str := String(bs_dict.get("combat_rng_state", ""))
 			if not c_state_str.is_empty():
 				combat_ctrl.rng.state = int(c_state_str)
@@ -1209,6 +1240,20 @@ func apply_active_run(
 				slot_panel.hold_charges = maxi(0, int(bs_dict["hold_charges"]))
 			if bs_dict.has("reroll_charges"):
 				slot_panel.reroll_charges = maxi(0, int(bs_dict["reroll_charges"]))
+			if bs_dict.has("nudge_charges"):
+				slot_panel.nudge_charges = maxi(0, int(bs_dict["nudge_charges"]))
+			if bs_dict.has("no_skull_next_spin"):
+				slot_panel.no_skull_next_spin = bool(bs_dict["no_skull_next_spin"])
+			var raw_haz: Variant = bs_dict.get("cell_hazards", [])
+			if raw_haz is Array:
+				slot_panel.clear_cell_hazards()
+				for he in raw_haz:
+					if he is Dictionary:
+						slot_panel.set_cell_hazard(
+							Vector2i(int(he.get("c", -1)), int(he.get("r", -1))),
+							StringName(String(he.get("kind", ""))),
+							int(he.get("turns", 0))
+						)
 			var s_state_str := String(bs_dict.get("slot_rng_state", ""))
 			if not s_state_str.is_empty():
 				slot_panel.rng.state = int(s_state_str)

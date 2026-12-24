@@ -28,6 +28,7 @@ extends Resource
 @export var extra_gold_on_match: int = 0
 @export var gold_scaling_damage: bool = false
 @export var super_jackpot_bonus: bool = false
+@export var map_reveal_radius_bonus: int = 0
 
 @export_group("Economy")
 @export var gold_value: int = 35

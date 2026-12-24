@@ -34,6 +34,12 @@ var endless_mode: bool = false
 var run_stats := RunStats.new()
 var current_encounter: EncounterNodeData = null
 var current_map: DungeonMapData = null
+var _parent_floor_map: DungeonMapData = null
+var _parent_stage_index: int = 1
+var floor_bonus_reveal_rows: int = 0
+var floor_fog_penalty_rows: int = 0
+var floor_map_revealed: bool = false
+var base_reveal_radius: int = 2
 
 var _pending_options: Array = []
 var _pending_path_nodes: Array[EncounterNodeData] = []
@@ -63,14 +69,16 @@ func _ready() -> void:
 	rng.randomize()
 
 
-static func get_biome_modifier(target_floor: int) -> Dictionary:
-	if target_floor <= 1:
-		return {"id": &"badlands_gold", "title": "Badlands Bounty", "desc": "+2G on winning spins"}
-	if target_floor == 2:
-		return {"id": &"crypt_bleed", "title": "Ashen Curse", "desc": "+1 Bleed on critical hits"}
-	if target_floor == 3:
-		return {"id": &"vault_wealth", "title": "Gilded Treasury", "desc": "+20% combat gold bounty"}
-	return {"id": &"abyssal_charge", "title": "Abyssal Surge", "desc": "Wilds grant +1 extra Ult charge"}
+static func get_biome_modifier(target_floor: int, seed_val: int = 0) -> Dictionary:
+	var b := BiomeCatalog.get_biome(target_floor)
+	var emod := BiomeCatalog.get_endless_modifier(target_floor, seed_val)
+	if not emod.is_empty():
+		return {
+			"id": emod["id"],
+			"title": "%s | %s" % [String(b["rule_title"]), String(emod["title"])],
+			"desc": "%s; %s" % [String(b["rule_desc"]), String(emod["desc"])],
+		}
+	return {"id": b["rule_id"], "title": String(b["rule_title"]), "desc": String(b["rule_desc"])}
 
 
 static func format_seed_code(seed_val: int) -> String:
@@ -118,6 +126,11 @@ func start_new_run(
 	stage_index = 1
 	encounters_cleared = 0
 	endless_mode = false
+	floor_bonus_reveal_rows = 0
+	floor_fog_penalty_rows = 0
+	floor_map_revealed = false
+	_parent_floor_map = null
+	_parent_stage_index = 1
 	run_stats.reset()
 	_pending_options.clear()
 	_pending_path_nodes.clear()
@@ -205,6 +218,8 @@ func on_combat_finished(
 	var defeated_stats := current_encounter.enemy_stats if current_encounter != null else null
 	if _save_manager != null and defeated_stats != null and not defeated_stats.unit_id.is_empty():
 		_save_manager.record_enemy_kill(String(defeated_stats.unit_id))
+	if defeated_stats != null and defeated_stats.refogs_map_on_death:
+		refog_floor_map()
 	if is_daily_run and not daily_streak_credited and enc_type == EncounterNodeData.EncounterType.BOSS and _save_manager != null and not daily_date_key.is_empty():
 		daily_streak_credited = true
 		_save_manager.record_daily_run_started(daily_date_key)
@@ -283,7 +298,12 @@ func choose_modal_option(
 		if StringName(opt.get("kind", &"")) == &"high_low_cards":
 			high_low_minigame_requested.emit()
 			return "Entering High-Low Card Table..."
+		if StringName(opt.get("kind", &"")) == &"enter_side_area" and not is_in_side_area():
+			if enter_side_area(player):
+				return "Entering Hidden Relic Vault..."
 		var note := RewardGenerator.apply_choice_effect(opt, player, prob_config, _inventory, _relic_manager)
+		if StringName(opt.get("kind", &"")) == &"reveal_floor_map":
+			reveal_entire_floor_map()
 		encounters_cleared += 1
 		_advance_to_path_selection(note, player)
 		return note
@@ -311,13 +331,89 @@ func finish_high_low_minigame(summary_text: String, player: CombatantState) -> v
 	_advance_to_path_selection(summary_text, player)
 
 
+func get_effective_reveal_radius() -> int:
+	var relic_bonus := _relic_manager.get_map_reveal_radius_bonus() if _relic_manager != null else 0
+	return maxi(0, base_reveal_radius + floor_bonus_reveal_rows + relic_bonus - floor_fog_penalty_rows)
+
+
+func grant_floor_map_reveal_rows(rows: int = 1) -> void:
+	floor_bonus_reveal_rows += maxi(0, rows)
+	if current_map != null:
+		map_updated.emit(current_map)
+
+
+func reveal_entire_floor_map() -> void:
+	floor_map_revealed = true
+	if current_map != null:
+		map_updated.emit(current_map)
+
+
+func refog_floor_map() -> void:
+	floor_map_revealed = false
+	floor_bonus_reveal_rows = 0
+	floor_fog_penalty_rows = maxi(1, floor_fog_penalty_rows)
+	if current_map != null:
+		map_updated.emit(current_map)
+
+
+func is_map_node_revealed(node: DungeonMapNode) -> bool:
+	if node == null or current_map == null:
+		return true
+	if floor_map_revealed:
+		return true
+	if node.encounter_type == EncounterNodeData.EncounterType.BOSS:
+		return true
+	if node.node_id == current_map.current_node_id or current_map.visited_node_ids.has(node.node_id):
+		return true
+	var cur_row := 0
+	var node_row := node.row
+	for r in range(current_map.rows.size()):
+		var r_ids: Array = current_map.rows[r]
+		if r_ids.has(current_map.current_node_id):
+			cur_row = r
+		if r_ids.has(node.node_id):
+			node_row = r
+	return node_row <= cur_row + get_effective_reveal_radius()
+
+
+func is_in_side_area() -> bool:
+	return current_map != null and current_map.is_side_area
+
+
+func enter_side_area(player: CombatantState) -> bool:
+	if current_map == null or is_in_side_area():
+		return false
+	_parent_floor_map = current_map
+	_parent_stage_index = stage_index
+	current_map = DungeonMapManager.generate_side_area_map(floor_number, rng, generator)
+	stage_index = 1
+	map_updated.emit(current_map)
+	var start_node := current_map.get_current_node()
+	if start_node != null and start_node.encounter_data != null:
+		_enter_encounter(start_node.encounter_data, player)
+		return true
+	return false
+
+
 func select_map_node(node_id: String, player: CombatantState) -> String:
 	if current_map == null or not current_map.can_select_node(node_id):
 		return ""
+	var target_node := current_map.get_node(node_id)
+	var entered_while_fogged := target_node != null and not is_map_node_revealed(target_node)
 	var adv := DungeonMapManager.advance_to_node(current_map, node_id)
 	if adv == null:
 		return ""
 	DungeonMapManager.rebuild_missing_encounters(current_map, rng, generator)
+	if entered_while_fogged and adv.encounter_data != null:
+		if adv.encounter_data.encounter_type == EncounterNodeData.EncounterType.MYSTERY and not is_in_side_area():
+			adv.encounter_data.event_variant = &"hidden_vault"
+			var hv: Dictionary = EncounterNodeData.MYSTERY_VARIANT_INFO[&"hidden_vault"]
+			adv.encounter_data.title = String(hv["title"])
+			adv.encounter_data.subtitle = String(hv["subtitle"])
+		if adv.encounter_data.gold_reward > 0:
+			adv.encounter_data.gold_reward = maxi(adv.encounter_data.gold_reward + 1, roundi(float(adv.encounter_data.gold_reward) * 1.10))
+		elif player != null:
+			player.add_gold(5)
 	map_updated.emit(current_map)
 	if adv.encounter_data != null:
 		_enter_encounter(adv.encounter_data, player)
@@ -356,6 +452,9 @@ func _advance_to_path_selection(last_effect_note: String, player: CombatantState
 	if cleared_boss:
 		floor_number += 1
 		stage_index = 1
+		floor_bonus_reveal_rows = 0
+		floor_fog_penalty_rows = 0
+		floor_map_revealed = false
 		floor_started.emit(floor_number)
 		if player != null:
 			# Grant a modest floor-clear recovery before entering the deeper floor.
@@ -370,8 +469,25 @@ func _advance_to_path_selection(last_effect_note: String, player: CombatantState
 			_pending_path_nodes = [opening_node.encounter_data]
 		else:
 			_pending_path_nodes = generator.generate_stage_choices(floor_number, stage_index, stages_per_floor, rng, 2)
+	elif is_in_side_area() and current_map.get_available_nodes().is_empty():
+		# Completed Room 3 of the Hidden Relic Vault -> return to the main floor map!
+		if _parent_floor_map != null:
+			current_map = _parent_floor_map
+			_parent_floor_map = null
+			stage_index = mini(stages_per_floor, _parent_stage_index + 1)
+			map_updated.emit(current_map)
+		_pending_path_nodes.clear()
+		if current_map != null:
+			for mnode in current_map.get_available_nodes():
+				if mnode.encounter_data != null:
+					_pending_path_nodes.append(mnode.encounter_data)
+		if _pending_path_nodes.is_empty():
+			_pending_path_nodes = generator.generate_stage_choices(
+				floor_number, stage_index, stages_per_floor, rng, 2
+			)
 	else:
-		stage_index = mini(stages_per_floor, stage_index + 1)
+		var max_rows := current_map.total_rows if is_in_side_area() else stages_per_floor
+		stage_index = mini(max_rows, stage_index + 1)
 		_pending_path_nodes.clear()
 		if current_map != null:
 			for mnode in current_map.get_available_nodes():
@@ -532,6 +648,12 @@ func _enter_encounter(node: EncounterNodeData, player: CombatantState) -> void:
 					&"mending":
 						scaled.starting_regen_stacks = 2
 						scaled.display_name = "Mending " + node.base_enemy_stats.display_name
+					&"smoldering":
+						scaled.display_name = "Smoldering " + node.base_enemy_stats.display_name
+					&"glacial":
+						scaled.display_name = "Glacial " + node.base_enemy_stats.display_name
+					&"shrouded":
+						scaled.display_name = "Shrouded " + node.base_enemy_stats.display_name
 			node.enemy_stats = scaled
 		step = RunStep.IN_COMBAT
 		encounter_activated.emit(node)

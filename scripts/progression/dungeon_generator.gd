@@ -34,7 +34,20 @@ const EVENT_SPRITE_PATHS := {
 	EncounterNodeData.EncounterType.TREASURE: "res://assets/sprites/events/event_treasure.png",
 	EncounterNodeData.EncounterType.MERCHANT: "res://assets/sprites/events/event_merchant.png",
 	EncounterNodeData.EncounterType.REST: "res://assets/sprites/events/event_rest.png",
-	EncounterNodeData.EncounterType.MYSTERY: "res://assets/sprites/events/event_treasure.png",
+	EncounterNodeData.EncounterType.MYSTERY: "res://assets/sprites/events/event_bone_dealer.png",
+}
+
+const MYSTERY_EVENT_SPRITE_PATHS := {
+	&"bone_dealer": "res://assets/sprites/events/event_bone_dealer.png",
+	&"devils_roulette": "res://assets/sprites/events/event_devils_roulette.png",
+	&"alchemist_cauldron": "res://assets/sprites/events/event_alchemist_cauldron.png",
+	&"gilded_beggar": "res://assets/sprites/events/event_gilded_beggar.png",
+	&"rune_forge": "res://assets/sprites/events/event_rune_forge.png",
+	&"clockwork_smith": "res://assets/sprites/events/event_clockwork_smith.png",
+	&"cursed_shrine": "res://assets/sprites/events/event_cursed_shrine.png",
+	&"cartographer": "res://assets/sprites/events/event_cartographer.png",
+	&"hidden_vault": "res://assets/sprites/events/event_hidden_vault.png",
+	&"side_relic_sanctum": "res://assets/sprites/events/event_treasure.png",
 }
 
 var _normal_pool: Array[CombatStatsData] = []
@@ -64,6 +77,15 @@ func _load_pools() -> void:
 		var tex := load(EVENT_SPRITE_PATHS[et]) as Texture2D
 		if tex != null:
 			_event_sprites[et] = tex
+
+
+func get_mystery_event_sprite(variant: StringName) -> Texture2D:
+	var path: String = String(MYSTERY_EVENT_SPRITE_PATHS.get(variant, ""))
+	if not path.is_empty() and ResourceLoader.exists(path):
+		var tex := load(path) as Texture2D
+		if tex != null:
+			return tex
+	return _event_sprites.get(EncounterNodeData.EncounterType.MYSTERY) as Texture2D
 
 
 static func compute_difficulty_multiplier(floor_num: int, stage_idx: int) -> float:
@@ -254,7 +276,7 @@ func build_encounter_of_type(
 			node.title = String(v_info["title"])
 			node.subtitle = String(v_info["subtitle"])
 			node.gold_reward = 0
-			node.event_sprite = _event_sprites.get(enc_type)
+			node.event_sprite = get_mystery_event_sprite(node.event_variant)
 
 	return node
 

@@ -69,6 +69,171 @@ var _was_ult_ready: bool = false
 var _lever_drag_start_y: float = -1.0
 var _reel_swipe_start_y: float = -1.0
 var nudge_button: Button = null
+var _ult_meter_display: _UltimateMeterDisplay = null
+
+
+class _UltimateMeterDisplay extends Control:
+	var charge: int = 0
+	var max_charge: int = 5
+	var class_id: String = "ironclad"
+	var is_ready: bool = false
+	var _display_ratio: float = 0.0
+	var _target_ratio: float = 0.0
+	var _anim_t: float = 0.0
+	var _surge_flash: float = 0.0
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		set_process(false)
+
+	func set_meter(new_charge: int, new_max: int, new_class_id: String, ready_flag: bool) -> void:
+		var clamped_max := maxi(1, new_max)
+		var clamped := clampi(new_charge, 0, clamped_max)
+		if clamped > charge and is_inside_tree() and not UIMotion.reduced_motion:
+			_surge_flash = 1.0
+		charge = clamped
+		max_charge = clamped_max
+		class_id = new_class_id
+		is_ready = ready_flag
+		_target_ratio = clampf(float(charge) / float(max_charge), 0.0, 1.0)
+		if UIMotion.reduced_motion or not is_inside_tree():
+			_display_ratio = _target_ratio
+			_surge_flash = 0.0
+			set_process(false)
+		else:
+			set_process(is_ready or charge > 0 or _surge_flash > 0.0 or absf(_display_ratio - _target_ratio) > 0.005)
+		queue_redraw()
+
+	func _process(delta: float) -> void:
+		if UIMotion.reduced_motion:
+			_display_ratio = _target_ratio
+			_surge_flash = 0.0
+			set_process(false)
+			queue_redraw()
+			return
+		_anim_t += delta
+		_display_ratio = move_toward(_display_ratio, _target_ratio, delta * 2.4)
+		_surge_flash = maxf(0.0, _surge_flash - delta * 2.8)
+		if not is_ready and charge <= 0 and _surge_flash <= 0.0 and absf(_display_ratio - _target_ratio) <= 0.005:
+			set_process(false)
+		queue_redraw()
+
+	func _get_palette() -> Dictionary:
+		match class_id:
+			"gilded_rogue":
+				return {"core": Color("#2FB872"), "bright": Color("#8AF2A8"), "dark": Color("#145E3B"), "spark": Color("#FFE478")}
+			"stormcaller":
+				return {"core": Color("#2EB8E6"), "bright": Color("#9AF0FF"), "dark": Color("#15577A"), "spark": Color("#FFFFFF")}
+			"paladin":
+				return {"core": Color("#E6B838"), "bright": Color("#FFF3A8"), "dark": Color("#8C6214"), "spark": Color("#FFFFFF")}
+			"warlock":
+				return {"core": Color("#9B4CE6"), "bright": Color("#DCA6FF"), "dark": Color("#4D1D80"), "spark": Color("#FF9CE6")}
+			_:
+				return {"core": Color("#E86A24"), "bright": Color("#FFB84D"), "dark": Color("#8F2E14"), "spark": Color("#FFF0A8")}
+
+	func _draw() -> void:
+		var w := size.x
+		var h := size.y
+		if w < 24.0 or h < 20.0:
+			return
+		if is_ready:
+			_draw_ready_fx(w, h)
+			return
+		var pal := _get_palette()
+		var core_c: Color = pal["core"]
+		var bright_c: Color = pal["bright"]
+		var dark_c: Color = pal["dark"]
+		var spark_c: Color = pal["spark"]
+
+		# Recessed pixel-art energy vial across the lower half of the button.
+		var tube_x := 6.0
+		var tube_w := floorf((w - 12.0) * 0.5) * 2.0
+		var tube_h := 14.0
+		var tube_y := floorf(h - tube_h - 4.0)
+
+		# Outer dark iron frame + 2x2 brass corner rivets.
+		draw_rect(Rect2(tube_x, tube_y, tube_w, tube_h), Color("#0E0916"))
+		var rivet_c := Color("#C99A49") if charge > 0 else Color("#5E566E")
+		draw_rect(Rect2(tube_x, tube_y, 2.0, 2.0), rivet_c)
+		draw_rect(Rect2(tube_x + tube_w - 2.0, tube_y, 2.0, 2.0), rivet_c)
+		draw_rect(Rect2(tube_x, tube_y + tube_h - 2.0, 2.0, 2.0), rivet_c)
+		draw_rect(Rect2(tube_x + tube_w - 2.0, tube_y + tube_h - 2.0, 2.0, 2.0), rivet_c)
+
+		var ix := tube_x + 2.0
+		var iy := tube_y + 2.0
+		var iw := maxf(4.0, tube_w - 4.0)
+		var ih := tube_h - 4.0
+		draw_rect(Rect2(ix, iy, iw, ih), Color("#160F24"))
+
+		# Animated pixel plasma fill.
+		var fill_w := floorf((iw * _display_ratio) * 0.5) * 2.0
+		if fill_w >= 2.0:
+			draw_rect(Rect2(ix, iy + ih - 3.0, fill_w, 3.0), dark_c)
+			draw_rect(Rect2(ix, iy + 2.0, fill_w, ih - 5.0), core_c)
+			# Pixel wave crest along the top of the plasma.
+			var phase := int(floorf(_anim_t * 6.0))
+			var col_x := 0.0
+			var col_idx := 0
+			while col_x < fill_w:
+				var seg_w := minf(2.0, fill_w - col_x)
+				var crest_h := 3.0 if ((col_idx + phase) % 4 == 0) else 2.0
+				draw_rect(Rect2(ix + col_x, iy, seg_w, crest_h), bright_c)
+				col_x += 2.0
+				col_idx += 1
+			# Drifting 2x2 pixel bubbles inside the liquid.
+			if fill_w >= 8.0:
+				for b_i in range(3):
+					var bx := fmod(float(b_i) * 19.0 + _anim_t * (14.0 + float(b_i) * 5.0), fill_w - 2.0)
+					bx = floorf(bx * 0.5) * 2.0
+					var by := iy + 2.0 + float((b_i + int(floorf(_anim_t * 3.0))) % 3) * 2.0
+					draw_rect(Rect2(ix + bx, by, 2.0, 2.0), spark_c * Color(1, 1, 1, 0.78))
+			# Leading white-hot energy edge when partially charged.
+			if charge > 0 and charge < max_charge:
+				var edge_x := ix + fill_w - 2.0
+				draw_rect(Rect2(edge_x, iy, 2.0, ih), spark_c)
+				# Extra crackling sparks at 4/5 charge (1 spin away from full!).
+				if charge >= max_charge - 1:
+					var sp_step := int(floorf(_anim_t * 10.0)) % 3
+					var sy := iy - 2.0 - float(sp_step) * 2.0
+					draw_rect(Rect2(edge_x - 2.0, sy, 2.0, 2.0), spark_c)
+					if sp_step != 1:
+						draw_rect(Rect2(edge_x + 2.0, iy - 4.0 + float(sp_step) * 2.0, 2.0, 2.0), bright_c)
+			# Brief surge highlight when charge ticks up.
+			if _surge_flash > 0.01:
+				draw_rect(Rect2(ix, iy, fill_w, ih), Color(1.0, 1.0, 1.0, _surge_flash * 0.55))
+
+		# Subtle glass specular rim + 5-step glass notch ticks.
+		draw_rect(Rect2(ix + 2.0, iy + 1.0, maxf(0.0, iw - 4.0), 1.0), Color(1.0, 1.0, 1.0, 0.16))
+		for step_i in range(1, max_charge):
+			var tx := floorf(ix + iw * (float(step_i) / float(max_charge)))
+			draw_rect(Rect2(tx, iy, 1.0, 2.0), Color(0.06, 0.04, 0.10, 0.72))
+			draw_rect(Rect2(tx, iy + ih - 2.0, 1.0, 2.0), Color(0.06, 0.04, 0.10, 0.72))
+
+	func _draw_ready_fx(w: float, h: float) -> void:
+		# Periodic diagonal pixel glint sweep that never obscures the centered ULT READY text.
+		var cycle := fmod(_anim_t * 1.15, 1.8)
+		if cycle < 0.75:
+			var gx := -14.0 + (w + 28.0) * (cycle / 0.75)
+			for row_i in range(0, int(h), 4):
+				var rx := floorf((gx - float(row_i) * 0.45) * 0.5) * 2.0
+				if rx >= 2.0 and rx <= w - 8.0:
+					draw_rect(Rect2(rx, float(row_i), 4.0, 4.0), Color(1.0, 0.98, 0.85, 0.24))
+		# 4 blinking corner pixel sparkles.
+		var blink := int(floorf(_anim_t * 6.0)) % 2
+		var corners := [
+			Vector2(5.0, 5.0),
+			Vector2(w - 9.0, 5.0),
+			Vector2(5.0, h - 9.0),
+			Vector2(w - 9.0, h - 9.0),
+		]
+		for ci in range(corners.size()):
+			var p: Vector2 = corners[ci]
+			if (ci + blink) % 2 == 0:
+				draw_rect(Rect2(p.x + 2.0, p.y, 2.0, 6.0), Color("#FFF8D0"))
+				draw_rect(Rect2(p.x, p.y + 2.0, 6.0, 2.0), Color("#FFF8D0"))
+			else:
+				draw_rect(Rect2(p.x + 2.0, p.y + 2.0, 2.0, 2.0), Color("#FFE27A"))
 
 
 func _ready() -> void:
@@ -163,6 +328,10 @@ func _connect_signals() -> void:
 	reroll_button.pressed.connect(func() -> void: request_reroll(reroll_button))
 	if ultimate_button != null:
 		UIDesignSystem.attach_press_feedback(ultimate_button)
+		if _ult_meter_display == null:
+			_ult_meter_display = _UltimateMeterDisplay.new()
+			_ult_meter_display.name = "UltimateMeterDisplay"
+			ultimate_button.add_child(_ult_meter_display)
 		ultimate_button.pressed.connect(func() -> void:
 			if not is_spinning and not combat_locked:
 				ultimate_requested.emit()
@@ -353,13 +522,16 @@ func update_ultimate_button(charge: int, max_charge: int, class_id: String = "ir
 			_ult_pulse_tween = null
 		ultimate_button.modulate = Color.WHITE
 		ultimate_button.scale = Vector2.ONE
-		var pips := "■".repeat(clamped) + "□".repeat(maxi(0, max_charge - clamped))
-		ultimate_button.text = "ULT %s" % pips
+		ultimate_button.text = "ULT %d/%d" % [clamped, max_charge]
 		var charge_border := Color("#58C4DD") if clamped >= max_charge - 1 else (Color("#8B6AE6") if clamped > 0 else UIPalette.BORDER_IRON_LIGHT)
 		var ch_box := UIPalette.make_pixel_box(Color("#241C34"), charge_border, 2, 2, 4, 2)
+		ch_box.content_margin_top = 3.0
+		ch_box.content_margin_bottom = 20.0
 		ultimate_button.add_theme_stylebox_override("normal", ch_box)
 		ultimate_button.add_theme_stylebox_override("disabled", ch_box)
-		ultimate_button.add_theme_color_override("font_disabled_color", Color("#C4D4F0") if clamped > 0 else UIPalette.TEXT_MUTED)
+		ultimate_button.add_theme_color_override("font_disabled_color", Color("#E2ECFF") if clamped > 0 else UIPalette.TEXT_MUTED)
+	if _ult_meter_display != null:
+		_ult_meter_display.set_meter(clamped, max_charge, class_id, ready)
 	_was_ult_ready = ready
 	var ult_tips := {
 		"ironclad": "Aegis Slam: +10 Block & deal Attack+Block dmg",

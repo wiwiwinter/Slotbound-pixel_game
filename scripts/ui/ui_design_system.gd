@@ -185,6 +185,25 @@ static func get_rarity_color(rarity: int) -> Color:
 	return RARITY_COLORS.get(rarity, RARITY_COLORS[0])
 
 
+static var _legendary_shine_mat: ShaderMaterial = null
+
+
+static func apply_legendary_shine(icon_rect: TextureRect, is_legendary: bool) -> void:
+	if icon_rect == null:
+		return
+	if not is_legendary or UIMotion.reduced_motion:
+		if icon_rect.material == _legendary_shine_mat:
+			icon_rect.material = null
+		return
+	if _legendary_shine_mat == null:
+		var sh := load("res://assets/shaders/legendary_shine.gdshader") as Shader
+		if sh != null:
+			_legendary_shine_mat = ShaderMaterial.new()
+			_legendary_shine_mat.shader = sh
+	if _legendary_shine_mat != null:
+		icon_rect.material = _legendary_shine_mat
+
+
 static func apply_text_scale_recursive(node: Node, is_large: bool) -> void:
 	if node == null:
 		return

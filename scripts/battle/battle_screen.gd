@@ -1157,7 +1157,12 @@ func _on_battle_started(player: CombatantState, enemy: CombatantState) -> void:
 		maxi(1, relic_manager.get_max_holds_per_battle() + int(cdef.get("bonus_holds", 0))),
 		maxi(1, relic_manager.get_max_rerolls_per_battle() + int(cdef.get("bonus_rerolls", 0)))
 	)
-	battle_arena.bind_combatants(player, enemy)
+	var affix_id: StringName = (
+		progression_controller.current_encounter.affix_id
+		if (progression_controller != null and progression_controller.current_encounter != null)
+		else &""
+	)
+	battle_arena.bind_combatants(player, enemy, affix_id)
 	if player != null:
 		player.win_streak = 0
 		player.fever_turns = 0

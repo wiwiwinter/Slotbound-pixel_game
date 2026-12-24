@@ -283,7 +283,7 @@ static func rebuild_missing_encounters(
 				var v_info: Dictionary = EncounterNodeData.MYSTERY_VARIANT_INFO[enc.event_variant]
 				enc.title = String(v_info["title"])
 				enc.subtitle = String(v_info["subtitle"])
-				enc.event_sprite = generator._event_sprites.get(node.encounter_type)
+				enc.event_sprite = generator.get_mystery_event_sprite(enc.event_variant)
 				node.encounter_data = enc
 			else:
 				node.encounter_data = generator.build_encounter_of_type(

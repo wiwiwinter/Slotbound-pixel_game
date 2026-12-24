@@ -72,6 +72,10 @@ var _intent_pulse_tween: Tween
 var _enemy_hp_ghost_bar: ProgressBar = null
 var _enemy_dmg_preview: ColorRect = null
 var _boss_phase2_styled: bool = false
+var _player_shadow: Control = null
+var _enemy_shadow: Control = null
+var _torch_layer: _ArenaTorchLayer = null
+var _parallax_rect: TextureRect = null
 
 
 func _ready() -> void:
@@ -88,7 +92,24 @@ func _ready() -> void:
 	_init_enemy_damage_preview()
 	if backdrop_rect != null:
 		backdrop_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		if backdrop_rect.get_parent() != null:
+			_parallax_rect = TextureRect.new()
+			_parallax_rect.name = "BiomeParallaxLayer"
+			_parallax_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_parallax_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			_parallax_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+			_parallax_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			_parallax_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			backdrop_rect.get_parent().add_child(_parallax_rect)
+			backdrop_rect.get_parent().move_child(_parallax_rect, backdrop_rect.get_index() + 1)
 	_setup_ambient_motes()
+	if stage_layer != null:
+		_torch_layer = _ArenaTorchLayer.new()
+		_torch_layer.name = "ArenaTorchLayer"
+		_torch_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_torch_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+		stage_layer.add_child(_torch_layer)
+		stage_layer.move_child(_torch_layer, 0)
 	configure_placeholder_combatants()
 	var default_p := HeroClassData.get_idle_sheet_texture("ironclad")
 	if default_p != null:
@@ -96,6 +117,8 @@ func _ready() -> void:
 	var default_e := CombatantAnimator.get_enemy_idle_sheet(enemy_sprite.texture)
 	if default_e != null:
 		enemy_animator.set_sprite_sheet(default_e, 4)
+	_player_shadow = _create_ground_shadow(player_sprite_slot)
+	_enemy_shadow = _create_ground_shadow(enemy_sprite_slot)
 	_fit_sprite(player_sprite, player_sprite_slot)
 	_fit_sprite(enemy_sprite, enemy_sprite_slot)
 	if enemy_intent_panel != null:
@@ -289,10 +312,15 @@ func _fit_sprite(sprite: TextureRect, slot: Control) -> void:
 	slot.custom_minimum_size = px
 	sprite.size = px
 	sprite.pivot_offset = px * 0.5
+	var sh := slot.get_node_or_null("GroundShadow")
+	if sh is _OvalShadow:
+		(sh as _OvalShadow).sync_to_sprite(sprite)
 
 
 func _set_enemy_card_boss_style(is_phase2: bool) -> void:
 	_boss_phase2_styled = is_phase2
+	if enemy_animator != null:
+		enemy_animator.set_boss_phase2_tint(is_phase2)
 	var border_col := UIPalette.FOCUS_GOLD if is_phase2 else UIPalette.ACCENT_CRIMSON
 	enemy_hud_card.add_theme_stylebox_override(
 		"panel",
@@ -317,11 +345,50 @@ func configure_placeholder_combatants() -> void:
 	enemy_intent_label.text = "Next: Strike 7"
 
 
-func bind_combatants(player: CombatantState, enemy: CombatantState) -> void:
+func _create_ground_shadow(slot: Control) -> Control:
+	if slot == null:
+		return null
+	var sh := _OvalShadow.new()
+	sh.name = "GroundShadow"
+	sh.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sh.set_anchors_preset(Control.PRESET_FULL_RECT)
+	slot.add_child(sh)
+	slot.move_child(sh, 0)
+	return sh
+
+
+static func get_affix_outline_color(affix_id: StringName) -> Color:
+	match affix_id:
+		&"brutal", &"bulwark":
+			return Color(0.95, 0.28, 0.28, 0.92)  # Red = damage / bruiser
+		&"warded", &"mending":
+			return Color(0.32, 0.72, 0.98, 0.92)  # Blue = control / sustain
+		&"smoldering", &"glacial", &"shrouded":
+			return Color(0.76, 0.42, 0.98, 0.92)  # Purple = hazard / curse
+	return Color(0.0, 0.0, 0.0, 0.0)
+
+
+func _enemy_hit_flash_color(is_lightning: bool = false) -> Color:
+	if is_lightning:
+		return Color(0.65, 0.92, 1.0, 1.0)
+	if active_enemy_behavior_id == &"crypt_boneguard" or active_enemy_behavior_id == &"armored_sentinel":
+		return Color(1.0, 0.25, 0.25, 1.0)
+	return Color.WHITE
+
+
+func bind_combatants(player: CombatantState, enemy: CombatantState, affix_id: StringName = &"") -> void:
 	_bound_enemy = enemy
 	_kill_arena_tweens()
 	_reset_sprite_transforms(false)
 	_clear_active_vfx()
+	if player_animator != null:
+		player_animator.reset_fx()
+	if enemy_animator != null:
+		enemy_animator.reset_fx()
+	if _player_shadow != null:
+		_player_shadow.modulate = Color.WHITE
+	if _enemy_shadow != null:
+		_enemy_shadow.modulate = Color.WHITE
 	if player != null:
 		active_player_class_id = player.hero_class_id
 		player_name_label.text = "YOU: %s" % player.display_name
@@ -345,11 +412,17 @@ func bind_combatants(player: CombatantState, enemy: CombatantState) -> void:
 			var e_sheet := CombatantAnimator.get_enemy_idle_sheet(enemy.stats.sprite)
 			if e_sheet != null and enemy_animator != null:
 				enemy_animator.set_sprite_sheet(e_sheet, 4)
+				var e_act := CombatantAnimator.get_enemy_action_sheet(enemy.stats.sprite)
+				if e_act != null:
+					enemy_animator.set_action_sheet(e_act)
 			elif enemy_animator != null:
 				enemy_animator.set_static_texture(enemy.stats.sprite)
 			else:
 				enemy_sprite.texture = enemy.stats.sprite
 	enemy_sprite.flip_h = true
+	if enemy_animator != null and enemy != null:
+		enemy_animator.set_boss_phase2_tint(enemy.boss_phase >= 2)
+		enemy_animator.set_affix_outline(get_affix_outline_color(affix_id))
 	_fit_sprite(player_sprite, player_sprite_slot)
 	_fit_sprite(enemy_sprite, enemy_sprite_slot)
 	refresh_vitals(player, enemy)
@@ -584,6 +657,12 @@ func apply_encounter_environment(
 	floor_num: int,
 	enc_type: EncounterNodeData.EncounterType = EncounterNodeData.EncounterType.NORMAL
 ) -> void:
+	if _torch_layer != null:
+		_torch_layer.set_biome_floor(floor_num)
+	if _parallax_rect != null:
+		var p_idx := ((maxi(1, floor_num) - 1) % 5) + 1
+		var p_path := "res://assets/sprites/environment/bg_parallax_f%d.png" % p_idx
+		_parallax_rect.texture = load(p_path) as Texture2D if ResourceLoader.exists(p_path) else null
 	if backdrop_rect == null:
 		return
 	var env_id: StringName = &"badlands"
@@ -922,11 +1001,18 @@ func play_exchange_feedback(
 
 	# 1. Player attack sequence: distinct choreography per class (or Lightning cast).
 	if has_player_strike:
+		if player_animator != null:
+			player_animator.play_attack_squash(_dur(0.08))
 		_queue_class_attack_animation(is_lightning, is_high_power_lightning, is_crit)
 
 		# Enemy impact flash + controlled critical hit-stop + knockback + screen shake.
 		if has_enemy_hit or enemy_defeated:
+			var flash_col := _enemy_hit_flash_color(is_lightning)
 			_feedback_tween.tween_callback(func() -> void:
+				if enemy_animator != null:
+					enemy_animator.play_hit_flash(flash_col, _dur(0.12))
+					if not enemy_defeated:
+						enemy_animator.play_recoil(1.0, _dur(0.12))
 				enemy_sprite.modulate = Color(0.75, 1.5, 2.2, 1.0) if is_lightning else Color(2.0, 2.0, 2.0, 1.0)
 				if is_crit:
 					HapticsHelper.heavy()
@@ -941,6 +1027,10 @@ func play_exchange_feedback(
 			if is_crit:
 				_feedback_tween.tween_interval(_dur(0.055))
 			if enemy_defeated:
+				_feedback_tween.tween_callback(func() -> void:
+					if enemy_animator != null:
+						enemy_animator.play_death_dissolve(_dur(0.50), _enemy_shadow)
+				)
 				_feedback_tween.tween_property(enemy_sprite, "position", Vector2(12.0, 8.0), _dur(0.18)) \
 					.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 				_feedback_tween.parallel().tween_property(enemy_sprite, "rotation_degrees", 24.0, _dur(0.18))
@@ -1111,6 +1201,9 @@ func _queue_enemy_attack_animation(has_player_hit: bool) -> void:
 	if has_player_hit:
 		var shake_amt := 4.0 if last_enemy_attack_style == &"boss_heavy_slam" else 2.5
 		_feedback_tween.tween_callback(func() -> void:
+			if player_animator != null:
+				player_animator.play_hit_flash(Color(1.0, 0.35, 0.35, 1.0), _dur(0.12))
+				player_animator.play_recoil(-1.0, _dur(0.12))
 			player_sprite.modulate = Color(1.0, 0.52, 0.52, 1.0)
 			play_screen_shake(shake_amt, _dur(0.12))
 		)
@@ -1301,3 +1394,104 @@ func show_relic_trigger_toast(title: String, icon_tex: Texture2D = null) -> void
 	tw.tween_interval(0.85 / spd)
 	tw.tween_property(pill, "modulate:a", 0.0, 0.20 / spd)
 	tw.tween_callback(pill.queue_free)
+
+
+class _OvalShadow extends Control:
+	var _foot_cx_frac: float = 0.5
+	var _foot_w_frac: float = 0.55
+	var _foot_y_frac: float = 0.96
+
+	func sync_to_sprite(sprite: TextureRect) -> void:
+		_foot_cx_frac = 0.5
+		_foot_w_frac = 0.55
+		_foot_y_frac = 0.96
+		if sprite != null and sprite.texture != null:
+			var img: Image = sprite.texture.get_image()
+			if img != null and img.get_width() > 0 and img.get_height() > 0:
+				var w := img.get_width()
+				var h := img.get_height()
+				var max_y := -1
+				for y in range(h - 1, -1, -1):
+					for x in range(w):
+						if img.get_pixel(x, y).a > 0.2:
+							max_y = y
+							break
+					if max_y >= 0:
+						break
+				if max_y >= 0:
+					var band_top := maxi(0, max_y - maxi(2, int(h * 0.22)))
+					var min_x := w
+					var max_x := -1
+					for y in range(band_top, max_y + 1):
+						for x in range(w):
+							if img.get_pixel(x, y).a > 0.2:
+								min_x = mini(min_x, x)
+								max_x = maxi(max_x, x)
+					if max_x >= min_x:
+						var cx := (float(min_x + max_x) * 0.5 + 0.5) / float(w)
+						if sprite.flip_h:
+							cx = 1.0 - cx
+						_foot_cx_frac = clampf(cx, 0.25, 0.75)
+						_foot_w_frac = clampf(float(max_x - min_x + 1) / float(w) * 1.08, 0.36, 0.78)
+						_foot_y_frac = clampf(float(max_y + 1) / float(h), 0.75, 1.0)
+		queue_redraw()
+
+	func _draw() -> void:
+		var cx := floorf(size.x * _foot_cx_frac)
+		var cy := floorf(size.y * _foot_y_frac)
+		var sw := floorf(clampf(size.x * _foot_w_frac, 18.0, 44.0) * 0.5) * 2.0
+		var col_outer := Color(0.06, 0.04, 0.09, 0.30)
+		var col_inner := Color(0.04, 0.03, 0.07, 0.44)
+		# Crisp 3-row pixel-art oval shadow anchored right under the feet
+		draw_rect(Rect2(cx - sw * 0.5 + 4.0, cy - 3.0, maxf(8.0, sw - 8.0), 6.0), col_outer, true)
+		draw_rect(Rect2(cx - sw * 0.5, cy - 1.0, sw, 2.0), col_outer, true)
+		draw_rect(Rect2(cx - sw * 0.5 + 6.0, cy - 1.0, maxf(6.0, sw - 12.0), 2.0), col_inner, true)
+
+
+class _ArenaTorchLayer extends Control:
+	var _floor_num: int = 1
+	var _frame: int = 0
+	var _accum: float = 0.0
+
+	func set_biome_floor(floor_num: int) -> void:
+		_floor_num = maxi(1, floor_num)
+		queue_redraw()
+
+	func _process(delta: float) -> void:
+		if UIMotion.reduced_motion or not is_visible_in_tree():
+			return
+		_accum += delta
+		if _accum >= 0.40:
+			_accum = 0.0
+			_frame = 1 - _frame
+			queue_redraw()
+
+	func _draw() -> void:
+		if size.x < 120.0 or size.y < 60.0:
+			return
+		# Floor 1 is an outdoor desert town; only draw wall torches on indoor dungeon floors (Floor 2+)
+		var idx := (_floor_num - 1) % 5
+		if idx == 0:
+			return
+		var flame_col := Color("#F2A842")
+		var tip_col := Color("#FFF4B8")
+		if idx == 1:
+			flame_col = Color("#9E56E0")
+			tip_col = Color("#E0B8FF")
+		elif idx == 2:
+			flame_col = Color("#58C4DD")
+			tip_col = Color("#D6F6FF")
+		elif idx == 4:
+			flame_col = Color("#D868FF")
+			tip_col = Color("#FFD98A")
+
+		var y_base := floorf(size.y * 0.28)
+		for tx in [7.0, size.x - 11.0]:
+			# Iron sconce bracket tucked cleanly against outer wall edge
+			draw_rect(Rect2(Vector2(tx, y_base), Vector2(4, 8)), Color("#30263C"), true)
+			draw_rect(Rect2(Vector2(tx - 1.0, y_base - 2.0), Vector2(6, 2)), Color("#726680"), true)
+			# 2-frame flickering pixel flame + subtle glow (does not overlap HUD)
+			var f_h := 5.0 if (_frame == 0 or UIMotion.reduced_motion) else 7.0
+			draw_circle(Vector2(tx + 2.0, y_base - 4.0), 10.0 if _frame == 0 else 11.0, Color(flame_col.r, flame_col.g, flame_col.b, 0.12))
+			draw_rect(Rect2(Vector2(tx, y_base - f_h - 1.0), Vector2(4, f_h)), flame_col, true)
+			draw_rect(Rect2(Vector2(tx + 1.0, y_base - f_h + 1.0), Vector2(2, maxf(2.0, f_h - 3.0))), tip_col, true)

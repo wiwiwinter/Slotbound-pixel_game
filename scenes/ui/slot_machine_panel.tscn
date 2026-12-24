@@ -54,7 +54,7 @@ focus_mode = 2
 disabled = true
 tooltip_text = "Class Ultimate Skill (Charges +1 per spin; ready at 5/5)"
 theme_override_font_sizes/font_size = 10
-text = "ULT □□□□□"
+text = "ULT 0/5"
 clip_text = true
 
 [node name="CostTag" type="Label" parent="CabinetVBox/CabinetHeader/HeaderRow"]

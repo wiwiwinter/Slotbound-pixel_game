@@ -24,6 +24,7 @@ var _cells: Array[PanelContainer] = []
 var _icons: Array[TextureRect] = []
 var _boost_badges: Array[Label] = []
 var _hazard_badges: Array[Label] = []
+var _cell_overlays: Array[Control] = []
 var _row_hazards: Dictionary = {}
 var _pattern_rows: Array[int] = []
 var _spin_streak_overlay: Control
@@ -62,6 +63,7 @@ func _build_reel_strip_nodes() -> void:
 	_cells.clear()
 	_icons.clear()
 	_boost_badges.clear()
+	_cell_overlays.clear()
 	for i in range(4):
 		var cell := PanelContainer.new()
 		cell.name = "StripCell%d" % i
@@ -82,6 +84,13 @@ func _build_reel_strip_nodes() -> void:
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cell_layer.add_child(icon)
+
+		var fx_ov := _CellArtOverlay.new()
+		fx_ov.name = "CellArtOverlay"
+		fx_ov.set_anchors_preset(Control.PRESET_FULL_RECT)
+		fx_ov.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cell_layer.add_child(fx_ov)
+		_cell_overlays.append(fx_ov)
 
 		var boost_badge := Label.new()
 		boost_badge.name = "BoostBadge"
@@ -228,6 +237,12 @@ func set_payline_highlight(mode: String) -> void:
 
 func set_row_hazards(hazards: Dictionary) -> void:
 	_row_hazards = hazards.duplicate()
+	for i in range(_cell_overlays.size()):
+		var ov := _cell_overlays[i] as _CellArtOverlay
+		if ov != null:
+			var r_idx := i - 1
+			var hk: StringName = _row_hazards.get(r_idx, &"") if (r_idx >= 0 and r_idx <= 2) else &""
+			ov.set_hazard(hk)
 	if state == ReelState.IDLE:
 		_apply_idle_cell_styles("none")
 
@@ -351,6 +366,10 @@ func _refresh_textures() -> void:
 				_boost_badges[i].text = "+"
 		if i < _cells.size():
 			_cells[i].tooltip_text = SymbolGuide.describe(sym, _prob_config) if sym != null else ""
+		if i < _cell_overlays.size():
+			var ov := _cell_overlays[i] as _CellArtOverlay
+			if ov != null:
+				ov.set_symbol_id(sym.symbol_id if sym != null else &"")
 
 
 func _layout_cells() -> void:
@@ -453,3 +472,76 @@ func _apply_idle_cell_styles(highlight_mode: String) -> void:
 			"panel",
 			UIPalette.make_pixel_box(bg, border, border_px, 0, 2, 2)
 		)
+
+
+class _CellArtOverlay extends Control:
+	var _symbol_id: StringName = &""
+	var _hazard_kind: StringName = &""
+	var _frame_idx: int = 0
+	var _accum: float = 0.0
+
+	func set_symbol_id(sid: StringName) -> void:
+		if _symbol_id != sid:
+			_symbol_id = sid
+			queue_redraw()
+
+	func set_hazard(hk: StringName) -> void:
+		if _hazard_kind != hk:
+			_hazard_kind = hk
+			set_process(not hk.is_empty() and not UIMotion.reduced_motion)
+			queue_redraw()
+
+	func _process(delta: float) -> void:
+		if UIMotion.reduced_motion or _hazard_kind.is_empty():
+			set_process(false)
+			return
+		_accum += delta
+		if _accum >= 0.22:
+			_accum = 0.0
+			_frame_idx = (_frame_idx + 1) % 3
+			queue_redraw()
+
+	func _draw() -> void:
+		var w := size.x
+		var h := size.y
+		if w < 10.0 or h < 10.0:
+			return
+		# Distinct non-color-only corner shapes for Skull (notched danger brackets) and Wild (4-point diamonds)
+		if _symbol_id == &"skull":
+			var sc := Color("#4D1A20", 0.90)
+			draw_line(Vector2(2, 2), Vector2(7, 2), sc, 2.0)
+			draw_line(Vector2(2, 2), Vector2(2, 7), sc, 2.0)
+			draw_line(Vector2(w - 2, 2), Vector2(w - 7, 2), sc, 2.0)
+			draw_line(Vector2(w - 2, 2), Vector2(w - 2, 7), sc, 2.0)
+			draw_line(Vector2(2, h - 2), Vector2(7, h - 2), sc, 2.0)
+			draw_line(Vector2(2, h - 2), Vector2(2, h - 7), sc, 2.0)
+			draw_line(Vector2(w - 2, h - 2), Vector2(w - 7, h - 2), sc, 2.0)
+			draw_line(Vector2(w - 2, h - 2), Vector2(w - 2, h - 7), sc, 2.0)
+		elif _symbol_id == &"wild":
+			var wc := Color("#F2C45A", 0.95)
+			for pt in [Vector2(4, 4), Vector2(w - 4, 4), Vector2(4, h - 4), Vector2(w - 4, h - 4)]:
+				draw_colored_polygon(PackedVector2Array([
+					pt + Vector2(0, -3), pt + Vector2(3, 0), pt + Vector2(0, 3), pt + Vector2(-3, 0)
+				]), wc)
+
+		# 3-frame pixel hazard overlays (Burn flames, Frost icicles, Curse glyphs)
+		if _hazard_kind.is_empty():
+			return
+		var f := 0 if UIMotion.reduced_motion else _frame_idx
+		match _hazard_kind:
+			&"burn":
+				var dy := float(f) * 1.5
+				draw_rect(Rect2(Vector2(3, h - 7 - dy), Vector2(3, 4)), Color("#F27248", 0.92), true)
+				draw_rect(Rect2(Vector2(w - 6, h - 6 - (2.0 - dy)), Vector2(3, 4)), Color("#FFD98A", 0.90), true)
+				draw_rect(Rect2(Vector2(w * 0.5 - 1.5, h - 5 - dy * 0.5), Vector2(3, 3)), Color("#D64242", 0.85), true)
+			&"frost":
+				var ic := Color("#84E0FF", 0.92)
+				draw_colored_polygon(PackedVector2Array([Vector2(2, 2), Vector2(8, 2), Vector2(2, 8)]), ic)
+				draw_colored_polygon(PackedVector2Array([Vector2(w - 2, 2), Vector2(w - 8, 2), Vector2(w - 2, 8)]), ic)
+				if f == 1:
+					draw_rect(Rect2(Vector2(w - 7, h - 7), Vector2(3, 3)), Color("#D6F6FF", 0.85), true)
+			&"curse":
+				var cc := Color("#9E56E0", 0.90)
+				var pulse := 1.0 if f == 1 else 0.0
+				draw_rect(Rect2(Vector2(3, 3), Vector2(3 + pulse, 3 + pulse)), cc, true)
+				draw_rect(Rect2(Vector2(w - 6 - pulse, h - 6 - pulse), Vector2(3 + pulse, 3 + pulse)), Color("#E0B8FF", 0.85), true)

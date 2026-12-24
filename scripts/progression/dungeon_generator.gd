@@ -13,6 +13,7 @@ const NORMAL_ENEMY_PATHS := [
 	"res://resources/combat/enemy_iron_locksmith.tres",
 	"res://resources/combat/enemy_hazard_mage.tres",
 	"res://resources/combat/enemy_armored_sentinel.tres",
+	"res://resources/combat/enemy_dread_harvester.tres",
 ]
 
 const ELITE_ENEMY_PATHS := [
@@ -21,6 +22,7 @@ const ELITE_ENEMY_PATHS := [
 	"res://resources/combat/enemy_hexweaver_archon.tres",
 	"res://resources/combat/enemy_void_croupier.tres",
 	"res://resources/combat/enemy_fog_hunter.tres",
+	"res://resources/combat/enemy_abyssal_juggernaut.tres",
 ]
 
 const BOSS_ENEMY_PATHS := [
@@ -28,6 +30,7 @@ const BOSS_ENEMY_PATHS := [
 	"res://resources/combat/enemy_gilded_automaton.tres",
 	"res://resources/combat/enemy_croupier_lich.tres",
 	"res://resources/combat/enemy_arch_croupier.tres",
+	"res://resources/combat/enemy_slotbound_sovereign.tres",
 ]
 
 const EVENT_SPRITE_PATHS := {
@@ -243,7 +246,7 @@ func build_encounter_of_type(
 			var raw_g := rng.randi_range(base.gold_bounty_min, maxi(base.gold_bounty_min, base.gold_bounty_max))
 			node.gold_reward = roundi(float(raw_g) * (1.0 + float(node.floor_number - 1) * 0.25))
 		EncounterNodeData.EncounterType.BOSS:
-			var boss_scale := 1.0 + float(maxi(0, node.floor_number - 1)) * 0.40
+			var boss_scale := 1.0 + float(maxi(0, node.floor_number - 1)) * 0.40 + float(maxi(0, node.floor_number - 2)) * 0.12
 			node.difficulty_scale = boss_scale
 			var boss_idx := fixed_pool_index
 			if boss_idx < 0 and not _boss_pool.is_empty():

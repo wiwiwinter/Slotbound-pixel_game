@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="CombatStatsData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/combat_stats_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/enemy_abyssal_juggernaut.png" id="2_sprite"]
+
+[resource]
+script = ExtResource("1_script")
+unit_id = &"abyssal_juggernaut"
+display_name = "Abyssal Juggernaut"
+max_hp = 82
+base_attack = 12
+base_defense = 7
+base_heal_power = 0
+crit_chance = 0.16
+crit_multiplier = 1.6
+starting_luck = 0
+sprite = ExtResource("2_sprite")
+behavior_id = &"abyssal_juggernaut"
+is_boss = false
+min_floor = 3
+gold_bounty_min = 28
+gold_bounty_max = 38
+preferred_loot_ids = Array[StringName]([&"molten_core", &"obsidian_plate", &"berserker_tonic"])
+preferred_reward_symbol = &"sword"
+relic_drop_chance = 1.0

@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="CombatStatsData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/combat_stats_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/enemy_slotbound_sovereign_boss.png" id="2_sprite"]
+
+[resource]
+script = ExtResource("1_script")
+unit_id = &"slotbound_sovereign"
+display_name = "The Slotbound Sovereign"
+max_hp = 175
+base_attack = 15
+base_defense = 9
+base_heal_power = 5
+crit_chance = 0.24
+crit_multiplier = 1.7
+starting_luck = 6
+sprite = ExtResource("2_sprite")
+behavior_id = &"boss_sovereign"
+is_boss = true
+boss_phase2_hp_ratio = 0.5
+boss_phase2_title = "Phase 2: Rigged Cataclysm!"
+boss_phase2_attack_bonus = 5
+boss_phase2_block_gain = 22
+boss_phase2_regen_gain = 5
+gold_bounty_min = 85
+gold_bounty_max = 115
+preferred_loot_ids = Array[StringName]([&"excalibur_seven", &"crown_of_fortune", &"elixir_of_destiny"])
+preferred_reward_symbol = &"wild"
+relic_drop_chance = 1.0

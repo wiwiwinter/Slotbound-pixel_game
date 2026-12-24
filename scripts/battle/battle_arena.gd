@@ -408,6 +408,14 @@ func bind_combatants(player: CombatantState, enemy: CombatantState, affix_id: St
 	if enemy != null:
 		active_enemy_behavior_id = enemy.stats.behavior_id if enemy.stats != null else &"dune_raider"
 		enemy_name_label.text = enemy.display_name
+		var is_boss := enemy.stats != null and enemy.stats.is_boss
+		var is_elite := not is_boss and (not affix_id.is_empty() or (enemy.stats != null and enemy.stats.relic_drop_chance >= 0.99))
+		if parchment_frame != null:
+			var frame_border := Color("#C93848") if is_boss else (Color("#8B5CE6") if is_elite else UIPalette.BORDER_IRON_DARK)
+			parchment_frame.add_theme_stylebox_override(
+				"panel",
+				UIPalette.make_pixel_box(UIPalette.PARCHMENT_LIGHT, frame_border, 2, 0, 2, 2)
+			)
 		if enemy.stats != null and enemy.stats.sprite != null:
 			var e_sheet := CombatantAnimator.get_enemy_idle_sheet(enemy.stats.sprite)
 			if e_sheet != null and enemy_animator != null:

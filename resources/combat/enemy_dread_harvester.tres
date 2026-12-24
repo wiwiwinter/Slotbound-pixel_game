@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="CombatStatsData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/combat_stats_data.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/enemy_dread_harvester.png" id="2_sprite"]
+
+[resource]
+script = ExtResource("1_script")
+unit_id = &"dread_harvester"
+display_name = "Dread Harvester"
+max_hp = 54
+base_attack = 10
+base_defense = 4
+base_heal_power = 4
+crit_chance = 0.14
+crit_multiplier = 1.55
+starting_luck = 0
+sprite = ExtResource("2_sprite")
+behavior_id = &"dread_harvester"
+is_boss = false
+min_floor = 3
+gold_bounty_min = 18
+gold_bounty_max = 26
+preferred_loot_ids = Array[StringName]([&"vampire_fang", &"cursed_idol", &"crimson_vial"])
+preferred_reward_symbol = &"skull"
+relic_drop_chance = 0.25

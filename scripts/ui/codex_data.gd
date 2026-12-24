@@ -23,15 +23,18 @@ const BESTIARY_ENTRIES := [
 	{"id": "iron_locksmith", "name": "Iron Locksmith", "tier": "Normal", "sprite": "res://assets/sprites/characters/enemy_chain_jailer.png", "desc": "Warden of tumblers who locks a reel for 2 spins at a time."},
 	{"id": "hazard_mage", "name": "Hazard Mage", "tier": "Normal", "sprite": "res://assets/sprites/characters/enemy_cultist.png", "desc": "Elemental caster scorching and freezing random grid cells with Burn and Frost."},
 	{"id": "armored_sentinel", "name": "Armored Sentinel", "tier": "Normal", "sprite": "res://assets/sprites/characters/enemy_boneguard.png", "desc": "Heavy plate guardian that deflects all direct hits under 5 damage."},
+	{"id": "dread_harvester", "name": "Dread Harvester", "tier": "Normal F3+", "sprite": "res://assets/sprites/characters/enemy_dread_harvester.png", "desc": "Deep-floor reaper that curses reel cells, drains life, and executes with Bleed."},
 	{"id": "iron_executioner", "name": "Iron Executioner", "tier": "Elite", "sprite": "res://assets/sprites/characters/enemy_executioner.png", "desc": "Heavy bruiser inflicting Vulnerable before massive cleaves."},
 	{"id": "gilded_reaver", "name": "Gilded Reaver", "tier": "Elite", "sprite": "res://assets/sprites/characters/enemy_reaver.png", "desc": "Relentless multi-hit champion guarding rich treasure."},
 	{"id": "hexweaver_archon", "name": "Hexweaver Archon", "tier": "Elite", "sprite": "res://assets/sprites/characters/enemy_archon.png", "desc": "Drains Hold charges and floods the drums with Skulls."},
 	{"id": "void_croupier", "name": "Void Croupier", "tier": "Elite", "sprite": "res://assets/sprites/characters/enemy_void_croupier.png", "desc": "Abyssal dealer that locks reels for 2 spins, stacks HEX, and drains Holds."},
 	{"id": "fog_hunter", "name": "Fog Hunter", "tier": "Elite", "sprite": "res://assets/sprites/characters/enemy_reaver.png", "desc": "Mist-cloaked stalker whose dying breath re-fogs the floor map."},
+	{"id": "abyssal_juggernaut", "name": "Abyssal Juggernaut", "tier": "Elite F3+", "sprite": "res://assets/sprites/characters/enemy_abyssal_juggernaut.png", "desc": "Horned magma demon that scorches cells, locks Reel 3, and unleashes 2-hit Cataclysms."},
 	{"id": "skullvault_warden", "name": "Skullvault Warden", "tier": "Boss F1", "sprite": "res://assets/sprites/characters/enemy_warden_boss.png", "desc": "Floor 1 Boss. Phase 2 unleashes fortified Bleed slams."},
 	{"id": "gilded_automaton", "name": "Gilded Automaton", "tier": "Boss F2", "sprite": "res://assets/sprites/characters/enemy_automaton_boss.png", "desc": "Floor 2 Boss. Phase 2 triggers multi-hit barrages & Regen."},
-	{"id": "croupier_lich", "name": "The Croupier Lich", "tier": "Boss F3", "sprite": "res://assets/sprites/characters/enemy_croupier_boss.png", "desc": "Floor 3 Final Boss. Drains Holds, stacks HEX, and unleashes Soul Storms."},
-	{"id": "arch_croupier", "name": "The Arch-Croupier", "tier": "Boss F4+", "sprite": "res://assets/sprites/characters/enemy_arch_croupier_boss.png", "desc": "Secret Endless Boss of the Abyssal Vault. Unleashes Void Barrages & Cataclysms."},
+	{"id": "croupier_lich", "name": "The Croupier Lich", "tier": "Boss F3", "sprite": "res://assets/sprites/characters/enemy_croupier_boss.png", "desc": "Floor 3 Boss. Drains Holds, stacks HEX, and unleashes Soul Storms."},
+	{"id": "arch_croupier", "name": "The Arch-Croupier", "tier": "Boss F4", "sprite": "res://assets/sprites/characters/enemy_arch_croupier_boss.png", "desc": "Floor 4 Boss of the Abyssal Vault. Unleashes Void Barrages & Cataclysms."},
+	{"id": "slotbound_sovereign", "name": "The Slotbound Sovereign", "tier": "Boss F5+", "sprite": "res://assets/sprites/characters/enemy_slotbound_sovereign_boss.png", "desc": "Apex Boss of the Void Vault. Rigs reels, steals Block, and unleashes Phase 2 Cataclysms."},
 ]
 
 

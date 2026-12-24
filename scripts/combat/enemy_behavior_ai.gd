@@ -370,6 +370,86 @@ static func choose_intent(enemy: CombatantState, turn_idx: int, player: Combatan
 					var d := roundi(float(atk) * 1.40)
 					return _intent(&"shadow_rend", "Shadow Rend", d, 1, 0, &"vulnerable", 2, "Next: Rend %d +2 VLN" % d)
 
+		&"dread_harvester":
+			match step:
+				0:
+					var d := maxi(4, atk)
+					var it := _intent(&"grim_reap", "Grim Reap", d, 1, 0, &"bleed", 3, "Next: Reap %d +Curse" % d)
+					it["corrupt_cell"] = &"curse"
+					it["corrupt_turns"] = 2
+					return it
+				1:
+					var d := maxi(3, atk - 1)
+					var it := _intent(&"soul_harvest", "Soul Harvest", d, 1, 0, &"weakened", 2, "Next: Harvest %d +Heal" % d)
+					it["self_heal"] = 7
+					return it
+				_:
+					var d := roundi(float(atk) * 1.50)
+					return _intent(&"execution_scythe", "Scythe", d, 1, 0, &"vulnerable", 2, "Next: Scythe %d +2 VLN" % d)
+
+		&"abyssal_juggernaut":
+			match step:
+				0:
+					var d := atk + 2
+					var it := _intent(&"hellfire_slam", "Hellfire", d, 1, 0, &"vulnerable", 2, "Next: Hellfire %d +Burn" % d)
+					it["corrupt_cell"] = &"burn"
+					it["corrupt_turns"] = 3
+					return it
+				1:
+					var d := maxi(4, atk - 1)
+					var blk := def + 9
+					var it := _intent(&"dread_aegis", "Dread Aegis", d, 1, blk, &"", 0, "Next: Lock R3 %d +%dB" % [d, blk])
+					it["lock_reel"] = 2
+					it["lock_reel_spins"] = 2
+					return it
+				_:
+					var d := maxi(5, roundi(float(atk) * 0.72))
+					return _intent(&"molten_cataclysm", "Cataclysm", d, 2, 0, &"bleed", 3, "Next: Cataclysm %dx2 +BLD" % d)
+
+		&"boss_sovereign":
+			if phase >= 2:
+				match step:
+					0:
+						var d := maxi(6, roundi(float(atk) * 0.65))
+						var it := _intent(&"sovereign_ruin", "Sovereign Ruin", d, 2, 0, &"cursed_reels", 2, "Next: Ruin %dx2 +Frost" % d)
+						it["drain_hold"] = 1
+						it["corrupt_cell"] = &"frost"
+						it["corrupt_turns"] = 3
+						return it
+					1:
+						var d := atk + 4
+						var it := _intent(&"abyssal_ante", "Abyssal Ante", d, 1, def + 8, &"vulnerable", 2, "Next: Ante %d +Burn/Heal" % d)
+						it["corrupt_cell"] = &"burn"
+						it["corrupt_turns"] = 3
+						it["self_heal"] = 10
+						return it
+					_:
+						var d := roundi(float(atk) * 1.65)
+						var it := _intent(&"final_spin", "Final Spin", d, 1, 0, &"bleed", 4, "Next: Final %d +Lock R1" % d)
+						it["lock_reel"] = 0
+						it["lock_reel_spins"] = 2
+						return it
+			else:
+				match step:
+					0:
+						var d := atk + 1
+						var it := _intent(&"rigged_decree", "Rigged Decree", d, 1, 0, &"cursed_reels", 1, "Next: Decree %d +Lock R2" % d)
+						it["lock_reel"] = 1
+						it["lock_reel_spins"] = 2
+						it["corrupt_cell"] = &"curse"
+						it["corrupt_turns"] = 2
+						return it
+					1:
+						var d := maxi(4, roundi(float(atk) * 0.48))
+						return _intent(&"cursed_jackpot", "Cursed Jackpot", d, 3, 0, &"bleed", 2, "Next: Jackpot %dx3 +BLD" % d)
+					_:
+						var d := roundi(float(atk) * 1.40)
+						var it := _intent(&"house_tax", "House Tax", d, 1, def + 6, &"", 0, "Next: Tax %d Steal Blk" % d)
+						it["steal_block"] = 8
+						it["corrupt_cell"] = &"burn"
+						it["corrupt_turns"] = 2
+						return it
+
 	# Default skirmisher pattern (Dune Raider)
 	match step:
 		0:

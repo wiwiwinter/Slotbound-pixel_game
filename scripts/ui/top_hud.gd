@@ -36,6 +36,7 @@ var _hp_bar_tween: Tween
 var _hp_ghost_bar: ProgressBar = null
 var _gold_pop_tween: Tween
 var _sanctuary_glow_tween: Tween
+var _hp_low_pulse_tween: Tween
 
 
 func _ready() -> void:
@@ -59,6 +60,9 @@ func _exit_tree() -> void:
 	if _sanctuary_glow_tween != null and _sanctuary_glow_tween.is_valid():
 		_sanctuary_glow_tween.kill()
 		_sanctuary_glow_tween = null
+	if _hp_low_pulse_tween != null and _hp_low_pulse_tween.is_valid():
+		_hp_low_pulse_tween.kill()
+		_hp_low_pulse_tween = null
 
 
 func _apply_styles() -> void:
@@ -156,6 +160,16 @@ func _set_hp_fill(is_low: bool) -> void:
 		"fill",
 		UIPalette.make_pixel_box(fill_col, UIPalette.BORDER_IRON_DARK, 1, 0, 0, 0)
 	)
+	if _hp_low_pulse_tween != null and _hp_low_pulse_tween.is_valid():
+		_hp_low_pulse_tween.kill()
+		_hp_low_pulse_tween = null
+	if is_low and is_inside_tree() and not UIMotion.reduced_motion:
+		_hp_low_pulse_tween = hp_bar.create_tween().set_loops()
+		_hp_low_pulse_tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_hp_low_pulse_tween.tween_property(hp_bar, "modulate", Color(1.30, 0.88, 0.88, 1.0), 0.45)
+		_hp_low_pulse_tween.tween_property(hp_bar, "modulate", Color.WHITE, 0.45)
+	else:
+		hp_bar.modulate = Color.WHITE
 
 
 func set_prototype_values(

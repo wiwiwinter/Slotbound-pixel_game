@@ -70,6 +70,46 @@ var _lever_drag_start_y: float = -1.0
 var _reel_swipe_start_y: float = -1.0
 var nudge_button: Button = null
 var _ult_meter_display: _UltimateMeterDisplay = null
+var _spin_glint_fx: _SpinGlintFx = null
+var _payline_pulse_tween: Tween
+
+
+class _SpinGlintFx extends Control:
+	var active: bool = true
+	var _t: float = 0.0
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		set_process(not UIMotion.reduced_motion)
+
+	func set_active(flag: bool) -> void:
+		active = flag
+		set_process(active and not UIMotion.reduced_motion)
+		queue_redraw()
+
+	func _process(delta: float) -> void:
+		if UIMotion.reduced_motion or not active:
+			set_process(false)
+			queue_redraw()
+			return
+		_t += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		if not active or UIMotion.reduced_motion:
+			return
+		var w := size.x
+		var h := size.y
+		if w < 24.0 or h < 16.0:
+			return
+		var cycle := fmod(_t * 0.65, 3.2)
+		if cycle < 0.60:
+			var gx := -12.0 + (w + 24.0) * (cycle / 0.60)
+			for row_i in range(4, int(h) - 6, 4):
+				var rx := floorf((gx - float(row_i) * 0.42) * 0.5) * 2.0
+				if rx >= 4.0 and rx <= w - 10.0:
+					draw_rect(Rect2(rx, float(row_i), 4.0, 4.0), Color(1.0, 0.94, 0.78, 0.20))
 
 
 class _UltimateMeterDisplay extends Control:
@@ -119,18 +159,71 @@ class _UltimateMeterDisplay extends Control:
 			set_process(false)
 		queue_redraw()
 
-	func _get_palette() -> Dictionary:
-		match class_id:
+	static func get_class_palette(cid: String) -> Dictionary:
+		match cid:
 			"gilded_rogue":
-				return {"core": Color("#2FB872"), "bright": Color("#8AF2A8"), "dark": Color("#145E3B"), "spark": Color("#FFE478")}
+				return {
+					"core": Color("#2FB872"),
+					"bright": Color("#8AF2A8"),
+					"dark": Color("#145E3B"),
+					"spark": Color("#FFE478"),
+					"ready_bg": Color("#27A866"),
+					"ready_hover": Color("#38CC7E"),
+					"ready_press": Color("#197345"),
+					"ready_border": Color("#B8FFD0"),
+					"ready_text": Color("#0F1E16"),
+				}
 			"stormcaller":
-				return {"core": Color("#2EB8E6"), "bright": Color("#9AF0FF"), "dark": Color("#15577A"), "spark": Color("#FFFFFF")}
+				return {
+					"core": Color("#2EB8E6"),
+					"bright": Color("#9AF0FF"),
+					"dark": Color("#15577A"),
+					"spark": Color("#FFFFFF"),
+					"ready_bg": Color("#24A8D8"),
+					"ready_hover": Color("#46C9F5"),
+					"ready_press": Color("#177499"),
+					"ready_border": Color("#CCF7FF"),
+					"ready_text": Color("#0B1B26"),
+				}
 			"paladin":
-				return {"core": Color("#E6B838"), "bright": Color("#FFF3A8"), "dark": Color("#8C6214"), "spark": Color("#FFFFFF")}
+				return {
+					"core": Color("#E6B838"),
+					"bright": Color("#FFF3A8"),
+					"dark": Color("#8C6214"),
+					"spark": Color("#FFFFFF"),
+					"ready_bg": Color("#F5B82E"),
+					"ready_hover": Color("#FFD15C"),
+					"ready_press": Color("#C28616"),
+					"ready_border": Color("#FFF8D2"),
+					"ready_text": Color("#1C1018"),
+				}
 			"warlock":
-				return {"core": Color("#9B4CE6"), "bright": Color("#DCA6FF"), "dark": Color("#4D1D80"), "spark": Color("#FF9CE6")}
+				return {
+					"core": Color("#9B4CE6"),
+					"bright": Color("#DCA6FF"),
+					"dark": Color("#4D1D80"),
+					"spark": Color("#FF9CE6"),
+					"ready_bg": Color("#8F3CE0"),
+					"ready_hover": Color("#B062F7"),
+					"ready_press": Color("#5D2299"),
+					"ready_border": Color("#F0CCFF"),
+					"ready_text": Color("#FFF6FF"),
+				}
 			_:
-				return {"core": Color("#E86A24"), "bright": Color("#FFB84D"), "dark": Color("#8F2E14"), "spark": Color("#FFF0A8")}
+				return {
+					"core": Color("#E86A24"),
+					"bright": Color("#FFB84D"),
+					"dark": Color("#8F2E14"),
+					"spark": Color("#FFF0A8"),
+					"ready_bg": Color("#E86A24"),
+					"ready_hover": Color("#FF8A3D"),
+					"ready_press": Color("#A84214"),
+					"ready_border": Color("#FFE0A3"),
+					"ready_text": Color("#1C1018"),
+				}
+
+	func _get_palette() -> Dictionary:
+		return get_class_palette(class_id)
 
 	func _draw() -> void:
 		var w := size.x
@@ -211,15 +304,18 @@ class _UltimateMeterDisplay extends Control:
 			draw_rect(Rect2(tx, iy + ih - 2.0, 1.0, 2.0), Color(0.06, 0.04, 0.10, 0.72))
 
 	func _draw_ready_fx(w: float, h: float) -> void:
-		# Periodic diagonal pixel glint sweep that never obscures the centered ULT READY text.
+		var pal := _get_palette()
+		var bright_c: Color = pal["bright"]
+		var spark_c: Color = pal["spark"]
+		# Periodic diagonal pixel glint sweep in the hero's class color.
 		var cycle := fmod(_anim_t * 1.15, 1.8)
 		if cycle < 0.75:
 			var gx := -14.0 + (w + 28.0) * (cycle / 0.75)
 			for row_i in range(0, int(h), 4):
 				var rx := floorf((gx - float(row_i) * 0.45) * 0.5) * 2.0
 				if rx >= 2.0 and rx <= w - 8.0:
-					draw_rect(Rect2(rx, float(row_i), 4.0, 4.0), Color(1.0, 0.98, 0.85, 0.24))
-		# 4 blinking corner pixel sparkles.
+					draw_rect(Rect2(rx, float(row_i), 4.0, 4.0), Color(spark_c.r, spark_c.g, spark_c.b, 0.24))
+		# 4 blinking corner pixel sparkles in the hero's class palette.
 		var blink := int(floorf(_anim_t * 6.0)) % 2
 		var corners := [
 			Vector2(5.0, 5.0),
@@ -230,10 +326,10 @@ class _UltimateMeterDisplay extends Control:
 		for ci in range(corners.size()):
 			var p: Vector2 = corners[ci]
 			if (ci + blink) % 2 == 0:
-				draw_rect(Rect2(p.x + 2.0, p.y, 2.0, 6.0), Color("#FFF8D0"))
-				draw_rect(Rect2(p.x, p.y + 2.0, 6.0, 2.0), Color("#FFF8D0"))
+				draw_rect(Rect2(p.x + 2.0, p.y, 2.0, 6.0), spark_c)
+				draw_rect(Rect2(p.x, p.y + 2.0, 6.0, 2.0), spark_c)
 			else:
-				draw_rect(Rect2(p.x + 2.0, p.y + 2.0, 2.0, 2.0), Color("#FFE27A"))
+				draw_rect(Rect2(p.x + 2.0, p.y + 2.0, 2.0, 2.0), bright_c)
 
 
 func _ready() -> void:
@@ -336,6 +432,11 @@ func _connect_signals() -> void:
 			if not is_spinning and not combat_locked:
 				ultimate_requested.emit()
 		)
+	if spin_button != null and _spin_glint_fx == null:
+		_spin_glint_fx = _SpinGlintFx.new()
+		_spin_glint_fx.name = "SpinGlintFx"
+		spin_button.add_child(_spin_glint_fx)
+	_start_payline_marker_pulse()
 	if lever_animation != null:
 		lever_animation.pull_impacted.connect(_on_lever_pull_impacted)
 	if reel_well != null:
@@ -487,6 +588,28 @@ func _exit_tree() -> void:
 	if _combo_flash_tween != null and _combo_flash_tween.is_valid():
 		_combo_flash_tween.kill()
 		_combo_flash_tween = null
+	if _payline_pulse_tween != null and _payline_pulse_tween.is_valid():
+		_payline_pulse_tween.kill()
+		_payline_pulse_tween = null
+
+
+func _start_payline_marker_pulse() -> void:
+	if UIMotion.reduced_motion or not is_inside_tree():
+		return
+	var left_mark := get_node_or_null("CabinetVBox/MachineBodyRow/ReelWell/WellRow/LeftPaylineMark") as Label
+	var right_mark := get_node_or_null("CabinetVBox/MachineBodyRow/ReelWell/WellRow/RightPaylineMark") as Label
+	if left_mark == null or right_mark == null:
+		return
+	left_mark.add_theme_color_override("font_color", UIPalette.FOCUS_GOLD)
+	right_mark.add_theme_color_override("font_color", UIPalette.FOCUS_GOLD)
+	if _payline_pulse_tween != null and _payline_pulse_tween.is_valid():
+		_payline_pulse_tween.kill()
+	_payline_pulse_tween = create_tween().set_loops()
+	_payline_pulse_tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_payline_pulse_tween.tween_property(left_mark, "modulate", Color(1.0, 0.92, 0.55, 1.0), 0.75)
+	_payline_pulse_tween.parallel().tween_property(right_mark, "modulate", Color(1.0, 0.92, 0.55, 1.0), 0.75)
+	_payline_pulse_tween.tween_property(left_mark, "modulate", Color(0.65, 0.56, 0.36, 0.75), 0.75)
+	_payline_pulse_tween.parallel().tween_property(right_mark, "modulate", Color(0.65, 0.56, 0.36, 0.75), 0.75)
 
 
 func update_ultimate_button(charge: int, max_charge: int, class_id: String = "ironclad") -> void:
@@ -497,22 +620,28 @@ func update_ultimate_button(charge: int, max_charge: int, class_id: String = "ir
 	ultimate_button.disabled = not ready
 	ultimate_button.pivot_offset = ultimate_button.size * 0.5
 	if ready:
+		var pal := _UltimateMeterDisplay.get_class_palette(class_id)
+		var r_bg: Color = pal["ready_bg"]
+		var r_hov: Color = pal["ready_hover"]
+		var r_prs: Color = pal["ready_press"]
+		var r_brd: Color = pal["ready_border"]
+		var r_txt: Color = pal["ready_text"]
 		ultimate_button.text = "★ ULT READY!"
-		var norm := UIDesignSystem.make_3d_pixel_box(Color("#F5A623"), Color("#FFF3B0"), 4, 3, false)
-		var hov := UIDesignSystem.make_3d_pixel_box(Color("#FFBE3D"), Color.WHITE, 4, 3, false)
-		var prs := UIDesignSystem.make_3d_pixel_box(Color("#C97D14"), UIPalette.BORDER_IRON_DARK, 4, 3, true)
+		var norm := UIDesignSystem.make_3d_pixel_box(r_bg, r_brd, 4, 3, false)
+		var hov := UIDesignSystem.make_3d_pixel_box(r_hov, Color.WHITE, 4, 3, false)
+		var prs := UIDesignSystem.make_3d_pixel_box(r_prs, UIPalette.BORDER_IRON_DARK, 4, 3, true)
 		ultimate_button.add_theme_stylebox_override("normal", norm)
 		ultimate_button.add_theme_stylebox_override("hover", hov)
 		ultimate_button.add_theme_stylebox_override("pressed", prs)
 		ultimate_button.add_theme_stylebox_override("focus", hov)
-		ultimate_button.add_theme_color_override("font_color", Color("#1C1018"))
-		ultimate_button.add_theme_color_override("font_hover_color", Color("#1C1018"))
+		ultimate_button.add_theme_color_override("font_color", r_txt)
+		ultimate_button.add_theme_color_override("font_hover_color", r_txt)
 		if not _was_ult_ready and is_inside_tree():
 			sfx_hooks.play_cue(&"relic_chime", 1.25)
 		if (_ult_pulse_tween == null or not _ult_pulse_tween.is_valid()) and is_inside_tree():
 			_ult_pulse_tween = ultimate_button.create_tween().set_loops()
 			_ult_pulse_tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-			_ult_pulse_tween.tween_property(ultimate_button, "modulate", Color(1.22, 1.18, 0.92, 1.0), 0.45)
+			_ult_pulse_tween.tween_property(ultimate_button, "modulate", Color(1.18, 1.18, 1.18, 1.0), 0.45)
 			_ult_pulse_tween.parallel().tween_property(ultimate_button, "scale", Vector2(1.06, 1.06), 0.45)
 			_ult_pulse_tween.tween_property(ultimate_button, "modulate", Color.WHITE, 0.45)
 			_ult_pulse_tween.parallel().tween_property(ultimate_button, "scale", Vector2.ONE, 0.45)
@@ -523,7 +652,8 @@ func update_ultimate_button(charge: int, max_charge: int, class_id: String = "ir
 		ultimate_button.modulate = Color.WHITE
 		ultimate_button.scale = Vector2.ONE
 		ultimate_button.text = "ULT %d/%d" % [clamped, max_charge]
-		var charge_border := Color("#58C4DD") if clamped >= max_charge - 1 else (Color("#8B6AE6") if clamped > 0 else UIPalette.BORDER_IRON_LIGHT)
+		var ch_pal := _UltimateMeterDisplay.get_class_palette(class_id)
+		var charge_border: Color = ch_pal["bright"] if clamped >= max_charge - 1 else (ch_pal["core"] if clamped > 0 else UIPalette.BORDER_IRON_LIGHT)
 		var ch_box := UIPalette.make_pixel_box(Color("#241C34"), charge_border, 2, 2, 4, 2)
 		ch_box.content_margin_top = 3.0
 		ch_box.content_margin_bottom = 20.0
@@ -1191,6 +1321,8 @@ func _refresh_manipulation_controls() -> void:
 
 	lever_button.disabled = locked
 	spin_button.disabled = locked
+	if _spin_glint_fx != null:
+		_spin_glint_fx.set_active(not locked)
 	wager_button.disabled = locked or (not wager_armed and not free_wager_available and _player_gold_cache < WAGER_GOLD_COST)
 	wager_button.text = "BET ON" if wager_armed else ("FREE BET" if free_wager_available else "Bet 10G")
 	UIDesignSystem.style_button(wager_button, &"amber" if wager_armed else (&"selected" if free_wager_available else &"stone"))

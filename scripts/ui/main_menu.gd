@@ -173,11 +173,15 @@ func set_custom_seed_code(code: String) -> bool:
 	if parsed != 0:
 		custom_seed_value = parsed
 		if seed_button != null:
-			seed_button.text = "Seed: %s (Tap to Clear)" % RunProgressionController.format_seed_code(parsed)
+			seed_button.text = "Seed: %s" % RunProgressionController.format_seed_code(parsed)
+			seed_button.tooltip_text = "Custom seed active (tap to clear)"
+			UIDesignSystem.style_button(seed_button, &"selected")
 		return true
 	custom_seed_value = 0
 	if seed_button != null:
-		seed_button.text = "Seed: Random (Tap to Paste SB-...)"
+		seed_button.text = "Seed: Random"
+		seed_button.tooltip_text = "Tap to paste SB-XXXXXX seed from clipboard"
+		UIDesignSystem.style_button(seed_button, &"stone")
 	return false
 
 
@@ -188,7 +192,7 @@ func _on_seed_button_pressed() -> void:
 	var clip := DisplayServer.clipboard_get() if DisplayServer.get_name() != "headless" else ""
 	if not set_custom_seed_code(clip):
 		if seed_button != null:
-			seed_button.text = "No SB-XXXXXX in Clipboard (Random)"
+			seed_button.text = "No SB- Seed"
 
 
 func _on_play_button_pressed() -> void:
@@ -311,10 +315,11 @@ func refresh_from_save(save_manager: SaveManager) -> void:
 	if mutator_button != null:
 		var mdef := SaveManager.get_mutator_def(save_manager.selected_mutator_id)
 		var mtitle := String(mdef.get("title", "None"))
+		var short_title := mtitle.split(" ")[0] if mtitle.length() > 10 else mtitle
 		var mbonus := roundi(float(mdef.get("shard_bonus", 0.0)) * 100.0)
-		mutator_button.text = ("Mod: %s (+%d%%)" % [mtitle, mbonus]) if mbonus > 0 else "Mod: None"
+		mutator_button.text = ("%s +%d%%" % [short_title, mbonus]) if mbonus > 0 else "Mod: None"
 		mutator_button.tooltip_text = String(mdef.get("desc", "Standard rules."))
-		UIDesignSystem.style_button(mutator_button, &"arcane" if mbonus > 0 else &"stone")
+		UIDesignSystem.style_button(mutator_button, &"selected" if mbonus > 0 else &"stone")
 	daily_run_button.tooltip_text = "Today's UTC fixed-seed dungeon challenge (same dungeon for everyone)"
 
 	# M2: Visible touch caption explaining Heat and Daily Run status

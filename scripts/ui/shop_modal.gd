@@ -39,7 +39,19 @@ var _last_action_note: String = "Visited the Wandering Broker."
 func _ready() -> void:
 	ModalBackdrop.attach(self, "res://assets/sprites/environment/treasure_shop_bg.png", 0.62)
 	_apply_styles()
+	if list_scroll != null:
+		list_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	if empty_list_label != null:
+		empty_list_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	UIDesignSystem.configure_touch_scroll(list_scroll)
+	if stock_list != null and stock_list.get_parent() == list_scroll:
+		list_scroll.remove_child(stock_list)
+		var pad := MarginContainer.new()
+		pad.name = "StockPad"
+		pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pad.add_theme_constant_override("margin_right", 14)
+		pad.add_child(stock_list)
+		list_scroll.add_child(pad)
 	stock_list.mouse_filter = Control.MOUSE_FILTER_PASS
 	buy_tab_button.pressed.connect(func() -> void: set_mode(ShopMode.BUY))
 	sell_tab_button.pressed.connect(func() -> void: set_mode(ShopMode.SELL))
@@ -52,10 +64,16 @@ func _apply_styles() -> void:
 	UIDesignSystem.style_card(card_panel, UIPalette.FOCUS_GOLD, UIPalette.BG_HUD, 10, 8)
 	UIDesignSystem.style_recessed_box(tooltip_panel, UIPalette.BORDER_IRON_DARK, 8, 5)
 	gold_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+	UIDesignSystem.apply_number_font(gold_label, 11)
 	discount_label.add_theme_color_override("font_color", Color("#9BE3A8"))
+	UIDesignSystem.apply_number_font(discount_label, 10)
 	tip_stats_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+	UIDesignSystem.apply_number_font(tip_stats_label, 10)
 	tip_desc_label.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
 	feedback_label.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
+	UIDesignSystem.apply_number_font(sell_tab_button, 10)
+	UIDesignSystem.apply_number_font(action_button, 10)
+	UIDesignSystem.apply_number_font(restock_button, 10)
 	UIDesignSystem.style_button(action_button, &"primary")
 	UIDesignSystem.style_button(restock_button, &"amber")
 	UIDesignSystem.style_button(leave_button, &"stone")
@@ -150,14 +168,14 @@ func _rebuild_entry_buttons() -> void:
 			var is_sold := bool(entry.get("sold", false))
 			var price := int(entry.get("price", 0))
 			var btn := Button.new()
-			btn.custom_minimum_size = Vector2(268, 44)
+			btn.custom_minimum_size = Vector2(0, 44)
 			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			btn.focus_mode = Control.FOCUS_ALL
 			btn.mouse_filter = Control.MOUSE_FILTER_PASS
 			btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			btn.icon = _resolve_shop_entry_icon(entry)
-			btn.add_theme_font_size_override("font_size", 10)
+			UIDesignSystem.apply_number_font(btn, 10)
 			btn.text = "%s  -  %s" % [
 				String(entry.get("title", "Item")),
 				"SOLD" if is_sold else ("%dG" % price),
@@ -187,14 +205,14 @@ func _rebuild_entry_buttons() -> void:
 				else maxi(4, item.gold_value / 2)
 			)
 			var btn := Button.new()
-			btn.custom_minimum_size = Vector2(268, 44)
+			btn.custom_minimum_size = Vector2(0, 44)
 			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			btn.focus_mode = Control.FOCUS_ALL
 			btn.mouse_filter = Control.MOUSE_FILTER_PASS
 			btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			btn.icon = item.icon
-			btn.add_theme_font_size_override("font_size", 10)
+			UIDesignSystem.apply_number_font(btn, 10)
 			btn.text = "[%s] %s  (+%dG)" % [item.get_rarity_name(), item.display_name, sell_val]
 			btn.tooltip_text = item.format_full_tooltip()
 			LongPressHint.attach(btn, Callable())

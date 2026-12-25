@@ -84,11 +84,11 @@ func _setup_filter_buttons() -> void:
 		c.queue_free()
 	_filter_buttons.clear()
 	var filters := [
-		{"id": -1, "label": "All", "icon": &"", "tip": "All items"},
-		{"id": ItemData.ItemCategory.WEAPON, "label": "", "icon": &"normal", "tip": "Weapons"},
-		{"id": ItemData.ItemCategory.ARMOR, "label": "", "icon": &"rest", "tip": "Armor"},
-		{"id": ItemData.ItemCategory.ACCESSORY, "label": "", "icon": &"prism", "tip": "Accessories"},
-		{"id": ItemData.ItemCategory.CONSUMABLE, "label": "", "icon": &"heal", "tip": "Consumables"},
+		{"id": -1, "label": "All", "icon": &"", "tex": "", "tip": "All items"},
+		{"id": ItemData.ItemCategory.WEAPON, "label": "", "icon": &"normal", "tex": "", "tip": "Weapons"},
+		{"id": ItemData.ItemCategory.ARMOR, "label": "", "icon": &"", "tex": "res://assets/sprites/ui/icon_shield.png", "tip": "Armor"},
+		{"id": ItemData.ItemCategory.ACCESSORY, "label": "", "icon": &"prism", "tex": "", "tip": "Accessories"},
+		{"id": ItemData.ItemCategory.CONSUMABLE, "label": "", "icon": &"heal", "tex": "", "tip": "Consumables"},
 	]
 	for entry in filters:
 		var fid := int(entry["id"])
@@ -98,8 +98,12 @@ func _setup_filter_buttons() -> void:
 		btn.add_theme_font_size_override("font_size", 10)
 		btn.text = String(entry["label"])
 		btn.tooltip_text = String(entry["tip"])
+		var tex_path: String = String(entry.get("tex", ""))
 		var icon_id: StringName = entry["icon"]
-		if not icon_id.is_empty():
+		if not tex_path.is_empty() and ResourceLoader.exists(tex_path):
+			btn.icon = load(tex_path) as Texture2D
+			btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		elif not icon_id.is_empty():
 			btn.icon = UIDesignSystem.get_ui_icon(icon_id)
 			btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		btn.pressed.connect(func() -> void:
@@ -125,6 +129,7 @@ func _apply_styles() -> void:
 	tooltip_desc_label.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
 	if toggle_stats_button != null:
 		UIDesignSystem.style_button(toggle_stats_button, &"stone")
+	UIDesignSystem.apply_number_font(toggle_relics_button, 10)
 	UIDesignSystem.style_button(toggle_relics_button, &"selected")
 	UIDesignSystem.style_button(primary_button, &"primary")
 	UIDesignSystem.style_button(secondary_button, &"amber")

@@ -390,8 +390,9 @@ func _apply_styles() -> void:
 	status_tag.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
 	UIDesignSystem.apply_number_font(charges_tag, 11)
 	UIDesignSystem.apply_number_font(ultimate_button, 11)
-	UIDesignSystem.apply_number_font(wager_button, 11)
-	UIDesignSystem.apply_number_font(reroll_button, 11)
+	UIDesignSystem.apply_number_font(wager_button, 10)
+	UIDesignSystem.apply_number_font(reroll_button, 10)
+	UIDesignSystem.apply_number_font(readout_label, 10)
 	UIDesignSystem.style_button(spin_button, &"primary")
 	spin_button.add_theme_font_size_override("font_size", 12)
 	UIDesignSystem.style_button(reroll_button, &"stone")
@@ -462,7 +463,7 @@ func _ensure_nudge_button() -> void:
 	nudge_button = Button.new()
 	nudge_button.name = "NudgeButton"
 	nudge_button.custom_minimum_size = Vector2(56, 44)
-	nudge_button.add_theme_font_size_override("font_size", 10)
+	UIDesignSystem.apply_number_font(nudge_button, 10)
 	nudge_button.text = "Nudge 1"
 	nudge_button.tooltip_text = "Arm Nudge: tap top or bottom symbol of a reel to pull it onto the center line"
 	UIDesignSystem.style_button(nudge_button, &"stone")
@@ -1338,7 +1339,7 @@ func _refresh_manipulation_controls() -> void:
 	if _spin_glint_fx != null:
 		_spin_glint_fx.set_active(not locked)
 	wager_button.disabled = locked or (not wager_armed and not free_wager_available and _player_gold_cache < WAGER_GOLD_COST)
-	wager_button.text = "BET ON" if wager_armed else ("FREE BET" if free_wager_available else "Bet 10G")
+	wager_button.text = "BET ON" if wager_armed else ("BET 0G" if free_wager_available else "Bet 10G")
 	UIDesignSystem.style_button(wager_button, &"amber" if wager_armed else (&"selected" if free_wager_available else &"stone"))
 	reroll_button.disabled = locked or reroll_charges <= 0
 	reroll_button.text = "Reroll %d" % reroll_charges

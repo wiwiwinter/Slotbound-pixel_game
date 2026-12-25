@@ -104,8 +104,13 @@ func _ready() -> void:
 	)
 
 	choice_buttons.clear()
+	if outcome_title_label != null:
+		UIDesignSystem.apply_number_font(outcome_title_label, 12)
+	if outcome_body_label != null:
+		UIDesignSystem.apply_number_font(outcome_body_label, 10)
 	for idx in range(choice_buttons_box.get_child_count()):
 		var btn := choice_buttons_box.get_child(idx) as Button
+		UIDesignSystem.apply_number_font(btn, 10)
 		choice_buttons.append(btn)
 		btn.pressed.connect(func() -> void: _on_progression_choice_pressed(idx))
 

@@ -79,6 +79,9 @@ func _apply_styles() -> void:
 	relic_count_label.add_theme_color_override("font_color", UIPalette.TEXT_MANA)
 	detail_label.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
 	UIDesignSystem.apply_number_font(capacity_label, 10)
+	UIDesignSystem.apply_number_font(relic_count_label, 10)
+	relic_count_label.custom_minimum_size = Vector2(72, 0)
+	UIDesignSystem.apply_number_font(detail_label, 10)
 	if bag_count_badge != null:
 		UIDesignSystem.apply_number_font(bag_count_badge, 10)
 

@@ -89,6 +89,10 @@ func _ready() -> void:
 
 	if enemy_hp_text != null:
 		UIDesignSystem.apply_number_font(enemy_hp_text, 11)
+	if enemy_intent_label != null:
+		UIDesignSystem.apply_number_font(enemy_intent_label, 10)
+	if encounter_label != null:
+		UIDesignSystem.apply_number_font(encounter_label, 10)
 	_apply_styles()
 	_enemy_hp_ghost_bar = UIMotion.attach_ghost_bar(enemy_hp_bar)
 	_init_enemy_damage_preview()

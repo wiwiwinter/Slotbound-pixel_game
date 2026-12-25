@@ -76,6 +76,7 @@ func _apply_styles() -> void:
 		UIDesignSystem.make_3d_pixel_box(UIPalette.PARCHMENT_LIGHT, UIPalette.BORDER_IRON_DARK, 3, 3, false)
 	)
 	floor_label.add_theme_color_override("font_color", UIPalette.PARCHMENT_INK)
+	UIDesignSystem.apply_number_font(floor_label, 10)
 	strip_panel.add_theme_stylebox_override(
 		"panel",
 		UIDesignSystem.make_3d_pixel_box(UIPalette.BG_HUD, UIPalette.BORDER_IRON_DARK, 4, 3, false)

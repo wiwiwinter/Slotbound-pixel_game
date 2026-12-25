@@ -28,14 +28,14 @@ var _cashout_btn: Button = null
 func _ready() -> void:
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	ModalBackdrop.attach(self, "res://assets/sprites/environment/treasure_shop_bg.png", 0.70)
 	_build_ui()
 
 
 func _build_ui() -> void:
 	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 
 	var frame := PanelContainer.new()
@@ -58,14 +58,14 @@ func _build_ui() -> void:
 	_card_panel = PanelContainer.new()
 	_card_panel.custom_minimum_size = Vector2(96, 84)
 	_card_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	UIDesignSystem.style_card(_card_panel, UIPalette.FOCUS_GOLD, UIPalette.PARCHMENT_LIGHT, 8, 8)
+	UIDesignSystem.style_parchment_panel(_card_panel, 8, 8)
 	vbox.add_child(_card_panel)
 
 	_card_label = Label.new()
 	_card_label.text = "7"
 	_card_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_card_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_card_label.add_theme_font_size_override("font_size", 28)
+	_card_label.add_theme_font_size_override("font_size", 30)
 	_card_label.add_theme_color_override("font_color", UIPalette.PARCHMENT_INK)
 	_card_panel.add_child(_card_label)
 

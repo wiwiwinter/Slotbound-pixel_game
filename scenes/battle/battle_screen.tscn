@@ -144,7 +144,7 @@ grow_vertical = 2
 [node name="GuideCard" type="PanelContainer" parent="GuideOverlay/GuideCenter"]
 unique_name_in_owner = true
 clip_contents = true
-custom_minimum_size = Vector2(324, 420)
+custom_minimum_size = Vector2(324, 376)
 layout_mode = 2
 
 [node name="CardVBox" type="VBoxContainer" parent="GuideOverlay/GuideCenter/GuideCard"]
@@ -251,7 +251,8 @@ grow_vertical = 2
 
 [node name="OutcomeCard" type="PanelContainer" parent="OutcomeOverlay/OutcomeCenter"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(312, 0)
+clip_contents = true
+custom_minimum_size = Vector2(324, 296)
 layout_mode = 2
 
 [node name="OutcomeVBox" type="VBoxContainer" parent="OutcomeOverlay/OutcomeCenter/OutcomeCard"]

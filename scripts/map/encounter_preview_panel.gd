@@ -17,6 +17,11 @@ var current_node: DungeonMapNode = null
 
 
 func _ready() -> void:
+	UIDesignSystem.apply_number_font(title_label, 11)
+	UIDesignSystem.apply_number_font(difficulty_label, 10)
+	UIDesignSystem.apply_number_font(rewards_label, 10)
+	if desc_label != null:
+		desc_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	UIDesignSystem.style_card(self, UIPalette.FOCUS_GOLD, UIPalette.BG_HUD, 10, 8)
 	title_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	category_label.add_theme_color_override("font_color", UIPalette.TEXT_MANA)

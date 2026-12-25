@@ -32,7 +32,8 @@ grow_vertical = 2
 
 [node name="SelectCard" type="PanelContainer" parent="CenterWrap"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(342, 0)
+clip_contents = true
+custom_minimum_size = Vector2(336, 496)
 layout_mode = 2
 
 [node name="CardVBox" type="VBoxContainer" parent="CenterWrap/SelectCard"]

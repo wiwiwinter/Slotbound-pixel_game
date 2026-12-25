@@ -4,7 +4,8 @@
 
 [node name="EncounterPreviewPanel" type="PanelContainer"]
 visible = false
-custom_minimum_size = Vector2(310, 0)
+clip_contents = true
+custom_minimum_size = Vector2(310, 172)
 layout_mode = 2
 script = ExtResource("1_script")
 

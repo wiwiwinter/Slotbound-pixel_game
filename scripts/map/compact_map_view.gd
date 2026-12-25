@@ -14,6 +14,7 @@ var _run_seed: int = 0
 
 
 func _ready() -> void:
+	UIDesignSystem.apply_number_font(floor_tag, 10)
 	UIDesignSystem.style_recessed_box(self, UIPalette.BORDER_IRON_LIGHT, 6, 2)
 	floor_tag.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	expand_hint.add_theme_color_override("font_color", UIPalette.TEXT_MANA)

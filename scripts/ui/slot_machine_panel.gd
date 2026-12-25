@@ -1318,10 +1318,17 @@ func _refresh_manipulation_controls() -> void:
 			var pct := compute_held_triple_chance_percent()
 			status_tag.text = "3x: %.0f%%" % pct if pct >= 0.5 else "3x: 0%"
 			status_tag.add_theme_color_override("font_color", UIPalette.FOCUS_GOLD if pct >= 10.0 else UIPalette.TEXT_MUTED)
+			if readout_label != null and not is_spinning and last_result == null:
+				readout_label.text = "Holding %d reel(s) - Tap Spin!" % staged
 		elif wager_armed:
 			status_tag.text = "BET x1.5"
 			status_tag.add_theme_color_override("font_color", UIPalette.FOCUS_GOLD)
-		elif status_tag.text.begins_with("3x:") or status_tag.text == "BET x1.5":
+		elif nudge_armed:
+			status_tag.text = "NUDGE"
+			status_tag.add_theme_color_override("font_color", UIPalette.FOCUS_GOLD)
+			if readout_label != null:
+				readout_label.text = "NUDGE: Tap top or bottom of a reel!"
+		elif status_tag.text.begins_with("3x:") or status_tag.text == "BET x1.5" or status_tag.text == "NUDGE":
 			status_tag.text = "Ready"
 			status_tag.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
 
@@ -1381,7 +1388,7 @@ func set_view_state(state: ViewState, message: String = "") -> void:
 		ViewState.READY:
 			if last_result == null:
 				status_tag.text = "Ready"
-				readout_label.text = "Tap any symbol to inspect it, or press Spin Reels."
+				readout_label.text = "Tap a reel to Hold, or press Spin!"
 			else:
 				readout_label.text = last_result.summary_text
 		ViewState.LOADING:

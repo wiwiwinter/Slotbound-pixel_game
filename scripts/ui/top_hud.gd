@@ -40,11 +40,13 @@ var _hp_low_pulse_tween: Tween
 var menu_button: Button = null
 var _menu_popup: PopupPanel = null
 var _in_combat: bool = false
+var _hero_portrait: TextureRect = null
 
 
 func _ready() -> void:
 	_apply_styles()
 	_hp_ghost_bar = UIMotion.attach_ghost_bar(hp_bar)
+	_build_hero_portrait_crest()
 	_build_collapsed_menu_button()
 	sanctuary_button.pressed.connect(func() -> void: sanctuary_requested.emit())
 	guide_button.pressed.connect(_on_guide_pressed)
@@ -136,6 +138,33 @@ func set_in_combat(in_combat: bool) -> void:
 	_in_combat = in_combat
 	if sanctuary_button != null:
 		sanctuary_button.visible = not in_combat
+
+
+func _build_hero_portrait_crest() -> void:
+	if hp_caption == null or hp_caption.get_parent() == null or _hero_portrait != null:
+		return
+	var hp_row := hp_caption.get_parent()
+	_hero_portrait = TextureRect.new()
+	_hero_portrait.name = "HeroPortraitCrest"
+	_hero_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hero_portrait.custom_minimum_size = Vector2(16, 16)
+	_hero_portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_hero_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_hero_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	hp_row.add_child(_hero_portrait)
+	hp_row.move_child(_hero_portrait, 0)
+	set_hero_portrait("ironclad")
+
+
+func set_hero_portrait(class_id: String) -> void:
+	if _hero_portrait == null:
+		return
+	var sheet := HeroClassData.get_idle_sheet_texture(class_id)
+	if sheet != null:
+		var atlas := AtlasTexture.new()
+		atlas.atlas = sheet
+		atlas.region = Rect2(0, 0, sheet.get_width() / 4.0, sheet.get_height())
+		_hero_portrait.texture = atlas
 
 
 func _build_collapsed_menu_button() -> void:

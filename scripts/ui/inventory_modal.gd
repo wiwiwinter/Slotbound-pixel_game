@@ -66,6 +66,14 @@ func _ready() -> void:
 	if stats_scroll != null:
 		stats_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		UIDesignSystem.configure_touch_scroll(stats_scroll)
+		if stats_vbox != null and stats_vbox.get_parent() == stats_scroll:
+			stats_scroll.remove_child(stats_vbox)
+			var spad := MarginContainer.new()
+			spad.name = "StatsPad"
+			spad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			spad.add_theme_constant_override("margin_right", 14)
+			spad.add_child(stats_vbox)
+			stats_scroll.add_child(spad)
 	bag_grid.mouse_filter = Control.MOUSE_FILTER_PASS
 	_setup_equip_buttons()
 	_setup_filter_buttons()
@@ -842,8 +850,9 @@ func _rebuild_stats_panel() -> void:
 			var lbl := Label.new()
 			lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			lbl.add_theme_font_size_override("font_size", UIDesignSystem.FONT_FLOOR)
-			lbl.text = "%s\n%.1f%%%s" % [sym.display_name.left(6), pct, "+" if boosted else ""]
+			UIDesignSystem.apply_number_font(lbl, 10)
+			var short_name := "Bolt" if sym.symbol_id == &"lightning" else ("Gem" if sym.symbol_id == &"diamond" else sym.display_name)
+			lbl.text = "%s\n%.0f%%%s" % [short_name, pct, "+" if boosted else ""]
 			lbl.add_theme_color_override("font_color", UIPalette.TEXT_GOLD if boosted else UIPalette.TEXT_PRIMARY)
 			ch.add_child(lbl)
 			odds_grid.add_child(cell)
@@ -870,7 +879,7 @@ func _make_stat_tile(caption: String, value_text: String, val_color: Color) -> P
 	var val := Label.new()
 	val.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	val.text = value_text
-	val.add_theme_font_size_override("font_size", 10)
+	UIDesignSystem.apply_number_font(val, 10)
 	val.add_theme_color_override("font_color", val_color)
 	val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	hbox.add_child(val)

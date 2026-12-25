@@ -108,6 +108,10 @@ func _ready() -> void:
 		UIDesignSystem.apply_number_font(outcome_title_label, 12)
 	if outcome_body_label != null:
 		UIDesignSystem.apply_number_font(outcome_body_label, 10)
+		outcome_body_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		outcome_body_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	if outcome_card != null:
+		UIDesignSystem.style_card(outcome_card, UIPalette.FOCUS_GOLD, UIPalette.BG_HUD, 10, 10)
 	for idx in range(choice_buttons_box.get_child_count()):
 		var btn := choice_buttons_box.get_child(idx) as Button
 		UIDesignSystem.apply_number_font(btn, 10)
@@ -1405,11 +1409,13 @@ func _on_battle_ended(is_victory: bool, summary: Dictionary) -> void:
 		)
 		return
 
-	var border_col := UIPalette.FOCUS_GOLD if is_victory else UIPalette.ACCENT_CRIMSON
-	outcome_card.add_theme_stylebox_override(
-		"panel",
-		UIPalette.make_pixel_box(UIPalette.BG_HUD, border_col, 2, 0, 10, 10)
-	)
+	if is_victory:
+		UIDesignSystem.style_card(outcome_card, UIPalette.FOCUS_GOLD, UIPalette.BG_HUD, 10, 10)
+	else:
+		outcome_card.add_theme_stylebox_override(
+			"panel",
+			UIPalette.make_pixel_box(UIPalette.BG_HUD, UIPalette.ACCENT_CRIMSON, 2, 0, 10, 10)
+		)
 	choice_buttons_box.visible = false
 	restart_battle_button.visible = true
 
@@ -1473,6 +1479,7 @@ func _sync_hud_only() -> void:
 		slot_machine_panel.update_player_gold_for_wager(p.gold)
 		var fever_req := 2 if (relic_manager != null and relic_manager.has_relic(&"fever_chalice")) else 3
 		slot_machine_panel.update_fever_indicator(p.fever_turns, p.win_streak, fever_req)
+		top_hud.set_hero_portrait(p.hero_class_id)
 		slot_machine_panel.update_ultimate_button(p.ultimate_charge, CombatantState.ULTIMATE_MAX_CHARGE, p.hero_class_id)
 	if save_manager != null:
 		slot_machine_panel.apply_cabinet_skin(save_manager.selected_skin_id)
@@ -1580,6 +1587,7 @@ func _setup_bestiary_container() -> void:
 	if dup_row != null:
 		dup_row.visible = false
 	guide_body_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	UIDesignSystem.apply_number_font(guide_body_label, 10)
 	var odds_scroll := ScrollContainer.new()
 	odds_scroll.name = "OddsScroll"
 	odds_scroll.custom_minimum_size = Vector2(288, 220)

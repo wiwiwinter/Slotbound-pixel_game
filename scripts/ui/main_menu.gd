@@ -43,6 +43,39 @@ var _new_run_confirm_armed: bool = false
 var _last_input_was_touch: bool = false
 var custom_seed_value: int = 0
 var seed_button: Button = null
+var _torch_fx: _TitleTorchFlicker = null
+
+
+class _TitleTorchFlicker extends Control:
+	var _t: float = 0.0
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		set_process(not UIMotion.reduced_motion)
+
+	func _process(delta: float) -> void:
+		if UIMotion.reduced_motion:
+			set_process(false)
+			queue_redraw()
+			return
+		_t += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		var w := size.x
+		var h := size.y
+		if w < 120.0 or h < 60.0:
+			return
+		var flick := 0.78 + 0.22 * sin(_t * 9.5) * cos(_t * 4.3)
+		var ly := floorf(h * 0.42)
+		for tx: float in [13.0, w - 13.0]:
+			draw_circle(Vector2(tx, ly), 22.0 * flick, Color(1.0, 0.56, 0.16, 0.14 * flick))
+			draw_circle(Vector2(tx, ly), 11.0 * flick, Color(1.0, 0.80, 0.30, 0.22 * flick))
+			if not UIMotion.reduced_motion:
+				var sp_y: float = ly - 8.0 - fmod(_t * 14.0 + tx * 0.1, 18.0)
+				var sp_x: float = tx + (2.0 if int(floorf(_t * 5.0 + tx)) % 2 == 0 else -2.0)
+				draw_rect(Rect2(floorf(sp_x), floorf(sp_y), 2.0, 2.0), Color(1.0, 0.88, 0.42, 0.85))
 
 
 func _ready() -> void:
@@ -159,6 +192,10 @@ func _apply_styles() -> void:
 		gate_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		hero_banner.add_child(gate_bg)
 		hero_banner.move_child(gate_bg, 0)
+	if hero_banner != null and _torch_fx == null:
+		_torch_fx = _TitleTorchFlicker.new()
+		_torch_fx.name = "TitleTorchFlicker"
+		hero_banner.add_child(_torch_fx)
 	UIDesignSystem.style_recessed_box(meta_summary_panel, UIPalette.BORDER_IRON_DARK, 8, 6)
 
 	title_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)

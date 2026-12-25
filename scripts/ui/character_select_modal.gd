@@ -61,16 +61,21 @@ func _ready() -> void:
 
 func _apply_styles() -> void:
 	UIDesignSystem.style_card(select_card, UIPalette.FOCUS_GOLD, UIPalette.BG_HUD, 10, 8)
-	UIDesignSystem.style_recessed_box(details_panel, UIPalette.BORDER_IRON_LIGHT, 8, 6)
+	UIDesignSystem.style_recessed_box(details_panel, UIPalette.BORDER_IRON_DARK, 8, 6)
+	details_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	header_title.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	description_label.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
 	ability_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	reels_label.add_theme_color_override("font_color", UIPalette.TEXT_MANA)
 	gear_label.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
 	stats_label.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
+	UIDesignSystem.apply_number_font(stats_label, 10)
+	UIDesignSystem.apply_number_font(ability_label, 10)
+	UIDesignSystem.apply_number_font(reels_label, 10)
+	UIDesignSystem.apply_number_font(gear_label, 10)
 
 	UIDesignSystem.style_button(close_button, &"stone")
-	UIDesignSystem.style_button(confirm_select_button, &"amber")
+	UIDesignSystem.style_button(confirm_select_button, &"stone")
 	UIDesignSystem.style_button(begin_run_button, &"primary")
 	UIDesignSystem.attach_press_feedback(close_button)
 	UIDesignSystem.attach_press_feedback(confirm_select_button)

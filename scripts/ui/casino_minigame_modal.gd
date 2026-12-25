@@ -39,7 +39,8 @@ func _build_ui() -> void:
 	add_child(center)
 
 	var frame := PanelContainer.new()
-	frame.custom_minimum_size = Vector2(310, 0)
+	frame.custom_minimum_size = Vector2(316, 336)
+	frame.clip_contents = true
 	UIDesignSystem.style_card(frame, UIPalette.FOCUS_GOLD, UIPalette.BG_HUD, 12, 10)
 	center.add_child(frame)
 

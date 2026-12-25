@@ -31,6 +31,55 @@ var _hall_animator: CombatantAnimator
 var _relic_catalog: RelicCatalog
 var _show_maxed_upgrades: bool = false
 
+const UPGRADE_ICON_PATHS := {
+	"iron_constitution": "res://assets/sprites/symbols/sym_heart.png",
+	"sharpened_edge": "res://assets/sprites/symbols/sym_sword.png",
+	"starting_purse": "res://assets/sprites/symbols/sym_gold.png",
+	"lucky_coin": "res://assets/sprites/ui/icons/icon_prism.png",
+	"bastion_ward": "res://assets/sprites/symbols/sym_shield.png",
+	"mending_grace": "res://assets/sprites/symbols/sym_potion.png",
+	"keen_instinct": "res://assets/sprites/symbols/sym_lightning.png",
+	"golden_touch": "res://assets/sprites/symbols/sym_wild.png",
+	"jackpot_favor": "res://assets/sprites/symbols/sym_diamond.png",
+	"soul_harvester": "res://assets/sprites/ui/icons/icon_blood_altar.png",
+}
+
+
+class _RankGemsOverlay extends Control:
+	var level: int = 0
+	var max_level: int = 5
+	var accent: Color = Color("#F5C14B")
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	func _draw() -> void:
+		if max_level <= 0 or size.x < 40.0 or size.y < 24.0:
+			return
+		var gem_w := 8.0
+		var gap := 3.0
+		var total_w := float(max_level) * gem_w + float(max_level - 1) * gap
+		var x0 := floorf(size.x - total_w - 8.0)
+		var y0 := floorf(size.y - 13.0)
+		for i in range(max_level):
+			var gx := x0 + float(i) * (gem_w + gap)
+			var filled := i < level
+			# Carved obsidian diamond socket
+			draw_rect(Rect2(gx + 2.0, y0, 4.0, 8.0), Color("#100A18"))
+			draw_rect(Rect2(gx, y0 + 2.0, 8.0, 4.0), Color("#100A18"))
+			if filled:
+				# Glowing faceted pixel gem
+				var fill_c := Color("#6AE88A") if level >= max_level else accent
+				draw_rect(Rect2(gx + 2.0, y0 + 1.0, 4.0, 6.0), fill_c)
+				draw_rect(Rect2(gx + 1.0, y0 + 2.0, 6.0, 4.0), fill_c)
+				draw_rect(Rect2(gx + 2.0, y0 + 2.0, 2.0, 2.0), Color("#FFF8D6"))
+			else:
+				# Empty recessed rune gem slot
+				draw_rect(Rect2(gx + 2.0, y0 + 1.0, 4.0, 6.0), Color("#2B2338"))
+				draw_rect(Rect2(gx + 1.0, y0 + 2.0, 6.0, 4.0), Color("#2B2338"))
+				draw_rect(Rect2(gx + 3.0, y0 + 3.0, 2.0, 2.0), Color("#463A59"))
+
 
 func _ready() -> void:
 	ModalBackdrop.attach(self, "res://assets/sprites/environment/sanctuary_rest_bg.png", 0.62)
@@ -186,23 +235,27 @@ func _append_upgrade_button(def: Dictionary) -> void:
 	var maxed := lv >= max_lv
 	var cost := _save_manager.get_upgrade_cost(uid)
 	var btn := Button.new()
-	btn.custom_minimum_size = Vector2(0, 46)
+	btn.custom_minimum_size = Vector2(0, 56)
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn.focus_mode = Control.FOCUS_ALL
 	btn.mouse_filter = Control.MOUSE_FILTER_PASS
 	btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	btn.icon = UIDesignSystem.get_ui_icon(&"upgrade")
+	var icon_path := String(UPGRADE_ICON_PATHS.get(uid, ""))
+	btn.icon = (load(icon_path) as Texture2D) if (not icon_path.is_empty() and ResourceLoader.exists(icon_path)) else UIDesignSystem.get_ui_icon(&"upgrade")
 	UIDesignSystem.apply_number_font(btn, 10)
-	var pips := "■".repeat(lv) + "□".repeat(maxi(0, max_lv - lv))
-	btn.text = "%s [%s] - %s\n%s" % [
+	btn.text = "%s - %s\n%s\n" % [
 		String(def["title"]),
-		pips,
 		"MAXED" if maxed else ("%d Shards" % cost),
 		String(def["desc"]),
 	]
 	btn.disabled = maxed or _save_manager.soul_shards < cost
 	UIDesignSystem.style_button(btn, &"selected" if maxed else &"stone")
+	var gems := _RankGemsOverlay.new()
+	gems.level = lv
+	gems.max_level = max_lv
+	gems.accent = Color("#58C4DD") if uid == "soul_harvester" or uid == "jackpot_favor" else Color("#F5C14B")
+	btn.add_child(gems)
 	btn.pressed.connect(func() -> void: _on_buy_upgrade(uid))
 	content_list.add_child(btn)
 	_item_buttons.append(btn)

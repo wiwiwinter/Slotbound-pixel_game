@@ -81,7 +81,6 @@ static func apply_number_font(ctrl: Control, size_px: int = -1) -> void:
 		return
 	ctrl.add_theme_font_override("font", get_number_font())
 	if size_px > 0:
-		# Silkscreen is slightly wider per glyph than sans-serif; keep crisp 9-10px floor so nothing clips.
 		ctrl.add_theme_font_size_override("font_size", maxi(10, size_px - 1))
 
 const RARITY_BADGES := {

@@ -6,6 +6,7 @@ signal choose_hero_requested
 signal daily_run_requested
 signal class_cycle_requested
 signal heat_cycle_requested
+signal mutator_cycle_requested
 signal continue_run_requested
 signal hub_requested
 signal settings_requested
@@ -43,6 +44,7 @@ var _new_run_confirm_armed: bool = false
 var _last_input_was_touch: bool = false
 var custom_seed_value: int = 0
 var seed_button: Button = null
+var mutator_button: Button = null
 var _torch_fx: _TitleTorchFlicker = null
 
 
@@ -131,18 +133,39 @@ func _sync_ember_bounds() -> void:
 func _build_seed_button() -> void:
 	if version_label == null or version_label.get_parent() == null:
 		return
+	var parent_vbox := version_label.get_parent()
+	var util_row := HBoxContainer.new()
+	util_row.name = "SeedMutatorRow"
+	util_row.add_theme_constant_override("separation", 6)
+
+	mutator_button = Button.new()
+	mutator_button.name = "MutatorButton"
+	mutator_button.custom_minimum_size = Vector2(0, 44)
+	mutator_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mutator_button.clip_text = true
+	mutator_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	UIDesignSystem.apply_number_font(mutator_button, 10)
+	mutator_button.text = "Mod: None"
+	UIDesignSystem.style_button(mutator_button, &"stone")
+	UIDesignSystem.attach_press_feedback(mutator_button)
+	mutator_button.pressed.connect(func() -> void: mutator_cycle_requested.emit())
+	util_row.add_child(mutator_button)
+
 	seed_button = Button.new()
 	seed_button.name = "SeedButton"
 	seed_button.custom_minimum_size = Vector2(0, 44)
 	seed_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	seed_button.add_theme_font_size_override("font_size", UIDesignSystem.FONT_FLOOR)
-	seed_button.text = "Seed: Random (Tap to Paste SB-...)"
+	seed_button.clip_text = true
+	seed_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	UIDesignSystem.apply_number_font(seed_button, 10)
+	seed_button.text = "Seed: Random"
 	UIDesignSystem.style_button(seed_button, &"stone")
 	UIDesignSystem.attach_press_feedback(seed_button)
 	seed_button.pressed.connect(_on_seed_button_pressed)
-	var parent_vbox := version_label.get_parent()
-	parent_vbox.add_child(seed_button)
-	parent_vbox.move_child(seed_button, version_label.get_index())
+	util_row.add_child(seed_button)
+
+	parent_vbox.add_child(util_row)
+	parent_vbox.move_child(util_row, version_label.get_index())
 
 
 func set_custom_seed_code(code: String) -> bool:
@@ -217,7 +240,7 @@ func _apply_styles() -> void:
 	class_summary_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	version_label.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
 	# M8: Clean player-facing version string synced from project.godot
-	version_label.text = "v%s" % String(ProjectSettings.get_setting("application/config/version", "2.9.0"))
+	version_label.text = "v%s" % String(ProjectSettings.get_setting("application/config/version", "2.10.0"))
 
 	play_button.icon = UIDesignSystem.get_ui_icon(&"normal")
 	select_hero_button.icon = UIDesignSystem.get_ui_icon(&"elite")
@@ -285,6 +308,13 @@ func refresh_from_save(save_manager: SaveManager) -> void:
 	var heat := save_manager.selected_heat_level
 	heat_cycle_button.text = "Heat: %d" % heat
 	heat_cycle_button.tooltip_text = "Difficulty (0 = Normal, 1-5 = Stronger foes & +25% Soul Shards per Heat)"
+	if mutator_button != null:
+		var mdef := SaveManager.get_mutator_def(save_manager.selected_mutator_id)
+		var mtitle := String(mdef.get("title", "None"))
+		var mbonus := roundi(float(mdef.get("shard_bonus", 0.0)) * 100.0)
+		mutator_button.text = ("Mod: %s (+%d%%)" % [mtitle, mbonus]) if mbonus > 0 else "Mod: None"
+		mutator_button.tooltip_text = String(mdef.get("desc", "Standard rules."))
+		UIDesignSystem.style_button(mutator_button, &"arcane" if mbonus > 0 else &"stone")
 	daily_run_button.tooltip_text = "Today's UTC fixed-seed dungeon challenge (same dungeon for everyone)"
 
 	# M2: Visible touch caption explaining Heat and Daily Run status

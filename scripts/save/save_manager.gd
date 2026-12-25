@@ -280,6 +280,14 @@ const DAILY_MODIFIERS := [
 	{"id": "cursed_drums", "title": "Cursed Drums", "desc": "+4 Skull weight, +50% Soul Shards!"},
 ]
 
+const MUTATOR_DEFS := [
+	{"id": "none", "title": "None", "desc": "Standard rules.", "shard_bonus": 0.0, "curse": &""},
+	{"id": "all_elites", "title": "All Elites", "desc": "Foes +25% HP & +2 Atk (+40% Shards)", "shard_bonus": 0.40, "curse": &"all_elites_mutator"},
+	{"id": "glass_cannon", "title": "Glass Cannon", "desc": "Deal +50% & take +50% dmg (+35% Shards)", "shard_bonus": 0.35, "curse": &"glass_cannon_mutator"},
+	{"id": "vampire_reels", "title": "Vampire Reels", "desc": "+3 HP on win, Skulls +3 dmg (+30% Shards)", "shard_bonus": 0.30, "curse": &"vampire_reels_mutator"},
+	{"id": "double_hazard", "title": "Burned Drums", "desc": "Start fights with Burn cell (+45% Shards)", "shard_bonus": 0.45, "curse": &"double_hazard_mutator"},
+]
+
 var save_dir: String = "user://slotbound_saves"
 var auto_save_enabled: bool = true
 
@@ -312,8 +320,11 @@ var saved_master_volume_pct: int = 100
 var saved_show_damage_numbers: bool = true
 var selected_class_id: String = "ironclad"
 var selected_heat_level: int = 0
+var selected_mutator_id: String = "none"
 var selected_keepsake_id: String = ""
 var enemy_kill_counts: Dictionary = {}
+var discovered_events: Array[String] = []
+var flawless_boss_clears: int = 0
 var unlocked_achievements: Array[String] = []
 var personal_records: Dictionary = {
 	"best_floor": 0,
@@ -404,8 +415,11 @@ func reset_meta_profile_in_memory() -> void:
 	saved_show_damage_numbers = true
 	selected_class_id = "ironclad"
 	selected_heat_level = 0
+	selected_mutator_id = "none"
 	selected_keepsake_id = ""
 	enemy_kill_counts.clear()
+	discovered_events.clear()
+	flawless_boss_clears = 0
 	unlocked_achievements.clear()
 	personal_records = {
 		"best_floor": 0,
@@ -436,6 +450,8 @@ func _build_meta_payload() -> Dictionary:
 		"unlocked_equipment": unlocked_equipment.duplicate(),
 		"selected_keepsake_id": selected_keepsake_id,
 		"enemy_kill_counts": enemy_kill_counts.duplicate(),
+		"discovered_events": discovered_events.duplicate(),
+		"flawless_boss_clears": flawless_boss_clears,
 		"personal_records": personal_records.duplicate(),
 		"class_mastery": class_mastery.duplicate(true),
 		"tutorial_completed": tutorial_completed,
@@ -460,6 +476,7 @@ func _build_meta_payload() -> Dictionary:
 			"colorblind_mode": saved_colorblind_mode,
 			"class_id": selected_class_id,
 			"heat_level": selected_heat_level,
+			"mutator_id": selected_mutator_id,
 		},
 	}
 
@@ -531,6 +548,15 @@ func _apply_meta_dictionary(raw_data: Dictionary) -> bool:
 			if cnt > 0:
 				enemy_kill_counts[String(k)] = cnt
 
+	discovered_events.clear()
+	var raw_ev: Variant = data.get("discovered_events", [])
+	if raw_ev is Array:
+		for ev in raw_ev:
+			var eid := String(ev)
+			if not eid.is_empty() and not discovered_events.has(eid):
+				discovered_events.append(eid)
+	flawless_boss_clears = maxi(0, int(data.get("flawless_boss_clears", 0)))
+
 	var raw_rec: Variant = data.get("personal_records", {})
 	if raw_rec is Dictionary:
 		for rk in personal_records.keys():
@@ -581,6 +607,8 @@ func _apply_meta_dictionary(raw_data: Dictionary) -> bool:
 		saved_text_scale_large = bool(raw_settings.get("text_scale_large", false))
 		saved_colorblind_mode = clampi(int(raw_settings.get("colorblind_mode", 0)), 0, 2)
 		selected_heat_level = clampi(int(raw_settings.get("heat_level", 0)), 0, 5)
+		var raw_mut := String(raw_settings.get("mutator_id", "none"))
+		selected_mutator_id = raw_mut if not get_mutator_def(raw_mut).is_empty() else "none"
 
 	meta_changed.emit()
 	return true
@@ -676,6 +704,42 @@ func record_enemy_kill_with_bounty(unit_id: String, is_boss: bool = false, is_el
 
 func get_enemy_kill_count(unit_id: String) -> int:
 	return int(enemy_kill_counts.get(unit_id, 0))
+
+
+static func get_mutator_def(mutator_id: String) -> Dictionary:
+	for m in MUTATOR_DEFS:
+		if String(m["id"]) == mutator_id:
+			return m
+	return {}
+
+
+static func get_next_mutator_id(current_id: String) -> String:
+	for i in range(MUTATOR_DEFS.size()):
+		if String(MUTATOR_DEFS[i]["id"]) == current_id:
+			return String(MUTATOR_DEFS[(i + 1) % MUTATOR_DEFS.size()]["id"])
+	return "none"
+
+
+func record_event_discovery(event_id: String) -> int:
+	if event_id.is_empty() or discovered_events.has(event_id):
+		return 0
+	discovered_events.append(event_id)
+	var bounty := 10
+	soul_shards += bounty
+	if auto_save_enabled:
+		save_meta_profile()
+	meta_changed.emit()
+	return bounty
+
+
+func award_flawless_boss_bounty() -> int:
+	flawless_boss_clears += 1
+	var bounty := 15
+	soul_shards += bounty
+	if auto_save_enabled:
+		save_meta_profile()
+	meta_changed.emit()
+	return bounty
 
 
 func get_class_mastery(class_id: String) -> Dictionary:
@@ -800,6 +864,13 @@ func apply_meta_bonuses_to_new_run(
 		if diamond_wt > 0.0:
 			prob_config.add_weight_modifier(&"diamond", diamond_wt)
 
+	# Apply selected Challenge Mutator curse to player for this run.
+	var mdef := get_mutator_def(selected_mutator_id)
+	if not mdef.is_empty():
+		var mcurse: StringName = mdef.get("curse", &"")
+		if not mcurse.is_empty():
+			player.add_curse(mcurse)
+
 	# Grant Starting Keepsake from Sanctuary Blacksmith Vault if equipped
 	if inventory != null and not selected_keepsake_id.is_empty() and is_equipment_unlocked(selected_keepsake_id):
 		var ks_item := inventory.catalog.get_item(StringName(selected_keepsake_id))
@@ -871,10 +942,12 @@ func record_run_result(summary: Dictionary) -> int:
 	var is_endless := bool(summary.get("endless_mode", false))
 	var run_heat := clampi(int(summary.get("heat_level", selected_heat_level)), 0, 5)
 	var heat_mult := 1.0 + float(run_heat) * 0.25
+	var mdef := get_mutator_def(selected_mutator_id)
+	var mut_mult := 1.0 + float(mdef.get("shard_bonus", 0.0))
 	var harvest_mult := 1.0 + float(get_upgrade_level("soul_harvester")) * 0.15
 	var endless_mult := 2.0 if is_endless else 1.0
 	var victory_bonus := 30 if is_victory else 0
-	var shards_earned := maxi(4, roundi(float(clears * 3 + (floor_num - 1) * 10 + victory_bonus) * heat_mult * harvest_mult * endless_mult))
+	var shards_earned := maxi(4, roundi(float(clears * 3 + (floor_num - 1) * 10 + victory_bonus) * heat_mult * mut_mult * harvest_mult * endless_mult))
 
 	soul_shards += shards_earned
 	personal_records["best_floor"] = maxi(int(personal_records.get("best_floor", 0)), floor_num)
@@ -995,6 +1068,18 @@ func save_active_run(
 	for k in player.symbol_levels.keys():
 		sym_lvs[String(k)] = int(player.symbol_levels[k])
 
+	var sym_ench: Dictionary = {}
+	for k in player.symbol_enchants.keys():
+		sym_ench[String(k)] = String(player.symbol_enchants[k])
+
+	var perks_arr: Array[String] = []
+	for pk in player.active_perks:
+		perks_arr.append(String(pk))
+
+	var curses_arr: Array[String] = []
+	for cr in player.permanent_curses:
+		curses_arr.append(String(cr))
+
 	var payload := {
 		"version": CURRENT_RUN_VERSION,
 		"class_id": pc.active_class_id,
@@ -1022,6 +1107,9 @@ func save_active_run(
 			"gold": player.gold,
 			"ultimate_charge": player.ultimate_charge,
 			"symbol_levels": sym_lvs,
+			"symbol_enchants": sym_ench,
+			"active_perks": perks_arr,
+			"permanent_curses": curses_arr,
 		},
 		"equipped_ids": eq_ids,
 		"backpack_ids": bag_ids,
@@ -1177,6 +1265,27 @@ func apply_active_run(
 		if raw_lvs is Dictionary:
 			for k in (raw_lvs as Dictionary).keys():
 				player.symbol_levels[StringName(String(k))] = clampi(int((raw_lvs as Dictionary)[k]), 1, CombatantState.MAX_SYMBOL_LEVEL)
+		player.symbol_enchants.clear()
+		var raw_ench: Variant = pdata.get("symbol_enchants", {})
+		if raw_ench is Dictionary:
+			for k in (raw_ench as Dictionary).keys():
+				var ev := String((raw_ench as Dictionary)[k])
+				if not ev.is_empty():
+					player.symbol_enchants[StringName(String(k))] = StringName(ev)
+		player.active_perks.clear()
+		var raw_pks: Variant = pdata.get("active_perks", [])
+		if raw_pks is Array:
+			for pk in raw_pks:
+				var pks := String(pk)
+				if not pks.is_empty():
+					player.add_perk(StringName(pks))
+		player.permanent_curses.clear()
+		var raw_crs: Variant = pdata.get("permanent_curses", [])
+		if raw_crs is Array:
+			for cr in raw_crs:
+				var crs := String(cr)
+				if not crs.is_empty():
+					player.add_curse(StringName(crs))
 		player.hp_changed.emit(player.current_hp, player.max_hp)
 		player.gold_changed.emit(player.gold)
 		if prob_cfg != null:

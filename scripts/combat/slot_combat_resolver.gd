@@ -274,6 +274,69 @@ static func resolve_player_spin(
 			if fang_heal > 0:
 				log_parts.append("Fang +%d HP" % fang_heal)
 
+		# Symbol Enchant triggers (Reel Smith enchants on matched payline symbols).
+		if not player.symbol_enchants.is_empty():
+			var seen_syms: Dictionary = {}
+			for sym in spin.payline:
+				if sym == null or seen_syms.has(sym.symbol_id):
+					continue
+				seen_syms[sym.symbol_id] = true
+				var ench := player.get_symbol_enchant(sym.symbol_id)
+				match ench:
+					&"vampiric":
+						var vh := player.heal(3)
+						report.player_healed += vh
+						if vh > 0:
+							log_parts.append("Vamp +%d HP" % vh)
+					&"chain_lightning":
+						if enemy != null and enemy.is_alive():
+							var ch_hit := enemy.apply_damage(4, true)
+							var ch_lost := int(ch_hit["hp_lost"])
+							report.enemy_hp_lost += ch_lost
+							log_parts.append("Shock +%d" % ch_lost)
+					&"gilded":
+						player.add_gold(6)
+						report.player_gold_gained += 6
+						log_parts.append("Gilded +6G")
+					&"warded":
+						player.add_block(4)
+						report.player_block_gained += 4
+						log_parts.append("Warded +4 Blk")
+
+		# Trigger-based Subclass Perks & Run Mutators.
+		if report.was_critical_hit:
+			if player.has_perk(&"rogue_midas_edge"):
+				player.add_gold(5)
+				report.player_gold_gained += 5
+				log_parts.append("Midas +5G")
+			if player.has_perk(&"stormcaller_static_charge"):
+				player.add_ultimate_charge(1)
+				log_parts.append("Static +1 Ult")
+		if report.player_healed > 0 and player.has_perk(&"paladin_radiant_ward"):
+			player.add_block(4)
+			report.player_block_gained += 4
+			log_parts.append("Radiant +4 Blk")
+		if report.player_gold_gained > 0 and player.has_curse(&"double_gold_pact"):
+			var bonus_g := report.player_gold_gained
+			player.add_gold(bonus_g)
+			report.player_gold_gained += bonus_g
+			log_parts.append("Furnace x2G")
+		if player.has_curse(&"vampire_reels_mutator") and report.enemy_hp_lost > 0:
+			var vr_h := player.heal(3)
+			report.player_healed += vr_h
+			if vr_h > 0:
+				log_parts.append("Vampire +%d HP" % vr_h)
+		if player.has_curse(&"glass_cannon_mutator") and report.enemy_hp_lost > 0 and enemy != null and enemy.is_alive():
+			var gc_extra := maxi(1, roundi(float(report.enemy_hp_lost) * 0.50))
+			var gc_hit := enemy.apply_damage(gc_extra, true)
+			report.enemy_hp_lost += int(gc_hit["hp_lost"])
+			log_parts.append("Glass +%d" % int(gc_hit["hp_lost"]))
+
+	if report.player_self_damage > 0 and player.has_perk(&"warlock_hex_shield"):
+		player.add_block(5)
+		report.player_block_gained += 5
+		log_parts.append("Hex Shield +5 Blk")
+
 	# Update Fever Mode streak (3 consecutive winning spins, or 2 with Fever Chalice relic).
 	if spin.is_winning_spin and spin.combo_type != SlotSpinResult.ComboType.HAZARD_PAIR and spin.combo_type != SlotSpinResult.ComboType.HAZARD_TRIPLE:
 		player.win_streak += 1
@@ -531,6 +594,8 @@ static func resolve_enemy_intent(
 		var total_hp_lost := 0
 		var any_crit := false
 		var status_mult := enemy.get_outgoing_damage_multiplier() * player.get_incoming_damage_multiplier()
+		if player.has_curse(&"glass_cannon_mutator"):
+			status_mult *= 1.50
 
 		for _h in range(hits):
 			if not player.is_alive():
@@ -544,6 +609,7 @@ static func resolve_enemy_intent(
 			total_blocked += int(hit["blocked"])
 			total_hp_lost += int(hit["hp_lost"])
 
+		player.battle_damage_taken += total_hp_lost
 		report.enemy_damage_to_player = total_incoming
 		report.player_blocked = total_blocked
 		report.player_hp_lost = total_hp_lost
@@ -569,8 +635,16 @@ static func resolve_enemy_intent(
 		if report.player_blocked > 0 and relic_mgr != null and relic_mgr.has_synergy(&"iron_bastion") and enemy.is_alive():
 			var thorns := maxi(1, roundi(float(report.player_blocked) * 0.50))
 			var th_hit := enemy.apply_damage(thorns, false, true)
-			report.thorns_damage_to_enemy = int(th_hit["hp_lost"])
-			parts.append("Thorns %d dmg" % report.thorns_damage_to_enemy)
+			report.thorns_damage_to_enemy += int(th_hit["hp_lost"])
+			parts.append("Thorns %d dmg" % int(th_hit["hp_lost"]))
+
+		# Ironclad Trigger Perk: Thorns Plate reflects 4 piercing damage whenever struck.
+		if total_incoming > 0 and player.has_perk(&"ironclad_thorns_plate") and enemy.is_alive():
+			var plate_hit := enemy.apply_damage(4, false, true)
+			var plate_dmg := int(plate_hit["hp_lost"])
+			if plate_dmg > 0:
+				report.thorns_damage_to_enemy += plate_dmg
+				parts.append("Plate Thorns %d" % plate_dmg)
 
 	if raw_blk > 0 and enemy.is_alive():
 		report.enemy_block_gained = enemy.add_block(raw_blk)

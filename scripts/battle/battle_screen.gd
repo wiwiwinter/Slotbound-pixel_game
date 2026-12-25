@@ -451,7 +451,10 @@ func _on_inventory_modal_closed() -> void:
 
 
 func _on_inventory_action_performed(feedback_text: String) -> void:
-	slot_machine_panel.sfx_hooks.play_cue(&"win_pair")
+	if feedback_text.contains("Equipped"):
+		slot_machine_panel.sfx_hooks.play_cue(&"blade_draw")
+	else:
+		slot_machine_panel.sfx_hooks.play_cue(&"win_pair")
 	if not feedback_text.is_empty() and not outcome_overlay.visible:
 		battle_arena.set_combat_banner(feedback_text)
 	_sync_hud_and_arena()
@@ -469,6 +472,7 @@ func _on_item_consumed(item: ItemData, summary_text: String) -> void:
 			slot_machine_panel.clear_cell_hazards()
 		if item.use_no_skull_next_spin:
 			slot_machine_panel.arm_no_skull_next_spin()
+	slot_machine_panel.sfx_hooks.play_cue(&"potion_cork")
 	slot_machine_panel.sfx_hooks.play_cue(&"potion_gulp")
 	battle_arena.set_combat_banner(summary_text)
 	_sync_hud_and_arena()
@@ -477,6 +481,7 @@ func _on_item_consumed(item: ItemData, summary_text: String) -> void:
 
 
 func open_guide() -> void:
+	slot_machine_panel.sfx_hooks.play_cue(&"parchment_rustle")
 	show_codex_chapter(0)
 	guide_overlay.visible = true
 	UIMotion.pop_in(guide_card)
@@ -848,6 +853,14 @@ func _on_encounter_activated(encounter: EncounterNodeData) -> void:
 	else:
 		slot_machine_panel.set_combat_locked(true)
 		battle_arena.bind_non_combat_event(encounter, combat_controller.player_state)
+		if save_manager != null and encounter.encounter_type == EncounterNodeData.EncounterType.MYSTERY and not encounter.event_variant.is_empty():
+			var ev_bounty := save_manager.record_event_discovery(String(encounter.event_variant))
+			if ev_bounty > 0 and battle_arena != null:
+				battle_arena.show_relic_trigger_toast("Event Discovered! +%d Shards" % ev_bounty, UIDesignSystem.get_ui_icon(&"treasure"))
+		if save_manager != null and progression_controller != null and progression_controller.is_in_side_area():
+			var va_bounty := save_manager.record_event_discovery("side_area_vault")
+			if va_bounty > 0 and battle_arena != null:
+				battle_arena.show_relic_trigger_toast("Side Vault Found! +%d Shards" % va_bounty, UIDesignSystem.get_ui_icon(&"treasure"))
 		_sync_hud_only()
 
 
@@ -887,6 +900,12 @@ func _apply_opening_biome_and_affix_rules(encounter: EncounterNodeData) -> void:
 		var e_blk := int(emod.get("opening_enemy_block", 0))
 		if e_blk > 0 and combat_controller != null and combat_controller.enemy_state != null:
 			combat_controller.enemy_state.add_block(e_blk)
+
+	# 5. Boss Pact / Mutator opening Burn cell curses
+	if combat_controller != null and combat_controller.player_state != null:
+		var ps := combat_controller.player_state
+		if ps.has_curse(&"start_burn_cell") or ps.has_curse(&"double_hazard_mutator"):
+			slot_machine_panel.corrupt_random_cell(&"burn", 2)
 
 
 func _on_modal_choices_ready(
@@ -999,6 +1018,7 @@ func _sync_map_fog_state() -> void:
 func open_full_map(selectable: bool = false) -> void:
 	if progression_controller == null or progression_controller.current_map == null:
 		return
+	slot_machine_panel.sfx_hooks.play_cue(&"parchment_rustle")
 	_sync_map_fog_state()
 	dungeon_map_view.open_map(progression_controller.current_map, selectable, not selectable)
 
@@ -1291,11 +1311,17 @@ func _on_round_resolved(
 	if enemy_report != null and enemy_report.thorns_damage_to_enemy > 0:
 		_emit_relic_trigger_callout(&"iron_bastion", "Iron Bastion Thorns %d!" % enemy_report.thorns_damage_to_enemy)
 
-	# Adaptive BGM on Fever Mode + Milestone unlocks
+	# Adaptive BGM on Fever Mode + Low-HP heartbeat + Milestone unlocks
 	if combat_controller.player_state != null and combat_controller.player_state.is_in_fever():
 		if bgm_player != null:
 			bgm_player.set_intensity(&"overdrive")
 		_try_award_milestone("fever_master")
+	elif combat_controller.player_state != null and combat_controller.player_state.is_alive():
+		var hp_ratio := float(combat_controller.player_state.current_hp) / float(maxi(1, combat_controller.player_state.max_hp))
+		if hp_ratio <= 0.30:
+			slot_machine_panel.sfx_hooks.play_cue(&"low_hp_heartbeat")
+			if bgm_player != null:
+				bgm_player.set_intensity(&"low_hp")
 	if save_manager != null and player_report != null:
 		_check_combat_milestones(player_report, spin, enemy_defeated)
 		if progression_controller != null and progression_controller.run_stats != null:
@@ -1399,6 +1425,10 @@ func _on_battle_ended(is_victory: bool, summary: Dictionary) -> void:
 		var bounty := save_manager.record_enemy_kill_with_bounty(String(estats.unit_id), estats.is_boss, is_el)
 		if bounty > 0 and battle_arena != null:
 			battle_arena.show_relic_trigger_toast("Bestiary New! +%d Shards" % bounty, UIDesignSystem.get_ui_icon(&"treasure"))
+		if estats.is_boss and combat_controller.player_state != null and combat_controller.player_state.battle_damage_taken == 0:
+			var flaw := save_manager.award_flawless_boss_bounty()
+			if flaw > 0 and battle_arena != null:
+				battle_arena.show_relic_trigger_toast("Flawless Boss! +%d Shards" % flaw, UIDesignSystem.get_ui_icon(&"prism"))
 	_sync_hud_and_arena()
 
 	if progression_enabled:

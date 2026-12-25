@@ -73,6 +73,37 @@ var win_streak: int = 0
 var fever_turns: int = 0
 var ultimate_charge: int = 0
 var symbol_levels: Dictionary = {}
+var symbol_enchants: Dictionary = {} # StringName(symbol_id) -> StringName(enchant_id)
+var active_perks: Array[StringName] = []
+var permanent_curses: Array[StringName] = []
+var battle_damage_taken: int = 0
+
+
+func set_symbol_enchant(sym_id: StringName, enchant_id: StringName) -> void:
+	if not sym_id.is_empty() and not enchant_id.is_empty():
+		symbol_enchants[sym_id] = enchant_id
+
+
+func get_symbol_enchant(sym_id: StringName) -> StringName:
+	return symbol_enchants.get(sym_id, &"") as StringName
+
+
+func add_perk(perk_flag: StringName) -> void:
+	if not perk_flag.is_empty() and not active_perks.has(perk_flag):
+		active_perks.append(perk_flag)
+
+
+func has_perk(perk_flag: StringName) -> bool:
+	return active_perks.has(perk_flag)
+
+
+func add_curse(curse_id: StringName) -> void:
+	if not curse_id.is_empty() and not permanent_curses.has(curse_id):
+		permanent_curses.append(curse_id)
+
+
+func has_curse(curse_id: StringName) -> bool:
+	return permanent_curses.has(curse_id)
 
 
 func is_in_fever() -> bool:

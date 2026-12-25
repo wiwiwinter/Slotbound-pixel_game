@@ -30,6 +30,7 @@ func _connect_menu_and_settings() -> void:
 	main_menu.daily_run_requested.connect(_on_daily_run_requested)
 	main_menu.class_cycle_requested.connect(_on_class_cycle_requested)
 	main_menu.heat_cycle_requested.connect(_on_heat_cycle_requested)
+	main_menu.mutator_cycle_requested.connect(_on_mutator_cycle_requested)
 	main_menu.continue_run_requested.connect(_on_continue_run)
 	main_menu.hub_requested.connect(_on_menu_hub_requested)
 	main_menu.settings_requested.connect(func() -> void: open_settings(true))
@@ -142,6 +143,15 @@ func _on_class_cycle_requested() -> void:
 func _on_heat_cycle_requested() -> void:
 	var sm := battle_screen.save_manager
 	sm.selected_heat_level = (sm.selected_heat_level + 1) % 6
+	if sm.auto_save_enabled:
+		sm.save_meta_profile()
+	HapticsHelper.tap()
+	main_menu.refresh_from_save(sm)
+
+
+func _on_mutator_cycle_requested() -> void:
+	var sm := battle_screen.save_manager
+	sm.selected_mutator_id = SaveManager.get_next_mutator_id(sm.selected_mutator_id)
 	if sm.auto_save_enabled:
 		sm.save_meta_profile()
 	HapticsHelper.tap()

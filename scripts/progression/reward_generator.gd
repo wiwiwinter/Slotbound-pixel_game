@@ -248,7 +248,7 @@ static func generate_combat_rewards(
 				else:
 					selected.append(up_opt)
 
-		# Devil's Gamble RPG Progression: Bosses offer a Devil's Pact; Elites offer a Class Perk.
+		# Devil's Gamble RPG Progression: Bosses offer a Devil's Pact; Elites offer a Class Perk or Reel Enchant.
 		if enc_type == EncounterNodeData.EncounterType.BOSS:
 			var pact := HeroPerkCatalog.pick_random_pact(rng)
 			if not pact.is_empty():
@@ -264,19 +264,37 @@ static func generate_combat_rewards(
 				else:
 					selected.append(pact_opt)
 		elif enc_type == EncounterNodeData.EncounterType.ELITE:
-			var perk := HeroPerkCatalog.pick_random_perk(player.hero_class_id, rng)
-			if not perk.is_empty():
-				var perk_opt := {
-					"id": &"hero_perk",
-					"label": "Class Perk: %s (%s)" % [String(perk["title"]), String(perk["desc"])],
-					"kind": &"hero_perk",
-					"entry": perk,
+			if rng.randf() < 0.45:
+				var ench := HeroPerkCatalog.pick_random_enchant(rng)
+				var ench_sym: StringName = sym_pick["id"]
+				var ench_opt := {
+					"id": &"symbol_enchant",
+					"label": "Reel Smith: Enchant %s with %s (%s)" % [String(sym_pick["name"]), String(ench["name"]), String(ench["desc"])],
+					"kind": &"symbol_enchant",
+					"symbol_id": ench_sym,
+					"symbol_name": String(sym_pick["name"]),
+					"enchant_id": ench["id"],
+					"enchant_name": String(ench["name"]),
 					"cost": 0,
 				}
 				if selected.size() >= 3 and selected[0].get("kind") == &"item_drop":
-					selected[0] = perk_opt
+					selected[0] = ench_opt
 				else:
-					selected.append(perk_opt)
+					selected.append(ench_opt)
+			else:
+				var perk := HeroPerkCatalog.pick_random_perk(player.hero_class_id, rng)
+				if not perk.is_empty():
+					var perk_opt := {
+						"id": &"hero_perk",
+						"label": "Class Perk: %s (%s)" % [String(perk["title"]), String(perk["desc"])],
+						"kind": &"hero_perk",
+						"entry": perk,
+						"cost": 0,
+					}
+					if selected.size() >= 3 and selected[0].get("kind") == &"item_drop":
+						selected[0] = perk_opt
+					else:
+						selected.append(perk_opt)
 
 	return selected
 
@@ -457,6 +475,11 @@ static func apply_choice_effect(
 		&"hero_perk", &"boss_pact":
 			var entry: Dictionary = option.get("entry", {})
 			return HeroPerkCatalog.apply_entry(entry, player)
+		&"symbol_enchant":
+			var sid: StringName = option.get("symbol_id", &"sword")
+			var eid: StringName = option.get("enchant_id", &"vampiric")
+			player.set_symbol_enchant(sid, eid)
+			return "Enchanted %s with %s!" % [String(option.get("symbol_name", "Symbol")), String(option.get("enchant_name", "Rune"))]
 		&"attack":
 			var amt := int(option.get("amount", 1))
 			player.attack += amt

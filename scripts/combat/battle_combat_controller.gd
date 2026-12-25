@@ -92,12 +92,18 @@ func _begin_initialized_battle() -> void:
 	gold_earned_this_battle = 0
 	fever_turns = 0
 	_block_stale = false
+	if player_state != null:
+		player_state.battle_damage_taken = 0
 	phase = BattlePhase.PLAYER_READY
 	_sync_cursed_reels_hazard()
 	if relic_manager != null and relic_manager.get_battle_start_block() > 0:
 		player_state.add_block(relic_manager.get_battle_start_block())
 		_block_stale = false
 	if enemy_state != null and enemy_state.stats != null:
+		if player_state != null and player_state.has_curse(&"all_elites_mutator"):
+			enemy_state.max_hp = maxi(enemy_state.max_hp + 5, roundi(float(enemy_state.max_hp) * 1.25))
+			enemy_state.current_hp = enemy_state.max_hp
+			enemy_state.attack += 2
 		if enemy_state.stats.starting_block > 0:
 			enemy_state.add_block(enemy_state.stats.starting_block)
 		if enemy_state.stats.starting_regen_stacks > 0:

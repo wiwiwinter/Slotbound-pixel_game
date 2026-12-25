@@ -24,6 +24,10 @@ const DEFAULT_CUE_PATHS := {
 	&"relic_chime": "res://assets/audio/sfx/sfx_relic_chime.wav",
 	&"boss_roar": "res://assets/audio/sfx/sfx_boss_roar.wav",
 	&"fever_ignite": "res://assets/audio/sfx/sfx_fever_ignite.wav",
+	&"potion_cork": "res://assets/audio/sfx/sfx_potion_cork.wav",
+	&"parchment_rustle": "res://assets/audio/sfx/sfx_parchment_rustle.wav",
+	&"blade_draw": "res://assets/audio/sfx/sfx_blade_draw.wav",
+	&"low_hp_heartbeat": "res://assets/audio/sfx/sfx_low_hp_heartbeat.wav",
 }
 
 @export var muted: bool = false

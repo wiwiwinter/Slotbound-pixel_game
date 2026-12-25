@@ -3,6 +3,13 @@ extends RefCounted
 
 # In-run Hero Level-Up Perks & Devil's Boss Pacts (risk/reward tradeoffs).
 
+const SYMBOL_ENCHANTS := [
+	{"id": &"vampiric", "name": "Vampiric", "desc": "+3 HP heal whenever matched"},
+	{"id": &"chain_lightning", "name": "Chain Shock", "desc": "+4 bonus piercing shock dmg"},
+	{"id": &"gilded", "name": "Gilded", "desc": "+6 Gold whenever matched"},
+	{"id": &"warded", "name": "Warded", "desc": "+4 Block whenever matched"},
+]
+
 const BOSS_PACTS := [
 	{
 		"id": &"devils_ledger",
@@ -12,6 +19,31 @@ const BOSS_PACTS := [
 		"def": 0,
 		"crit": 0.15,
 		"max_hp": -8,
+		"heal": 0,
+		"gold": 0,
+		"hp_cost": 0,
+	},
+	{
+		"id": &"cursed_furnace",
+		"title": "Cursed Furnace",
+		"desc": "Double Gold from fights | Tradeoff: 1 Burn cell each fight",
+		"atk": 1,
+		"def": 0,
+		"crit": 0.0,
+		"max_hp": 0,
+		"heal": 0,
+		"gold": 25,
+		"hp_cost": 0,
+		"curses": [&"double_gold_pact", &"start_burn_cell"],
+	},
+	{
+		"id": &"abyssal_eye",
+		"title": "Abyssal Eye",
+		"desc": "+20% Crit & +2 Atk | Tradeoff: -12 Max HP",
+		"atk": 2,
+		"def": 0,
+		"crit": 0.20,
+		"max_hp": -12,
 		"heal": 0,
 		"gold": 0,
 		"hp_cost": 0,
@@ -58,29 +90,33 @@ const CLASS_PERKS := {
 	"ironclad": [
 		{"id": &"bastion_plate", "title": "Bastion Plate", "desc": "+3 Def & +6 Max HP", "atk": 0, "def": 3, "crit": 0.0, "max_hp": 6, "heal": 6, "gold": 0},
 		{"id": &"warhammer_mastery", "title": "Warhammer Mastery", "desc": "+3 Atk", "atk": 3, "def": 0, "crit": 0.0, "max_hp": 0, "heal": 0, "gold": 0},
-		{"id": &"vanguard_vitality", "title": "Vanguard Vitality", "desc": "+12 Max HP & Heal +12", "atk": 0, "def": 0, "crit": 0.0, "max_hp": 12, "heal": 12, "gold": 0},
+		{"id": &"thorns_bastion", "title": "Thorns Bastion", "desc": "+2 Def & +4 Thorns retaliation", "atk": 0, "def": 2, "crit": 0.0, "max_hp": 0, "heal": 0, "gold": 0, "perk_flag": &"ironclad_thorns_plate"},
 	],
 	"gilded_rogue": [
 		{"id": &"shadowblade", "title": "Shadowblade", "desc": "+12% Crit & +2 Atk", "atk": 2, "def": 0, "crit": 0.12, "max_hp": 0, "heal": 0, "gold": 0},
 		{"id": &"golden_fleece", "title": "Golden Fleece", "desc": "+35 Gold & +1 Atk", "atk": 1, "def": 0, "crit": 0.0, "max_hp": 0, "heal": 0, "gold": 35},
-		{"id": &"nimble_reflex", "title": "Nimble Reflex", "desc": "+2 Def & +8% Crit", "atk": 0, "def": 2, "crit": 0.08, "max_hp": 0, "heal": 0, "gold": 0},
+		{"id": &"midas_edge", "title": "Midas Edge", "desc": "+8% Crit & +5G on every Crit", "atk": 0, "def": 0, "crit": 0.08, "max_hp": 0, "heal": 0, "gold": 0, "perk_flag": &"rogue_midas_edge"},
 	],
 	"stormcaller": [
 		{"id": &"overload", "title": "Overload", "desc": "+14% Crit & +2 Atk", "atk": 2, "def": 0, "crit": 0.14, "max_hp": 0, "heal": 0, "gold": 0},
 		{"id": &"arcane_conduit", "title": "Arcane Conduit", "desc": "+3 Atk & +8 Max HP", "atk": 3, "def": 0, "crit": 0.0, "max_hp": 8, "heal": 8, "gold": 0},
-		{"id": &"tempest_focus", "title": "Tempest Focus", "desc": "+2 Def & +10% Crit", "atk": 0, "def": 2, "crit": 0.10, "max_hp": 0, "heal": 0, "gold": 0},
+		{"id": &"static_charge", "title": "Static Charge", "desc": "+10% Crit & +1 Ult Charge on Crit", "atk": 0, "def": 0, "crit": 0.10, "max_hp": 0, "heal": 0, "gold": 0, "perk_flag": &"stormcaller_static_charge"},
 	],
 	"paladin": [
 		{"id": &"sanctified", "title": "Sanctified", "desc": "+14 Max HP & Heal +14", "atk": 0, "def": 0, "crit": 0.0, "max_hp": 14, "heal": 14, "gold": 0},
 		{"id": &"zealous_strike", "title": "Zealous Strike", "desc": "+3 Atk & +2 Def", "atk": 3, "def": 2, "crit": 0.0, "max_hp": 0, "heal": 0, "gold": 0},
-		{"id": &"aegis_oath", "title": "Aegis Oath", "desc": "+4 Def & Heal +8", "atk": 0, "def": 4, "crit": 0.0, "max_hp": 0, "heal": 8, "gold": 0},
+		{"id": &"radiant_ward", "title": "Radiant Ward", "desc": "+2 Def & Healing grants +4 Block", "atk": 0, "def": 2, "crit": 0.0, "max_hp": 0, "heal": 0, "gold": 0, "perk_flag": &"paladin_radiant_ward"},
 	],
 	"warlock": [
 		{"id": &"soul_harvest", "title": "Soul Harvest", "desc": "+3 Atk & +8 Max HP", "atk": 3, "def": 0, "crit": 0.0, "max_hp": 8, "heal": 8, "gold": 0},
 		{"id": &"eldritch_pact", "title": "Eldritch Pact", "desc": "+12% Crit & +2 Atk", "atk": 2, "def": 0, "crit": 0.12, "max_hp": 0, "heal": 0, "gold": 0},
-		{"id": &"dark_ward", "title": "Dark Ward", "desc": "+3 Def & Heal +10", "atk": 0, "def": 3, "crit": 0.0, "max_hp": 0, "heal": 10, "gold": 0},
+		{"id": &"hex_shield", "title": "Hex Shield", "desc": "+2 Atk & Skull curses grant +5 Block", "atk": 2, "def": 0, "crit": 0.0, "max_hp": 0, "heal": 0, "gold": 0, "perk_flag": &"warlock_hex_shield"},
 	],
 }
+
+
+static func pick_random_enchant(rng: RandomNumberGenerator) -> Dictionary:
+	return SYMBOL_ENCHANTS[rng.randi_range(0, SYMBOL_ENCHANTS.size() - 1)]
 
 
 static func get_perks_for_class(class_id: String) -> Array:
@@ -128,5 +164,11 @@ static func apply_entry(entry: Dictionary, player: CombatantState) -> String:
 		player.add_gold(d_gold)
 	elif d_gold < 0:
 		player.gold = maxi(0, player.gold + d_gold)
+	var pflag: StringName = entry.get("perk_flag", &"")
+	if not pflag.is_empty():
+		player.add_perk(pflag)
+	var curses: Array = entry.get("curses", [])
+	for c in curses:
+		player.add_curse(c as StringName)
 
 	return "%s applied! (%s)" % [String(entry.get("title", "Perk")), String(entry.get("desc", ""))]

@@ -86,7 +86,7 @@ layout_mode = 2
 
 [node name="BannerTint" type="ColorRect" parent="MenuScroll/Center/MenuCard/MenuVBox/HeroBanner"]
 layout_mode = 2
-color = Color(0.11, 0.08, 0.16, 0.92)
+color = Color(0.08, 0.05, 0.12, 0.28)
 
 [node name="BannerVBox" type="VBoxContainer" parent="MenuScroll/Center/MenuCard/MenuVBox/HeroBanner"]
 layout_mode = 2
@@ -96,8 +96,8 @@ alignment = 2
 [node name="TitleLabel" type="Label" parent="MenuScroll/Center/MenuCard/MenuVBox/HeroBanner/BannerVBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 26
-text = "SLOTBOUND"
+theme_override_font_sizes/font_size = 22
+text = "DEVIL'S GAMBLE"
 horizontal_alignment = 1
 
 [node name="SubtitleLabel" type="Label" parent="MenuScroll/Center/MenuCard/MenuVBox/HeroBanner/BannerVBox"]
@@ -190,7 +190,7 @@ custom_minimum_size = Vector2(88, 44)
 layout_mode = 2
 focus_mode = 2
 theme_override_font_sizes/font_size = 11
-text = "Daily Run"
+text = "Daily"
 clip_text = true
 
 [node name="ModeCaptionLabel" type="Label" parent="MenuScroll/Center/MenuCard/MenuVBox/MetaSummaryPanel/ModeVBox"]

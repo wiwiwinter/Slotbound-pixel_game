@@ -356,18 +356,9 @@ func set_lever_on_left(on_left: bool) -> void:
 
 
 func _apply_styles() -> void:
-	add_theme_stylebox_override(
-		"panel",
-		UIPalette.make_pixel_box(UIPalette.BG_CABINET, UIPalette.BORDER_IRON_DARK, 2, 0, 6, 4)
-	)
-	header_bar.add_theme_stylebox_override(
-		"panel",
-		UIPalette.make_pixel_box(UIPalette.BG_HUD, UIPalette.BORDER_IRON_DARK, 2, 0, 6, 2)
-	)
-	reel_well.add_theme_stylebox_override(
-		"panel",
-		UIPalette.make_pixel_box(UIPalette.BG_CABINET_RECESSED, UIPalette.BORDER_IRON_DARK, 2, 0, 4, 4)
-	)
+	UIDesignSystem.style_cabinet_panel(self, 6, 4)
+	UIDesignSystem.style_recessed_box(header_bar, UIPalette.BORDER_IRON_DARK, 6, 3)
+	UIDesignSystem.style_recessed_box(reel_well, UIPalette.BORDER_IRON_DARK, 5, 5)
 	_refresh_reel_column_borders()
 
 	var spin_normal := UIPalette.make_pixel_box(UIPalette.ACCENT_CRIMSON, UIPalette.FOCUS_GOLD, 2, 2, 8, 6)

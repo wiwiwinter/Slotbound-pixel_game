@@ -9,6 +9,59 @@ const FONT_FLOOR := 10
 const FONT_NUMBER_SIZE := 12
 
 static var _number_font: Font = null
+static var _frame_tex_cache: Dictionary = {}
+
+
+static func _get_frame_tex(path: String) -> Texture2D:
+	if _frame_tex_cache.has(path):
+		return _frame_tex_cache[path] as Texture2D
+	if ResourceLoader.exists(path):
+		var tex := load(path) as Texture2D
+		_frame_tex_cache[path] = tex
+		return tex
+	return null
+
+
+static func make_9slice_box(
+	tex_path: String,
+	slice_px: float = 6.0,
+	pad_h: int = 8,
+	pad_v: int = 5,
+	modulate_col: Color = Color.WHITE
+) -> StyleBox:
+	var tex := _get_frame_tex(tex_path)
+	if tex == null:
+		return make_3d_pixel_box(UIPalette.BG_HUD, UIPalette.FOCUS_GOLD, pad_h, pad_v, false)
+	var sb := StyleBoxTexture.new()
+	sb.texture = tex
+	sb.texture_margin_left = slice_px
+	sb.texture_margin_right = slice_px
+	sb.texture_margin_top = slice_px
+	sb.texture_margin_bottom = slice_px
+	sb.content_margin_left = pad_h
+	sb.content_margin_right = pad_h
+	sb.content_margin_top = pad_v
+	sb.content_margin_bottom = pad_v
+	sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+	sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+	sb.modulate_color = modulate_col
+	return sb
+
+
+static func style_parchment_panel(panel: PanelContainer, pad_h: int = 4, pad_v: int = 3) -> void:
+	if panel == null:
+		return
+	panel.add_theme_stylebox_override("panel", make_9slice_box("res://assets/sprites/ui/frames/panel_parchment_scroll.png", 6.0, pad_h, pad_v))
+
+
+static func style_cabinet_panel(panel: PanelContainer, pad_h: int = 6, pad_v: int = 4) -> void:
+	if panel == null:
+		return
+	panel.add_theme_stylebox_override("panel", make_9slice_box("res://assets/sprites/ui/frames/panel_cabinet_wood.png", 6.0, pad_h, pad_v))
+
+
+static func make_socket_box(pad_h: int = 4, pad_v: int = 4) -> StyleBox:
+	return make_9slice_box("res://assets/sprites/ui/frames/socket_stone_empty.png", 6.0, pad_h, pad_v)
 
 
 static func get_number_font() -> Font:
@@ -112,6 +165,13 @@ static func style_card(
 ) -> void:
 	if panel == null:
 		return
+	var tex := _get_frame_tex("res://assets/sprites/ui/frames/panel_ornate_card.png")
+	if tex != null and border_color == UIPalette.FOCUS_GOLD:
+		panel.add_theme_stylebox_override(
+			"panel",
+			make_9slice_box("res://assets/sprites/ui/frames/panel_ornate_card.png", 6.0, pad_h, pad_v)
+		)
+		return
 	var box := make_3d_pixel_box(bg_color, border_color, pad_h, pad_v, false)
 	box.shadow_size = 4
 	box.shadow_offset = Vector2(0, 4)
@@ -126,6 +186,12 @@ static func style_recessed_box(
 ) -> void:
 	if panel == null:
 		return
+	if border_color == UIPalette.BORDER_IRON_DARK and _get_frame_tex("res://assets/sprites/ui/frames/panel_recessed_well.png") != null:
+		panel.add_theme_stylebox_override(
+			"panel",
+			make_9slice_box("res://assets/sprites/ui/frames/panel_recessed_well.png", 6.0, pad_h, pad_v)
+		)
+		return
 	var box := UIPalette.make_pixel_box(UIPalette.BG_CABINET_RECESSED, border_color, 2, 2, pad_h, pad_v)
 	box.border_width_top = 3
 	panel.add_theme_stylebox_override("panel", box)
@@ -134,48 +200,35 @@ static func style_recessed_box(
 static func style_button(btn: Button, variant: StringName = &"stone") -> void:
 	if btn == null:
 		return
-	var norm_bg := UIPalette.TAB_STONE_IDLE
-	var hov_bg := UIPalette.TAB_STONE_HOVER
-	var prs_bg := UIPalette.BG_CABINET_RECESSED
-	var border := UIPalette.TAB_STONE_BORDER
+	var base_tex := "res://assets/sprites/ui/frames/btn_stone_normal.png"
+	var hov_tex := "res://assets/sprites/ui/frames/btn_stone_hover.png"
+	var prs_tex := "res://assets/sprites/ui/frames/btn_stone_pressed.png"
 	var font_col := UIPalette.TEXT_PRIMARY
 
 	match variant:
-		&"primary":
-			# Gold = primary action everywhere.
-			norm_bg = Color("#E8A628")
-			hov_bg = Color("#F5BC42")
-			prs_bg = Color("#B57B18")
-			border = Color("#FFF0A8")
+		&"primary", &"amber":
+			base_tex = "res://assets/sprites/ui/frames/btn_gold_normal.png"
+			hov_tex = "res://assets/sprites/ui/frames/btn_gold_hover.png"
+			prs_tex = "res://assets/sprites/ui/frames/btn_gold_pressed.png"
 			font_col = Color("#1C1018")
-		&"amber":
-			norm_bg = UIPalette.TAB_AMBER_ACTIVE
-			hov_bg = UIPalette.FOCUS_GOLD
-			prs_bg = Color("#B5742C")
-			border = UIPalette.BORDER_IRON_DARK
-			font_col = UIPalette.TAB_AMBER_INK
 		&"selected":
-			# Selected state = filled highlight, not another gold border.
-			norm_bg = Color("#3D3254")
-			hov_bg = Color("#4D4069")
-			prs_bg = Color("#2C243D")
-			border = Color("#8E7CC3")
+			base_tex = "res://assets/sprites/ui/frames/btn_arcane_normal.png"
+			hov_tex = "res://assets/sprites/ui/frames/btn_arcane_normal.png"
+			prs_tex = "res://assets/sprites/ui/frames/btn_arcane_pressed.png"
 			font_col = Color("#FFF4D2")
 		&"danger":
-			# Red = destructive actions only.
-			norm_bg = Color("#7A1E28")
-			hov_bg = Color("#962632")
-			prs_bg = Color("#54131A")
-			border = UIPalette.TEXT_HP
+			base_tex = "res://assets/sprites/ui/frames/btn_crimson_normal.png"
+			hov_tex = "res://assets/sprites/ui/frames/btn_crimson_normal.png"
+			prs_tex = "res://assets/sprites/ui/frames/btn_crimson_pressed.png"
 			font_col = UIPalette.TEXT_ON_CRIMSON
 		_:
 			pass
 
-	var norm := make_3d_pixel_box(norm_bg, border, 8, 5, false)
-	var hov := make_3d_pixel_box(hov_bg, border.lightened(0.15), 8, 5, false)
-	var prs := make_3d_pixel_box(prs_bg, UIPalette.BORDER_IRON_DARK, 8, 5, true)
-	var dis := UIPalette.make_pixel_box(Color("#2A2430"), UIPalette.BORDER_IRON_DARK, 1, 2, 8, 5)
-	var foc := make_3d_pixel_box(hov_bg, UIPalette.FOCUS_GOLD, 8, 5, false)
+	var norm := make_9slice_box(base_tex, 6.0, 8, 5)
+	var hov := make_9slice_box(hov_tex, 6.0, 8, 5, Color(1.08, 1.08, 1.08, 1.0))
+	var prs := make_9slice_box(prs_tex, 6.0, 8, 6)
+	var dis := make_9slice_box("res://assets/sprites/ui/frames/panel_recessed_well.png", 6.0, 8, 5, Color(0.85, 0.85, 0.90, 0.90))
+	var foc := make_9slice_box(hov_tex, 6.0, 8, 5, Color(1.12, 1.08, 0.96, 1.0))
 
 	btn.add_theme_stylebox_override("normal", norm)
 	btn.add_theme_stylebox_override("hover", hov)

@@ -148,7 +148,17 @@ func _on_play_button_pressed() -> void:
 
 func _apply_styles() -> void:
 	UIDesignSystem.style_card(menu_card, UIPalette.FOCUS_GOLD, Color(0.149, 0.118, 0.173, 0.90), 12, 10)
-	UIDesignSystem.style_card(hero_banner, UIPalette.FOCUS_GOLD, UIPalette.BG_HUD, 0, 0)
+	UIDesignSystem.style_card(hero_banner, UIPalette.FOCUS_GOLD, UIPalette.BG_HUD, 2, 2)
+	if hero_banner != null and hero_banner.get_node_or_null("TitleGateBg") == null and ResourceLoader.exists("res://assets/sprites/ui/frames/title_gate_bg.png"):
+		var gate_bg := TextureRect.new()
+		gate_bg.name = "TitleGateBg"
+		gate_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		gate_bg.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		gate_bg.texture = load("res://assets/sprites/ui/frames/title_gate_bg.png") as Texture2D
+		gate_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		gate_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		hero_banner.add_child(gate_bg)
+		hero_banner.move_child(gate_bg, 0)
 	UIDesignSystem.style_recessed_box(meta_summary_panel, UIPalette.BORDER_IRON_DARK, 8, 6)
 
 	title_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
@@ -170,7 +180,7 @@ func _apply_styles() -> void:
 	class_summary_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	version_label.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
 	# M8: Clean player-facing version string synced from project.godot
-	version_label.text = "v%s" % String(ProjectSettings.get_setting("application/config/version", "2.8.0"))
+	version_label.text = "v%s" % String(ProjectSettings.get_setting("application/config/version", "2.9.0"))
 
 	play_button.icon = UIDesignSystem.get_ui_icon(&"normal")
 	select_hero_button.icon = UIDesignSystem.get_ui_icon(&"elite")

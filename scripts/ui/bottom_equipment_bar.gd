@@ -67,14 +67,8 @@ func _on_inventory_changed() -> void:
 
 
 func _apply_styles() -> void:
-	add_theme_stylebox_override(
-		"panel",
-		UIPalette.make_pixel_box(UIPalette.BG_HUD, UIPalette.BORDER_IRON_DARK, 2, 0, 5, 5)
-	)
-	inspector_panel.add_theme_stylebox_override(
-		"panel",
-		UIPalette.make_pixel_box(UIPalette.BG_CABINET_RECESSED, UIPalette.BORDER_IRON_DARK, 1, 0, 6, 2)
-	)
+	UIDesignSystem.style_cabinet_panel(self, 5, 5)
+	UIDesignSystem.style_recessed_box(inspector_panel, UIPalette.BORDER_IRON_DARK, 6, 2)
 	capacity_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	relic_count_label.add_theme_color_override("font_color", UIPalette.TEXT_MANA)
 	detail_label.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)

@@ -4,6 +4,7 @@ extends Node
 signal battle_started(player: CombatantState, enemy: CombatantState)
 signal turn_updated(turn_number: int, enemy_intent: Dictionary)
 signal boss_phase_shifted(phase_info: Dictionary)
+signal fever_triggered(turns_left: int)
 signal round_resolved(
 	spin: SlotSpinResult,
 	player_report: CombatActionReport,
@@ -28,6 +29,7 @@ var current_enemy_intent: Dictionary = {}
 var next_intent_preview: Dictionary = {}
 var total_damage_dealt: int = 0
 var gold_earned_this_battle: int = 0
+var fever_turns: int = 0
 var _block_stale: bool = false
 
 
@@ -88,6 +90,7 @@ func _begin_initialized_battle() -> void:
 	turn_number = 1
 	total_damage_dealt = 0
 	gold_earned_this_battle = 0
+	fever_turns = 0
 	_block_stale = false
 	phase = BattlePhase.PLAYER_READY
 	_sync_cursed_reels_hazard()
@@ -144,6 +147,22 @@ func resolve_reroll_spin(spin_result: SlotSpinResult, is_nudge: bool = false) ->
 		battle_ended.emit(false, _build_battle_summary(false))
 		return
 
+	var was_fever := fever_turns > 0
+	if player_state.win_streak >= 3 and fever_turns <= 0:
+		fever_turns = 2
+		fever_triggered.emit(fever_turns)
+	if was_fever:
+		# Fever Overdrive grants +1 bonus Ultimate charge and +30% bonus hit damage on winning spins.
+		player_state.add_ultimate_charge(1)
+		if player_report.enemy_hp_lost > 0 and enemy_state.is_alive():
+			var fever_bonus := maxi(2, roundi(float(player_report.enemy_hp_lost) * 0.30))
+			var dealt_res: Dictionary = enemy_state.apply_damage(fever_bonus)
+			var dealt := int(dealt_res.get("hp_lost", 0))
+			player_report.enemy_hp_lost += dealt
+			total_damage_dealt += dealt
+			player_report.combat_log_line += " | FEVER +%d" % dealt
+		fever_turns = maxi(0, fever_turns - 1)
+
 	_check_boss_phase_shift(player_report)
 	_sync_cursed_reels_hazard()
 	if player_report.player_block_gained > 0:
@@ -160,6 +179,7 @@ func resolve_spin_turn(spin_result: SlotSpinResult) -> void:
 		player_state.clear_block()
 		_block_stale = false
 
+	var prev_streak := player_state.win_streak
 	var player_report := SlotCombatResolver.resolve_player_spin(
 		spin_result, player_state, enemy_state, rng, relic_manager
 	)
@@ -179,6 +199,26 @@ func resolve_spin_turn(spin_result: SlotSpinResult) -> void:
 		round_resolved.emit(spin_result, player_report, null)
 		battle_ended.emit(false, _build_battle_summary(false))
 		return
+
+	var was_fever := fever_turns > 0
+	var hit_fever_streak := (
+		player_state.win_streak >= 3
+		or (prev_streak >= 2 and spin_result.is_winning_spin and not spin_result.is_hazard_outcome)
+	)
+	if hit_fever_streak and fever_turns <= 0:
+		fever_turns = 2
+		fever_triggered.emit(fever_turns)
+	if was_fever:
+		# Fever Overdrive grants +1 bonus Ultimate charge and +30% bonus hit damage on winning spins.
+		player_state.add_ultimate_charge(1)
+		if player_report.enemy_hp_lost > 0 and enemy_state.is_alive():
+			var fever_bonus := maxi(2, roundi(float(player_report.enemy_hp_lost) * 0.30))
+			var dealt_res: Dictionary = enemy_state.apply_damage(fever_bonus)
+			var dealt := int(dealt_res.get("hp_lost", 0))
+			player_report.enemy_hp_lost += dealt
+			total_damage_dealt += dealt
+			player_report.combat_log_line += " | FEVER +%d" % dealt
+		fever_turns = maxi(0, fever_turns - 1)
 
 	_check_boss_phase_shift(player_report)
 

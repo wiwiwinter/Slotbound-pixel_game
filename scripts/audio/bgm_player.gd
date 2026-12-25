@@ -10,6 +10,8 @@ const AREA_BGM_PATHS := {
 	&"sanctuary": "res://assets/audio/bgm/sanctuary_theme.wav",
 	&"boss": "res://assets/audio/bgm/boss_theme.wav",
 	&"overdrive": "res://assets/audio/bgm/boss_theme.wav",
+	&"fever": "res://assets/audio/bgm/boss_theme.wav",
+	&"low_hp": "res://assets/audio/bgm/dungeon_slots_theme.wav",
 }
 
 @export var volume_db: float = -10.0
@@ -40,6 +42,10 @@ func set_intensity(mode: StringName) -> void:
 			_player.pitch_scale = 1.00
 		&"overdrive":
 			_player.pitch_scale = 1.08
+		&"fever":
+			_player.pitch_scale = 1.14
+		&"low_hp":
+			_player.pitch_scale = 1.05
 		_:
 			_player.pitch_scale = 1.00
 

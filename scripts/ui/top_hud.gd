@@ -71,16 +71,10 @@ func _exit_tree() -> void:
 
 func _apply_styles() -> void:
 	add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-	scroll_badge.add_theme_stylebox_override(
-		"panel",
-		UIDesignSystem.make_3d_pixel_box(UIPalette.PARCHMENT_LIGHT, UIPalette.BORDER_IRON_DARK, 3, 3, false)
-	)
+	UIDesignSystem.style_parchment_panel(scroll_badge, 3, 3)
 	floor_label.add_theme_color_override("font_color", UIPalette.PARCHMENT_INK)
 	UIDesignSystem.apply_number_font(floor_label, 10)
-	strip_panel.add_theme_stylebox_override(
-		"panel",
-		UIDesignSystem.make_3d_pixel_box(UIPalette.BG_HUD, UIPalette.BORDER_IRON_DARK, 4, 3, false)
-	)
+	UIDesignSystem.style_card(strip_panel, UIPalette.FOCUS_GOLD, UIPalette.BG_HUD, 5, 3)
 	_style_primary_sanctuary_button(sanctuary_button)
 	_style_secondary_nav_button(guide_button, Color("#2E343D"), Color("#8A7F6E"), Color("#D2CBBF"))
 	_style_secondary_nav_button(settings_button, Color("#292434"), Color("#6B7282"), Color("#C6CBD6"))

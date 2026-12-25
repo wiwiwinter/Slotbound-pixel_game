@@ -659,6 +659,21 @@ func record_enemy_kill(unit_id: String) -> void:
 		save_meta_profile()
 
 
+func record_enemy_kill_with_bounty(unit_id: String, is_boss: bool = false, is_elite: bool = false) -> int:
+	if unit_id.is_empty():
+		return 0
+	var prev := int(enemy_kill_counts.get(unit_id, 0))
+	enemy_kill_counts[unit_id] = prev + 1
+	var bounty := 0
+	if prev == 0:
+		bounty = 20 if is_boss else (10 if is_elite else 5)
+		soul_shards += bounty
+		meta_changed.emit()
+	if auto_save_enabled:
+		save_meta_profile()
+	return bounty
+
+
 func get_enemy_kill_count(unit_id: String) -> int:
 	return int(enemy_kill_counts.get(unit_id, 0))
 

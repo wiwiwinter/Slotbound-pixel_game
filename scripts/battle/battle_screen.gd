@@ -202,6 +202,7 @@ func _ready() -> void:
 	combat_controller.battle_started.connect(_on_battle_started)
 	combat_controller.turn_updated.connect(_on_turn_updated)
 	combat_controller.boss_phase_shifted.connect(_on_boss_phase_shifted)
+	combat_controller.fever_triggered.connect(_on_fever_triggered)
 	combat_controller.round_resolved.connect(_on_round_resolved)
 	combat_controller.battle_ended.connect(_on_battle_ended)
 
@@ -1377,8 +1378,23 @@ func show_milestone_toast(title: String, shards: int) -> void:
 	tw.tween_callback(toast.queue_free)
 
 
+func _on_fever_triggered(turns_left: int) -> void:
+	if battle_arena != null:
+		battle_arena.show_relic_trigger_toast("FEVER OVERDRIVE! (%dt)" % turns_left, UIDesignSystem.get_ui_icon(&"prism"))
+	if bgm_player != null:
+		bgm_player.set_intensity(&"fever")
+	if slot_machine_panel != null:
+		slot_machine_panel.play_jackpot_glow()
+
+
 func _on_battle_ended(is_victory: bool, summary: Dictionary) -> void:
 	slot_machine_panel.set_combat_locked(true)
+	if is_victory and combat_controller != null and combat_controller.enemy_state != null and combat_controller.enemy_state.stats != null and save_manager != null:
+		var estats := combat_controller.enemy_state.stats
+		var is_el := (not estats.is_boss) and estats.relic_drop_chance >= 0.99
+		var bounty := save_manager.record_enemy_kill_with_bounty(String(estats.unit_id), estats.is_boss, is_el)
+		if bounty > 0 and battle_arena != null:
+			battle_arena.show_relic_trigger_toast("Bestiary New! +%d Shards" % bounty, UIDesignSystem.get_ui_icon(&"treasure"))
 	_sync_hud_and_arena()
 
 	if progression_enabled:

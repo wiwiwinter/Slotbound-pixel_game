@@ -248,6 +248,36 @@ static func generate_combat_rewards(
 				else:
 					selected.append(up_opt)
 
+		# Devil's Gamble RPG Progression: Bosses offer a Devil's Pact; Elites offer a Class Perk.
+		if enc_type == EncounterNodeData.EncounterType.BOSS:
+			var pact := HeroPerkCatalog.pick_random_pact(rng)
+			if not pact.is_empty():
+				var pact_opt := {
+					"id": &"boss_pact",
+					"label": "Devil's Pact: %s (%s)" % [String(pact["title"]), String(pact["desc"])],
+					"kind": &"boss_pact",
+					"entry": pact,
+					"cost": 0,
+				}
+				if selected.size() >= 3 and selected[0].get("kind") == &"item_drop":
+					selected[0] = pact_opt
+				else:
+					selected.append(pact_opt)
+		elif enc_type == EncounterNodeData.EncounterType.ELITE:
+			var perk := HeroPerkCatalog.pick_random_perk(player.hero_class_id, rng)
+			if not perk.is_empty():
+				var perk_opt := {
+					"id": &"hero_perk",
+					"label": "Class Perk: %s (%s)" % [String(perk["title"]), String(perk["desc"])],
+					"kind": &"hero_perk",
+					"entry": perk,
+					"cost": 0,
+				}
+				if selected.size() >= 3 and selected[0].get("kind") == &"item_drop":
+					selected[0] = perk_opt
+				else:
+					selected.append(perk_opt)
+
 	return selected
 
 
@@ -424,6 +454,9 @@ static func apply_choice_effect(
 
 	var kind: StringName = option.get("kind", &"")
 	match kind:
+		&"hero_perk", &"boss_pact":
+			var entry: Dictionary = option.get("entry", {})
+			return HeroPerkCatalog.apply_entry(entry, player)
 		&"attack":
 			var amt := int(option.get("amount", 1))
 			player.attack += amt

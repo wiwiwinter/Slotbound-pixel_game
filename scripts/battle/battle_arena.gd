@@ -1595,9 +1595,12 @@ class _ArenaTorchLayer extends Control:
 			# Iron sconce bracket tucked cleanly against outer wall edge
 			draw_rect(Rect2(Vector2(tx, y_base), Vector2(4, 8)), Color("#30263C"), true)
 			draw_rect(Rect2(Vector2(tx - 1.0, y_base - 2.0), Vector2(6, 2)), Color("#726680"), true)
-			# 2-frame flickering pixel flame + subtle glow (does not overlap HUD)
+			# 2-frame flickering pixel flame + stepped pixel glow (zero vector circles)
 			var f_h := 5.0 if (_frame == 0 or UIMotion.reduced_motion) else 7.0
-			draw_circle(Vector2(tx + 2.0, y_base - 4.0), 10.0 if _frame == 0 else 11.0, Color(flame_col.r, flame_col.g, flame_col.b, 0.12))
+			var glow_col := Color(flame_col.r, flame_col.g, flame_col.b, 0.14)
+			var g_r := 8.0 if _frame == 0 else 10.0
+			draw_rect(Rect2(Vector2(tx + 2.0 - g_r, y_base - 4.0 - g_r * 0.6), Vector2(g_r * 2.0, g_r * 1.2)), glow_col, true)
+			draw_rect(Rect2(Vector2(tx + 2.0 - g_r * 0.6, y_base - 4.0 - g_r), Vector2(g_r * 1.2, g_r * 2.0)), glow_col, true)
 			draw_rect(Rect2(Vector2(tx, y_base - f_h - 1.0), Vector2(4, f_h)), flame_col, true)
 			draw_rect(Rect2(Vector2(tx + 1.0, y_base - f_h + 1.0), Vector2(2, maxf(2.0, f_h - 3.0))), tip_col, true)
 

@@ -230,83 +230,108 @@ class _UltimateMeterDisplay extends Control:
 		var h := size.y
 		if w < 24.0 or h < 20.0:
 			return
-		if is_ready:
-			_draw_ready_fx(w, h)
-			return
 		var pal := _get_palette()
 		var core_c: Color = pal["core"]
 		var bright_c: Color = pal["bright"]
 		var dark_c: Color = pal["dark"]
 		var spark_c: Color = pal["spark"]
 
-		# Recessed pixel-art energy vial across the lower half of the button.
-		var tube_x := 6.0
-		var tube_w := floorf((w - 12.0) * 0.5) * 2.0
-		var tube_h := 14.0
-		var tube_y := floorf(h - tube_h - 4.0)
+		if is_ready:
+			_draw_ready_fx(w, h)
+			return
 
-		# Outer dark iron frame + 2x2 brass corner rivets.
-		draw_rect(Rect2(tube_x, tube_y, tube_w, tube_h), Color("#0E0916"))
-		var rivet_c := Color("#C99A49") if charge > 0 else Color("#5E566E")
-		draw_rect(Rect2(tube_x, tube_y, 2.0, 2.0), rivet_c)
-		draw_rect(Rect2(tube_x + tube_w - 2.0, tube_y, 2.0, 2.0), rivet_c)
-		draw_rect(Rect2(tube_x, tube_y + tube_h - 2.0, 2.0, 2.0), rivet_c)
-		draw_rect(Rect2(tube_x + tube_w - 2.0, tube_y + tube_h - 2.0, 2.0, 2.0), rivet_c)
+		# Ornate Pixel Class Medallion (left) + 5 Socketed Crystal Gems (right)
+		var med_x := 8.0
+		var med_y := floorf((h - 24.0) * 0.5)
+		var med_border := bright_c if charge >= max_charge - 1 else (core_c if charge > 0 else Color("#5E566E"))
+		# Octagonal pixel medallion housing
+		draw_rect(Rect2(med_x + 2, med_y, 20, 24), Color("#140F1C"), true)
+		draw_rect(Rect2(med_x, med_y + 2, 24, 20), Color("#140F1C"), true)
+		draw_rect(Rect2(med_x + 2, med_y + 2, 20, 20), dark_c if charge > 0 else Color("#201830"), true)
+		draw_rect(Rect2(med_x + 2, med_y, 20, 2), med_border, true)
+		draw_rect(Rect2(med_x + 2, med_y + 22, 20, 2), med_border, true)
+		draw_rect(Rect2(med_x, med_y + 2, 2, 20), med_border, true)
+		draw_rect(Rect2(med_x + 22, med_y + 2, 2, 20), med_border, true)
+		_draw_class_emblem(Vector2(med_x + 12.0, med_y + 12.0), bright_c if charge > 0 else Color("#8A7FA0"), spark_c)
 
-		var ix := tube_x + 2.0
-		var iy := tube_y + 2.0
-		var iw := maxf(4.0, tube_w - 4.0)
-		var ih := tube_h - 4.0
-		draw_rect(Rect2(ix, iy, iw, ih), Color("#160F24"))
+		# 5 Socketed Crystal Gems across the lower-right track
+		var track_x := med_x + 28.0
+		var track_w := maxf(40.0, w - track_x - 8.0)
+		var gem_gap := 4.0
+		var gem_w := floorf((track_w - gem_gap * float(max_charge - 1)) / float(max_charge))
+		gem_w = maxf(10.0, gem_w)
+		var gem_h := 14.0
+		var gem_y := floorf(h - gem_h - 5.0)
+		var pulse_phase := int(floorf(_anim_t * 6.0))
 
-		# Animated pixel plasma fill.
-		var fill_w := floorf((iw * _display_ratio) * 0.5) * 2.0
-		if fill_w >= 2.0:
-			draw_rect(Rect2(ix, iy + ih - 3.0, fill_w, 3.0), dark_c)
-			draw_rect(Rect2(ix, iy + 2.0, fill_w, ih - 5.0), core_c)
-			# Pixel wave crest along the top of the plasma.
-			var phase := int(floorf(_anim_t * 6.0))
-			var col_x := 0.0
-			var col_idx := 0
-			while col_x < fill_w:
-				var seg_w := minf(2.0, fill_w - col_x)
-				var crest_h := 3.0 if ((col_idx + phase) % 4 == 0) else 2.0
-				draw_rect(Rect2(ix + col_x, iy, seg_w, crest_h), bright_c)
-				col_x += 2.0
-				col_idx += 1
-			# Drifting 2x2 pixel bubbles inside the liquid.
-			if fill_w >= 8.0:
-				for b_i in range(3):
-					var bx := fmod(float(b_i) * 19.0 + _anim_t * (14.0 + float(b_i) * 5.0), fill_w - 2.0)
-					bx = floorf(bx * 0.5) * 2.0
-					var by := iy + 2.0 + float((b_i + int(floorf(_anim_t * 3.0))) % 3) * 2.0
-					draw_rect(Rect2(ix + bx, by, 2.0, 2.0), spark_c * Color(1, 1, 1, 0.78))
-			# Leading white-hot energy edge when partially charged.
-			if charge > 0 and charge < max_charge:
-				var edge_x := ix + fill_w - 2.0
-				draw_rect(Rect2(edge_x, iy, 2.0, ih), spark_c)
-				# Extra crackling sparks at 4/5 charge (1 spin away from full!).
-				if charge >= max_charge - 1:
-					var sp_step := int(floorf(_anim_t * 10.0)) % 3
-					var sy := iy - 2.0 - float(sp_step) * 2.0
-					draw_rect(Rect2(edge_x - 2.0, sy, 2.0, 2.0), spark_c)
-					if sp_step != 1:
-						draw_rect(Rect2(edge_x + 2.0, iy - 4.0 + float(sp_step) * 2.0, 2.0, 2.0), bright_c)
-			# Brief surge highlight when charge ticks up.
-			if _surge_flash > 0.01:
-				draw_rect(Rect2(ix, iy, fill_w, ih), Color(1.0, 1.0, 1.0, _surge_flash * 0.55))
+		for i in range(max_charge):
+			var gx := floorf(track_x + float(i) * (gem_w + gem_gap))
+			var filled := i < charge
+			# Recessed dark iron gem socket
+			draw_rect(Rect2(gx, gem_y, gem_w, gem_h), Color("#140F1C"), true)
+			draw_rect(Rect2(gx + 1, gem_y + 1, gem_w - 2, gem_h - 2), Color("#201830"), true)
+			if filled:
+				# 3-tone faceted pixel crystal gem
+				draw_rect(Rect2(gx + 2, gem_y + 2, gem_w - 4, gem_h - 4), dark_c, true)
+				draw_rect(Rect2(gx + 2, gem_y + 2, gem_w - 5, gem_h - 6), core_c, true)
+				draw_rect(Rect2(gx + 2, gem_y + 2, gem_w - 6, 3), bright_c, true)
+				draw_rect(Rect2(gx + 3, gem_y + 3, 2, 2), spark_c, true)
+				# Subtle animated twinkle on the newest lit gem
+				if i == charge - 1 and not UIMotion.reduced_motion and (pulse_phase % 2 == 0):
+					draw_rect(Rect2(gx + gem_w - 5, gem_y + gem_h - 5, 2, 2), spark_c, true)
+			else:
+				# Empty dark bevel hint
+				draw_rect(Rect2(gx + 2, gem_y + 2, gem_w - 4, 2), Color("#2D2440"), true)
+			# Brass corner stud on socket
+			draw_rect(Rect2(gx, gem_y, 2, 2), Color("#C99A49") if filled else Color("#4A415C"), true)
 
-		# Subtle glass specular rim + 5-step glass notch ticks.
-		draw_rect(Rect2(ix + 2.0, iy + 1.0, maxf(0.0, iw - 4.0), 1.0), Color(1.0, 1.0, 1.0, 0.16))
-		for step_i in range(1, max_charge):
-			var tx := floorf(ix + iw * (float(step_i) / float(max_charge)))
-			draw_rect(Rect2(tx, iy, 1.0, 2.0), Color(0.06, 0.04, 0.10, 0.72))
-			draw_rect(Rect2(tx, iy + ih - 2.0, 1.0, 2.0), Color(0.06, 0.04, 0.10, 0.72))
+		# Brief white-hot surge flash across sockets when charge ticks up
+		if _surge_flash > 0.01:
+			draw_rect(Rect2(track_x, gem_y, track_w, gem_h), Color(1.0, 1.0, 1.0, _surge_flash * 0.45), true)
+
+	func _draw_class_emblem(c: Vector2, col: Color, hi: Color) -> void:
+		var cx := floorf(c.x)
+		var cy := floorf(c.y)
+		match class_id:
+			"stormcaller":
+				# Pixel lightning bolt emblem
+				draw_rect(Rect2(cx, cy - 6, 4, 2), hi, true)
+				draw_rect(Rect2(cx - 2, cy - 4, 4, 2), col, true)
+				draw_rect(Rect2(cx - 4, cy - 2, 8, 2), hi, true)
+				draw_rect(Rect2(cx, cy, 4, 2), col, true)
+				draw_rect(Rect2(cx - 2, cy + 2, 4, 2), col, true)
+				draw_rect(Rect2(cx - 4, cy + 4, 4, 2), col, true)
+			"gilded_rogue":
+				# Pixel crown coin emblem
+				draw_rect(Rect2(cx - 4, cy - 4, 8, 8), col, true)
+				draw_rect(Rect2(cx - 2, cy - 2, 4, 4), hi, true)
+				draw_rect(Rect2(cx - 4, cy - 6, 2, 2), hi, true)
+				draw_rect(Rect2(cx - 1, cy - 6, 2, 2), hi, true)
+				draw_rect(Rect2(cx + 2, cy - 6, 2, 2), hi, true)
+			"paladin":
+				# Pixel holy cross emblem
+				draw_rect(Rect2(cx - 1, cy - 6, 2, 12), hi, true)
+				draw_rect(Rect2(cx - 5, cy - 2, 10, 2), hi, true)
+				draw_rect(Rect2(cx - 2, cy - 3, 4, 4), col, true)
+			"warlock":
+				# Pixel horned demon sigil emblem
+				draw_rect(Rect2(cx - 5, cy - 5, 2, 4), hi, true)
+				draw_rect(Rect2(cx + 3, cy - 5, 2, 4), hi, true)
+				draw_rect(Rect2(cx - 4, cy - 1, 8, 6), col, true)
+				draw_rect(Rect2(cx - 3, cy + 1, 2, 2), Color("#140F1C"), true)
+				draw_rect(Rect2(cx + 1, cy + 1, 2, 2), Color("#140F1C"), true)
+			_:
+				# Ironclad pixel sword & shield emblem
+				draw_rect(Rect2(cx - 1, cy - 6, 2, 8), hi, true)
+				draw_rect(Rect2(cx - 4, cy + 1, 8, 2), col, true)
+				draw_rect(Rect2(cx - 1, cy + 3, 2, 3), col, true)
 
 	func _draw_ready_fx(w: float, h: float) -> void:
 		var pal := _get_palette()
 		var bright_c: Color = pal["bright"]
 		var spark_c: Color = pal["spark"]
+		# Draw glowing class emblem on left side of ready bar
+		_draw_class_emblem(Vector2(18.0, floorf(h * 0.5)), Color("#140F1C"), Color("#FFF8D6"))
 		# Periodic diagonal pixel glint sweep in the hero's class color.
 		var cycle := fmod(_anim_t * 1.15, 1.8)
 		if cycle < 0.75:
@@ -314,14 +339,14 @@ class _UltimateMeterDisplay extends Control:
 			for row_i in range(0, int(h), 4):
 				var rx := floorf((gx - float(row_i) * 0.45) * 0.5) * 2.0
 				if rx >= 2.0 and rx <= w - 8.0:
-					draw_rect(Rect2(rx, float(row_i), 4.0, 4.0), Color(spark_c.r, spark_c.g, spark_c.b, 0.24))
+					draw_rect(Rect2(rx, float(row_i), 4.0, 4.0), Color(spark_c.r, spark_c.g, spark_c.b, 0.28))
 		# 4 blinking corner pixel sparkles in the hero's class palette.
 		var blink := int(floorf(_anim_t * 6.0)) % 2
 		var corners := [
-			Vector2(5.0, 5.0),
-			Vector2(w - 9.0, 5.0),
-			Vector2(5.0, h - 9.0),
-			Vector2(w - 9.0, h - 9.0),
+			Vector2(4.0, 4.0),
+			Vector2(w - 10.0, 4.0),
+			Vector2(4.0, h - 10.0),
+			Vector2(w - 10.0, h - 10.0),
 		]
 		for ci in range(corners.size()):
 			var p: Vector2 = corners[ci]
@@ -395,19 +420,20 @@ func _apply_styles() -> void:
 
 
 func _apply_lever_button_styles() -> void:
-	# Push LeverButton's caption below the 92px rotating LeverAnimation housing.
+	# Carved bronze & antique-brass mechanical lever housing (matches 16-bit slot cabinet).
 	for state_name in ["normal", "hover", "pressed", "disabled"]:
-		var bg := UIPalette.TAB_STONE_IDLE
-		var border := UIPalette.BORDER_IRON_DARK
+		var bg := Color("#362824")
+		var border := Color("#C9943A")
 		if state_name == "hover":
-			bg = UIPalette.TAB_STONE_HOVER
-			border = UIPalette.FOCUS_GOLD
+			bg = Color("#48362E")
+			border = Color("#FFE082")
 		elif state_name == "pressed":
-			bg = UIPalette.BG_HUD
+			bg = Color("#241A18")
+			border = Color("#8C6226")
 		elif state_name == "disabled":
-			bg = UIPalette.BG_CABINET_RECESSED
-			border = UIPalette.BORDER_IRON_LIGHT
-		var box := UIPalette.make_pixel_box(bg, border, 2, 2, 2, 4)
+			bg = Color("#1F1720")
+			border = Color("#5E4B3A")
+		var box := UIPalette.make_pixel_box(bg, border, 2, 0, 2, 4)
 		box.content_margin_top = 96.0
 		lever_button.add_theme_stylebox_override(state_name, box)
 
@@ -625,7 +651,7 @@ func update_ultimate_button(charge: int, max_charge: int, class_id: String = "ir
 		var r_prs: Color = pal["ready_press"]
 		var r_brd: Color = pal["ready_border"]
 		var r_txt: Color = pal["ready_text"]
-		ultimate_button.text = "★ ULT READY!"
+		ultimate_button.text = "   ★ ULT READY!"
 		var norm := UIDesignSystem.make_3d_pixel_box(r_bg, r_brd, 4, 3, false)
 		var hov := UIDesignSystem.make_3d_pixel_box(r_hov, Color.WHITE, 4, 3, false)
 		var prs := UIDesignSystem.make_3d_pixel_box(r_prs, UIPalette.BORDER_IRON_DARK, 4, 3, true)
@@ -650,12 +676,12 @@ func update_ultimate_button(charge: int, max_charge: int, class_id: String = "ir
 			_ult_pulse_tween = null
 		ultimate_button.modulate = Color.WHITE
 		ultimate_button.scale = Vector2.ONE
-		ultimate_button.text = "ULT %d/%d" % [clamped, max_charge]
+		ultimate_button.text = "     ULT %d/%d" % [clamped, max_charge]
 		var ch_pal := _UltimateMeterDisplay.get_class_palette(class_id)
 		var charge_border: Color = ch_pal["bright"] if clamped >= max_charge - 1 else (ch_pal["core"] if clamped > 0 else UIPalette.BORDER_IRON_LIGHT)
-		var ch_box := UIPalette.make_pixel_box(Color("#241C34"), charge_border, 2, 2, 4, 2)
+		var ch_box := UIPalette.make_pixel_box(Color("#201830"), charge_border, 2, 0, 4, 2)
 		ch_box.content_margin_top = 3.0
-		ch_box.content_margin_bottom = 20.0
+		ch_box.content_margin_bottom = 22.0
 		ultimate_button.add_theme_stylebox_override("normal", ch_box)
 		ultimate_button.add_theme_stylebox_override("disabled", ch_box)
 		ultimate_button.add_theme_color_override("font_disabled_color", Color("#E2ECFF") if clamped > 0 else UIPalette.TEXT_MUTED)

@@ -41,7 +41,7 @@ func _test_stage1_and_stage2_classes_and_select_modal() -> void:
 		var tex := HeroClassData.get_idle_sheet_texture(cid)
 		_assert_cond(tex != null, "Idle sheet must load for class: " + cid)
 		if tex != null:
-			_assert_cond(int(tex.get_size().x) == 112 and int(tex.get_size().y) == 24, "Class idle sheet must be 112x24 (4 frames of 28x24): " + cid)
+			_assert_cond(int(tex.get_size().x) == 128 and int(tex.get_size().y) == 32, "Class idle sheet must be 128x32 (4 frames of 32x32): " + cid)
 			_assert_cond(not seen_sheets.has(tex.resource_path), "Each class must have a unique sprite sheet, not a shared recolor")
 			seen_sheets[tex.resource_path] = true
 		_assert_cond(not String(cdef.get("description", "")).is_empty(), "Class description must be non-empty: " + cid)

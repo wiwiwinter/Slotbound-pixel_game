@@ -43,9 +43,31 @@ var _in_combat: bool = false
 var _hero_portrait: TextureRect = null
 
 
+class _SegmentedHpOverlay extends Control:
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	func _draw() -> void:
+		var w := size.x
+		var h := size.y
+		if w < 20.0 or h < 6.0:
+			return
+		# Crisp 1px top specular highlight + 10-segment pixel dividers matching 16-bit RPG HP bars
+		draw_rect(Rect2(2.0, 2.0, maxf(0.0, w - 4.0), 1.0), Color(1.0, 1.0, 1.0, 0.24), true)
+		var segs := 10
+		for i in range(1, segs):
+			var sx := floorf(w * (float(i) / float(segs)))
+			draw_rect(Rect2(sx, 1.0, 1.0, h - 2.0), Color(0.08, 0.05, 0.11, 0.55), true)
+
+
 func _ready() -> void:
 	_apply_styles()
 	_hp_ghost_bar = UIMotion.attach_ghost_bar(hp_bar)
+	if hp_bar != null:
+		var seg_ov := _SegmentedHpOverlay.new()
+		seg_ov.name = "SegmentedHpOverlay"
+		hp_bar.add_child(seg_ov)
 	_build_hero_portrait_crest()
 	_build_collapsed_menu_button()
 	sanctuary_button.pressed.connect(func() -> void: sanctuary_requested.emit())

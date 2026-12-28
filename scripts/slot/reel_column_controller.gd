@@ -130,16 +130,16 @@ func _build_reel_strip_nodes() -> void:
 		_boost_badges.append(boost_badge)
 		_hazard_badges.append(haz_badge)
 
-	# Cylindrical drum shadow bands at top/bottom give the reel window 3D arcade depth.
+	# Cylindrical drum shadow bands at top/bottom give the reel window rich 3D parchment-drum depth.
 	_drum_top_shade = ColorRect.new()
 	_drum_top_shade.name = "DrumTopShade"
-	_drum_top_shade.color = Color(0.08, 0.05, 0.12, 0.28)
+	_drum_top_shade.color = Color(0.08, 0.05, 0.10, 0.42)
 	_drum_top_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_clip_box.add_child(_drum_top_shade)
 
 	_drum_bottom_shade = ColorRect.new()
 	_drum_bottom_shade.name = "DrumBottomShade"
-	_drum_bottom_shade.color = Color(0.08, 0.05, 0.12, 0.28)
+	_drum_bottom_shade.color = Color(0.08, 0.05, 0.10, 0.42)
 	_drum_bottom_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_clip_box.add_child(_drum_bottom_shade)
 
@@ -443,7 +443,7 @@ func _play_stop_lock_pop() -> void:
 
 
 func _apply_spinning_cell_styles() -> void:
-	var motion_box := UIPalette.make_pixel_box(UIPalette.REEL_STONE_FACE, Color("#7A776E"), 1, 0, 2, 2)
+	var motion_box := UIPalette.make_pixel_box(Color("#DFD2B8"), Color("#7A6448"), 1, 0, 2, 2)
 	for cell in _cells:
 		cell.add_theme_stylebox_override("panel", motion_box)
 
@@ -452,9 +452,9 @@ func _apply_idle_cell_styles(highlight_mode: String) -> void:
 	for i in range(_cells.size()):
 		var row := i - 1
 		var is_payline := i == 2
-		var bg := Color("#ECE9E1") if is_payline else UIPalette.REEL_STONE_SHADE
-		var border := UIPalette.ACCENT_CRIMSON if is_payline else Color("#7A776E")
-		var border_px := 1
+		var bg := Color("#F2E7CF") if is_payline else Color("#B8AA92")
+		var border := Color("#C99A49") if is_payline else Color("#6E5A44")
+		var border_px := 2 if is_payline else 1
 		if is_payline:
 			if highlight_mode == "win":
 				bg = Color("#FFF6DC")

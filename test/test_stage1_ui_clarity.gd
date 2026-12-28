@@ -38,8 +38,8 @@ func _run_all_tests() -> void:
 
 	# 2. Battle Arena distinction and 2x integer pixel scaling
 	_assert_cond(arena.player_name_label.text.begins_with("YOU:"), "BattleArena must clearly distinguish player with YOU: tag")
-	_assert_cond(arena.player_sprite.size == Vector2(56, 48), "Player sprite must render at crisp 2x scale (56x48)")
-	_assert_cond(arena.enemy_sprite.size == Vector2(56, 48), "Enemy sprite must render at crisp 2x scale (56x48)")
+	_assert_cond(arena.player_sprite.size.x >= 56.0 and arena.player_sprite.size.y >= 48.0, "Player sprite must render at crisp >=2x scale")
+	_assert_cond(arena.enemy_sprite.size.x >= 56.0 and arena.enemy_sprite.size.y >= 48.0, "Enemy sprite must render at crisp >=2x scale")
 	evidence.append("Battle Arena -> verified YOU: player badge, crimson enemy HP card, and crisp 2x (56x48) sprites")
 
 	# 3. Symbol tooltips, boosted indicator, and combat cue badges

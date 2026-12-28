@@ -439,7 +439,7 @@ func bind_combatants(player: CombatantState, enemy: CombatantState, affix_id: St
 				enemy_animator.set_static_texture(enemy.stats.sprite)
 			else:
 				enemy_sprite.texture = enemy.stats.sprite
-	enemy_sprite.flip_h = true
+	enemy_sprite.flip_h = false
 	if enemy_animator != null and enemy != null:
 		enemy_animator.set_boss_phase2_tint(enemy.boss_phase >= 2)
 		enemy_animator.set_affix_outline(get_affix_outline_color(affix_id))

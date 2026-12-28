@@ -419,8 +419,8 @@ func _place_hero_marker() -> void:
 	_hero_marker = TextureRect.new()
 	_hero_marker.name = "HeroMapToken"
 	_hero_marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hero_marker.custom_minimum_size = Vector2(36, 36)
-	_hero_marker.size = Vector2(36, 36)
+	_hero_marker.custom_minimum_size = Vector2(32, 32)
+	_hero_marker.size = Vector2(32, 32)
 	_hero_marker.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_hero_marker.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_hero_marker.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -428,13 +428,13 @@ func _place_hero_marker() -> void:
 	if p_tex == null:
 		p_tex = load("res://assets/sprites/characters/player_knight.png") as Texture2D
 	_hero_marker.texture = p_tex
-	var base_pos := cur_pos - Vector2(18.0, 44.0)
+	var base_pos := cur_pos - Vector2(16.0, 26.0)
 	_hero_marker.position = base_pos
 	map_canvas.add_child(_hero_marker)
 	if is_inside_tree():
 		_hero_bob_tween = _hero_marker.create_tween().set_loops()
 		_hero_bob_tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		_hero_bob_tween.tween_property(_hero_marker, "position:y", base_pos.y - 4.0, 0.55)
+		_hero_bob_tween.tween_property(_hero_marker, "position:y", base_pos.y - 2.0, 0.55)
 		_hero_bob_tween.tween_property(_hero_marker, "position:y", base_pos.y, 0.55)
 
 
@@ -567,13 +567,13 @@ class _MapPathCanvas extends Control:
 			# Stepped pixel-art concentric ring tracks + cardinal rune pips
 			for r_i in range(ring_cnt):
 				var r_px := DungeonMapManager.RADIAL_BASE_RADIUS + float(r_i) * DungeonMapManager.RADIAL_RING_STEP
-				var ring_alpha := 0.28 if (r_i % 2 == 0) else 0.19
-				_draw_pixel_ring(center, r_px, Color(frame_col.r, frame_col.g, frame_col.b, ring_alpha), 2.0, 2)
+				var ring_alpha := 0.44 if (r_i % 2 == 0) else 0.30
+				_draw_pixel_ring(center, r_px, Color(frame_col.r, frame_col.g, frame_col.b, ring_alpha), 3.0, 2)
 				# Cardinal pixel studs on each ring
 				for card_i in range(8):
 					var cang := float(card_i) * (TAU / 8.0)
 					var cp := Vector2(floorf(center.x + cos(cang) * r_px), floorf(center.y + sin(cang) * r_px))
-					draw_rect(Rect2(cp - Vector2(2, 2), Vector2(4, 4)), Color(landmark_hi.r, landmark_hi.g, landmark_hi.b, 0.38), true)
+					draw_rect(Rect2(cp - Vector2(2, 2), Vector2(4, 4)), Color(landmark_hi.r, landmark_hi.g, landmark_hi.b, 0.52), true)
 			# Scattered handcrafted pixel-art biome landmarks (placed away from center shrine)
 			var max_lrad := max_r_px + 28.0
 			for _k in range(26 + ring_cnt * 8):
@@ -637,12 +637,13 @@ class _MapPathCanvas extends Control:
 				if not _centers.has(child_id):
 					continue
 				var child_rev := bool(_revealed.get(String(child_id), true))
-				if not parent_rev and not child_rev:
-					continue
 				var child_node := _map.get_node(child_id)
-				var p1: Vector2 = _centers[child_id]
 				var is_visited_edge: bool = _map.visited_node_ids.has(nid) and _map.visited_node_ids.has(child_id)
 				var is_available_edge: bool = (String(nid) == _map.current_node_id) and child_node != null and child_node.is_selectable()
+				# Do not draw dotted trails into unrevealed fogged rooms (prevents fog spoilers & visual clutter)
+				if not (parent_rev and child_rev) and not is_available_edge:
+					continue
+				var p1: Vector2 = _centers[child_id]
 				var is_selected_edge: bool = (String(child_id) == _selected_id) or (String(nid) == _selected_id)
 
 				var col := Color("#5A4B6B", 0.55)
@@ -727,18 +728,22 @@ class _MapPathCanvas extends Control:
 			draw_rect(Rect2(Vector2(sx, sy), Vector2(px_sz, px_sz)), col, true)
 
 	func _draw_pixel_fog_cloud(c: Vector2) -> void:
+		# Subtle dithered checkerboard pixel mist clamped cleanly inside map borders (no hard black boxes)
 		var cx := floorf(c.x / 4.0) * 4.0
 		var cy := floorf(c.y / 4.0) * 4.0
-		var outer_col := Color(0.05, 0.04, 0.10, 0.34)
-		var inner_col := Color(0.04, 0.03, 0.08, 0.28)
-		# Stepped pixel-art octagonal mist silhouette (no smooth vector circles)
-		draw_rect(Rect2(Vector2(cx - 24, cy - 32), Vector2(48, 64)), outer_col, true)
-		draw_rect(Rect2(Vector2(cx - 32, cy - 24), Vector2(64, 48)), outer_col, true)
-		draw_rect(Rect2(Vector2(cx - 16, cy - 36), Vector2(32, 72)), inner_col, true)
-		draw_rect(Rect2(Vector2(cx - 36, cy - 16), Vector2(72, 32)), inner_col, true)
-		# Dithered corner pixel wisps
-		for off in [Vector2(-32, -32), Vector2(28, -32), Vector2(-32, 28), Vector2(28, 28)]:
-			draw_rect(Rect2(Vector2(cx, cy) + off, Vector2(4, 4)), Color(0.06, 0.05, 0.12, 0.36), true)
+		var mist_c := Color(0.06, 0.05, 0.12, 0.22)
+		for dy in range(-28, 29, 4):
+			for dx in range(-28, 29, 4):
+				var d2 := float(dx * dx + dy * dy)
+				if d2 > 784.0:
+					continue
+				# Checkerboard dither on outer ring so mist feathers naturally into the stone floor
+				if d2 > 400.0 and (((dx + dy) / 4) & 1) != 0:
+					continue
+				var px_x := cx + float(dx)
+				var px_y := cy + float(dy)
+				if px_x >= 10.0 and px_x <= size.x - 14.0 and px_y >= 10.0 and px_y <= size.y - 14.0:
+					draw_rect(Rect2(Vector2(px_x, px_y), Vector2(4, 4)), mist_c, true)
 
 	func _draw_ambient_pixel_motes(floor_idx: int) -> void:
 		var mote_col := Color("#F7C86A", 0.38)

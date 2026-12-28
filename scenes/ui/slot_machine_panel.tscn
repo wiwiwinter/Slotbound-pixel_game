@@ -1,7 +1,6 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/slot_machine_panel.gd" id="1_script"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/skull_crest.png" id="2_skull"]
 [ext_resource type="PackedScene" path="res://scenes/slot_machine/lever_animation.tscn" id="3_lever_anim"]
 [ext_resource type="Resource" path="res://resources/slot/default_probabilities.tres" id="4_probs"]
 [ext_resource type="Script" path="res://scripts/slot/reel_column_controller.gd" id="5_reel"]
@@ -40,15 +39,9 @@ text = "Hold: 2  Reroll: 1"
 clip_text = true
 text_overrun_behavior = 3
 
-[node name="SkullCrest" type="TextureRect" parent="CabinetVBox/CabinetHeader/HeaderRow"]
-custom_minimum_size = Vector2(28, 18)
-layout_mode = 2
-texture = ExtResource("2_skull")
-stretch_mode = 5
-
 [node name="UltimateButton" type="Button" parent="CabinetVBox/CabinetHeader/HeaderRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(96, 44)
+custom_minimum_size = Vector2(138, 44)
 layout_mode = 2
 focus_mode = 2
 disabled = true

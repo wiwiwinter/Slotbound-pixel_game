@@ -1530,6 +1530,9 @@ func _sync_hud_only() -> void:
 		slot_machine_panel.update_fever_indicator(p.fever_turns, p.win_streak, fever_req)
 		top_hud.set_hero_portrait(p.hero_class_id)
 		slot_machine_panel.update_ultimate_button(p.ultimate_charge, CombatantState.ULTIMATE_MAX_CHARGE, p.hero_class_id)
+		var is_low_hp := p.is_alive() and (float(p.current_hp) / float(maxi(1, p.max_hp)) <= 0.30)
+		var e_st := combat_controller.enemy_state.statuses if (combat_controller != null and combat_controller.enemy_state != null) else {}
+		battle_arena.set_arena_mood(p.is_in_fever(), is_low_hp, p.statuses, e_st)
 	if save_manager != null:
 		slot_machine_panel.apply_cabinet_skin(save_manager.selected_skin_id)
 	slot_machine_panel.multi_line_enabled = shop_manager != null and shop_manager.tri_line_unlocked
@@ -1558,6 +1561,7 @@ func _on_ultimate_requested() -> void:
 	if progression_controller != null and progression_controller.run_stats != null:
 		progression_controller.run_stats.record_round(null, rep, null, killed)
 	_check_combat_milestones(rep, null, killed)
+	battle_arena.play_class_ultimate_vfx(p.hero_class_id)
 	battle_arena.play_exchange_feedback(rep, null, killed, null)
 	_sync_hud_and_arena()
 	combat_controller.apply_ultimate(rep)

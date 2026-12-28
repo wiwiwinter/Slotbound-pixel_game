@@ -75,6 +75,7 @@ var _boss_phase2_styled: bool = false
 var _player_shadow: Control = null
 var _enemy_shadow: Control = null
 var _torch_layer: _ArenaTorchLayer = null
+var _atmosphere_layer: _ArenaAtmosphereLayer = null
 var _parallax_rect: TextureRect = null
 
 
@@ -116,6 +117,11 @@ func _ready() -> void:
 		_torch_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 		stage_layer.add_child(_torch_layer)
 		stage_layer.move_child(_torch_layer, 0)
+		_atmosphere_layer = _ArenaAtmosphereLayer.new()
+		_atmosphere_layer.name = "ArenaAtmosphereLayer"
+		_atmosphere_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_atmosphere_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		stage_layer.add_child(_atmosphere_layer)
 	configure_placeholder_combatants()
 	var default_p := HeroClassData.get_idle_sheet_texture("ironclad")
 	if default_p != null:
@@ -673,6 +679,8 @@ func apply_encounter_environment(
 ) -> void:
 	if _torch_layer != null:
 		_torch_layer.set_biome_floor(floor_num)
+	if _atmosphere_layer != null:
+		_atmosphere_layer.set_biome_floor(floor_num)
 	if _parallax_rect != null:
 		var p_idx := ((maxi(1, floor_num) - 1) % 5) + 1
 		var p_path := "res://assets/sprites/environment/bg_parallax_f%d.png" % p_idx
@@ -831,6 +839,83 @@ func spawn_shield_aura() -> HealingEffect:
 	vfx_layer.add_child(fx)
 	fx.play_shield(_get_combatant_vfx_center(false))
 	return fx
+
+
+func spawn_curse_vfx(on_enemy: bool = false, tint: Color = Color.WHITE) -> HealingEffect:
+	if vfx_layer == null or not is_inside_tree():
+		return null
+	var fx := HEALING_EFFECT_SCENE.instantiate() as HealingEffect
+	vfx_layer.add_child(fx)
+	fx.play_curse(_get_combatant_vfx_center(on_enemy), tint)
+	return fx
+
+
+func spawn_dust_puff(on_enemy: bool = false, flip_h: bool = false) -> PixelVfxSprite:
+	if vfx_layer == null or not is_inside_tree() or UIMotion.reduced_motion:
+		return null
+	var dust := PixelVfxSprite.new()
+	var sz := Vector2(36, 24)
+	var foot := _get_combatant_vfx_center(on_enemy) + Vector2(0.0, 22.0)
+	dust.position = Vector2(roundf(foot.x - sz.x * 0.5), roundf(foot.y - sz.y * 0.5))
+	vfx_layer.add_child(dust)
+	dust.play_sheet("res://assets/sprites/effects/vfx_dust_puff_sheet.png", 4, 14.0, Color.WHITE, flip_h, sz, true)
+	return dust
+
+
+func spawn_pixel_projectile(from_enemy: bool = false, tint: Color = Color("#7CE0FF")) -> PixelVfxSprite:
+	if vfx_layer == null or not is_inside_tree() or UIMotion.reduced_motion:
+		return null
+	var orb := PixelVfxSprite.new()
+	var sz := Vector2(30, 30)
+	var start_p := _get_combatant_vfx_center(from_enemy) + Vector2(-12.0 if from_enemy else 12.0, -4.0)
+	var end_p := _get_combatant_vfx_center(not from_enemy)
+	orb.position = start_p - sz * 0.5
+	vfx_layer.add_child(orb)
+	orb.play_sheet("res://assets/sprites/effects/vfx_projectile_sheet.png", 4, 18.0, tint, from_enemy, sz, false)
+	var tw := orb.create_tween()
+	tw.tween_property(orb, "position", end_p - sz * 0.5, _dur(0.18))
+	tw.tween_callback(orb.queue_free)
+	return orb
+
+
+func play_class_ultimate_vfx(class_id: String) -> void:
+	if vfx_layer == null or not is_inside_tree():
+		return
+	play_impact_flash(UIDesignSystem.get_class_accent(class_id), _dur(0.24))
+	play_screen_shake(5.0, _dur(0.22))
+	match class_id:
+		"ironclad":
+			spawn_shield_aura()
+			spawn_dust_puff(false, false)
+			spawn_sword_slash(true)
+			spawn_critical_hit()
+		"gilded_rogue":
+			spawn_coin_burst()
+			spawn_dust_puff(false, false)
+			spawn_sword_slash(true)
+		"stormcaller":
+			spawn_lightning_strike(true)
+			spawn_pixel_projectile(false, Color("#7CE0FF"))
+			spawn_critical_hit()
+		"paladin":
+			spawn_healing_aura()
+			spawn_shield_aura()
+		"warlock":
+			spawn_curse_vfx(true, Color("#D882FF"))
+			spawn_pixel_projectile(false, Color("#C278FF"))
+			spawn_critical_hit()
+		_:
+			spawn_sword_slash(true)
+
+
+func set_arena_mood(
+	is_fever: bool,
+	is_low_hp: bool,
+	player_statuses: Dictionary = {},
+	enemy_statuses: Dictionary = {}
+) -> void:
+	if _atmosphere_layer != null:
+		_atmosphere_layer.set_mood(is_fever, is_low_hp, player_statuses, enemy_statuses)
 
 
 func spawn_jackpot_celebration(_title: String = "JACKPOT!") -> JackpotEffect:
@@ -1001,6 +1086,8 @@ func play_exchange_feedback(
 		spawn_healing_aura()
 	if has_player_block or (enemy_report != null and enemy_report.player_blocked > 0):
 		spawn_shield_aura()
+	if player_report != null and player_report.player_self_damage > 0:
+		spawn_curse_vfx(false, Color("#E066FF"))
 	if is_jackpot:
 		var jp_title := (
 			player_report.jackpot_name
@@ -1015,6 +1102,9 @@ func play_exchange_feedback(
 
 	# 1. Player attack sequence: distinct choreography per class (or Lightning cast).
 	if has_player_strike:
+		spawn_dust_puff(false, false)
+		if active_player_class_id == "stormcaller" or active_player_class_id == "warlock":
+			spawn_pixel_projectile(false, UIDesignSystem.get_class_accent(active_player_class_id))
 		if player_animator != null:
 			player_animator.play_attack_squash(_dur(0.08))
 		_queue_class_attack_animation(is_lightning, is_high_power_lightning, is_crit)
@@ -1023,11 +1113,12 @@ func play_exchange_feedback(
 		if has_enemy_hit or enemy_defeated:
 			var flash_col := _enemy_hit_flash_color(is_lightning)
 			_feedback_tween.tween_callback(func() -> void:
+				spawn_dust_puff(true, true)
 				if enemy_animator != null:
 					enemy_animator.play_hit_flash(flash_col, _dur(0.12))
 					if not enemy_defeated:
 						enemy_animator.play_recoil(1.0, _dur(0.12))
-				enemy_sprite.modulate = Color(0.75, 1.5, 2.2, 1.0) if is_lightning else Color(2.0, 2.0, 2.0, 1.0)
+				enemy_sprite.modulate = Color(0.75, 1.5, 2.2, 1.0) if is_lightning else Color(2.4, 2.4, 2.4, 1.0)
 				if is_crit:
 					HapticsHelper.heavy()
 					spawn_critical_hit()
@@ -1509,3 +1600,93 @@ class _ArenaTorchLayer extends Control:
 			draw_circle(Vector2(tx + 2.0, y_base - 4.0), 10.0 if _frame == 0 else 11.0, Color(flame_col.r, flame_col.g, flame_col.b, 0.12))
 			draw_rect(Rect2(Vector2(tx, y_base - f_h - 1.0), Vector2(4, f_h)), flame_col, true)
 			draw_rect(Rect2(Vector2(tx + 1.0, y_base - f_h + 1.0), Vector2(2, maxf(2.0, f_h - 3.0))), tip_col, true)
+
+
+class _ArenaAtmosphereLayer extends Control:
+	var _floor_num: int = 1
+	var _is_fever: bool = false
+	var _is_low_hp: bool = false
+	var _player_statuses: Dictionary = {}
+	var _enemy_statuses: Dictionary = {}
+	var _t: float = 0.0
+
+	func set_biome_floor(floor_num: int) -> void:
+		_floor_num = maxi(1, floor_num)
+		queue_redraw()
+
+	func set_mood(is_fever: bool, is_low_hp: bool, p_st: Dictionary, e_st: Dictionary) -> void:
+		_is_fever = is_fever
+		_is_low_hp = is_low_hp
+		_player_statuses = p_st.duplicate()
+		_enemy_statuses = e_st.duplicate()
+		queue_redraw()
+
+	func _process(delta: float) -> void:
+		if UIMotion.reduced_motion or not is_visible_in_tree():
+			return
+		_t += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		if size.x < 120.0 or size.y < 60.0:
+			return
+		var idx := (_floor_num - 1) % 5
+		# 1. Biome-specific 2x2 pixel weather motes
+		var mote_col := Color(0.95, 0.80, 0.52, 0.42) # F1 warm sand
+		if idx == 1:
+			mote_col = Color(0.72, 0.78, 0.90, 0.40) # F2 crypt ash
+		elif idx == 2:
+			mote_col = Color(0.98, 0.84, 0.36, 0.50) # F3 gold dust
+		elif idx >= 3:
+			mote_col = Color(0.78, 0.45, 0.98, 0.50) # F4-5 abyssal embers
+
+		if not UIMotion.reduced_motion:
+			for i in range(8):
+				var seed_x := float((i * 47 + 19) % int(maxf(32.0, size.x - 16.0))) + 8.0
+				var speed := 10.0 + float(i % 3) * 5.0
+				var px := seed_x + sin(_t * 1.4 + float(i)) * 6.0
+				var py := fposmod(float(i * 29) - _t * speed, size.y - 16.0) + 8.0
+				if idx == 0:
+					px = fposmod(seed_x + _t * speed * 1.3, size.x - 16.0) + 8.0
+					py = 24.0 + float((i * 19) % int(maxf(32.0, size.y - 36.0)))
+				draw_rect(Rect2(floorf(px), floorf(py), 2.0, 2.0), mote_col, true)
+
+		# 2. Fever Overdrive golden border sparks
+		if _is_fever:
+			var f_alpha := 0.22 + 0.12 * sin(_t * 6.0)
+			draw_rect(Rect2(Vector2.ZERO, size), Color(1.0, 0.82, 0.24, f_alpha), false, 3.0)
+			if not UIMotion.reduced_motion:
+				for i in range(6):
+					var fx := 10.0 if i % 2 == 0 else size.x - 12.0
+					var fy := fposmod(float(i * 31) - _t * 28.0, size.y - 12.0) + 6.0
+					draw_rect(Rect2(floorf(fx), floorf(fy), 3.0, 3.0), Color("#FFE278"), true)
+
+		# 3. Low-HP subtle crimson vignette pulse
+		if _is_low_hp:
+			var hp_a := 0.26 + 0.16 * absf(sin(_t * 4.5))
+			draw_rect(Rect2(Vector2(1, 1), size - Vector2(2, 2)), Color(0.88, 0.18, 0.24, hp_a), false, 3.0)
+
+		# 4. Persistent looping status aura sparks around Hero (left) & Enemy (right)
+		_draw_status_sparks(_player_statuses, Vector2(size.x * 0.24, size.y * 0.72))
+		_draw_status_sparks(_enemy_statuses, Vector2(size.x * 0.76, size.y * 0.72))
+
+	func _draw_status_sparks(statuses: Dictionary, center: Vector2) -> void:
+		if statuses.is_empty():
+			return
+		var col := Color("#7CE078")
+		if statuses.has(&"poison"):
+			col = Color("#58D868")
+		elif statuses.has(&"bleed"):
+			col = Color("#E84A5F")
+		elif statuses.has(&"burn"):
+			col = Color("#FF8833")
+		elif statuses.has(&"hex") or statuses.has(&"weakened"):
+			col = Color("#C278FF")
+		elif statuses.has(&"vulnerable"):
+			col = Color("#F5B942")
+		elif statuses.has(&"regen"):
+			col = Color("#9BE3A8")
+		for k in range(3):
+			var ox := -14.0 + float(k) * 14.0
+			var oy := -6.0 - fposmod(_t * 16.0 + float(k * 9), 22.0)
+			draw_rect(Rect2(floorf(center.x + ox), floorf(center.y + oy), 3.0, 3.0), col, true)

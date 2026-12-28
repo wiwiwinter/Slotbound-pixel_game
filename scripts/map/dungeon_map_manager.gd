@@ -3,6 +3,20 @@ extends RefCounted
 
 # Generates connected branching 2D dungeon progression graphs and enforces valid route traversal.
 
+const RADIAL_BASE_RADIUS: float = 96.0
+const RADIAL_RING_STEP: float = 84.0
+const RADIAL_CANVAS_MARGIN: float = 84.0
+
+static func get_radial_ring_count(floor_num: int) -> int:
+	# Floor 1 starts with 5 rings, scaling +1 ring per floor up to 8 rings max on Floor 4+.
+	return clampi(4 + maxi(1, floor_num), 5, 8)
+
+
+static func get_radial_canvas_size(ring_count: int) -> float:
+	var max_r := RADIAL_BASE_RADIUS + float(maxi(1, ring_count) - 1) * RADIAL_RING_STEP
+	return (max_r + RADIAL_CANVAS_MARGIN) * 2.0
+
+
 static func generate_floor_map(
 	floor_num: int,
 	total_rows: int,
@@ -10,75 +24,44 @@ static func generate_floor_map(
 	generator: DungeonGenerator,
 	use_default_vanguard: bool = true
 ) -> DungeonMapData:
-	# Circular 3-ring free-roam RPG exploration map (19 interconnected rooms, hidden Boss in outer ring).
+	# Circular multi-ring free-roam RPG exploration map (5 rings on Floor 1, scaling up to 8 rings max; 6-10 rooms/ring).
 	var map := DungeonMapData.new()
 	map.floor_number = maxi(1, floor_num)
-	map.total_rows = 4 # Rings 0..3
+	var ring_count := get_radial_ring_count(map.floor_number)
+	map.total_rows = ring_count + 1 # Ring 0 (center) + Rings 1..ring_count
 	map.is_radial = true
 	map.nodes.clear()
 	map.rows.clear()
 
-	const CENTER := Vector2(320.0, 320.0)
-	var ring_radii := [0.0, 108.0, 198.0, 274.0]
-	var ring_counts := [1, 6, 6, 6]
-	var boss_outer_idx := rng.randi_range(0, ring_counts[3] - 1)
-
-	# Build guaranteed rich room pools per ring so every floor has fights, elites, shops, rests, treasure, and mystery.
-	var ring1_types: Array = [
-		EncounterNodeData.EncounterType.NORMAL,
-		EncounterNodeData.EncounterType.NORMAL,
-		EncounterNodeData.EncounterType.MERCHANT,
-		EncounterNodeData.EncounterType.REST,
-		EncounterNodeData.EncounterType.MYSTERY,
-		EncounterNodeData.EncounterType.TREASURE,
-	]
-	var ring2_types: Array = [
-		EncounterNodeData.EncounterType.NORMAL,
-		EncounterNodeData.EncounterType.ELITE,
-		EncounterNodeData.EncounterType.ELITE,
-		EncounterNodeData.EncounterType.TREASURE,
-		EncounterNodeData.EncounterType.REST if map.floor_number <= 1 else EncounterNodeData.EncounterType.MYSTERY,
-		EncounterNodeData.EncounterType.REST,
-	]
-	var ring3_types: Array = [
-		EncounterNodeData.EncounterType.ELITE,
-		EncounterNodeData.EncounterType.ELITE,
-		EncounterNodeData.EncounterType.TREASURE,
-		EncounterNodeData.EncounterType.MERCHANT,
-		EncounterNodeData.EncounterType.MYSTERY,
-		EncounterNodeData.EncounterType.NORMAL,
-	]
-	_shuffle_with_rng(ring1_types, rng)
-	_shuffle_with_rng(ring2_types, rng)
-	_shuffle_with_rng(ring3_types, rng)
+	var canvas_dim := get_radial_canvas_size(ring_count)
+	var center := Vector2(canvas_dim * 0.5, canvas_dim * 0.5)
+	# Ring node counts scale from 6 on inner ring up to 10 on outer rings (always 6..10 per ring).
+	var ring_node_table := [1, 6, 7, 8, 8, 9, 9, 10, 10]
+	var outer_count: int = int(ring_node_table[ring_count])
+	var boss_outer_idx := rng.randi_range(0, outer_count - 1)
 	var mid_guardian_placed := false
 
-	for ring_idx in range(4):
-		var count: int = int(ring_counts[ring_idx])
-		var radius: float = float(ring_radii[ring_idx])
+	for ring_idx in range(ring_count + 1):
+		var count: int = int(ring_node_table[ring_idx])
+		var radius: float = 0.0 if ring_idx == 0 else (RADIAL_BASE_RADIUS + float(ring_idx - 1) * RADIAL_RING_STEP)
 		var row_ids: Array[String] = []
-		var angle_offset := (PI / 6.0) if (ring_idx % 2 == 0) else 0.0
+		var angle_offset := (PI / float(maxi(1, count))) if (ring_idx % 2 == 0) else 0.0
+		var ring_pool: Array = _build_ring_encounter_pool(ring_idx, ring_count, count, map.floor_number, rng)
 
 		for idx in range(count):
 			var nid := "f%d_r%d_l%d" % [map.floor_number, ring_idx, idx]
 			var enc: EncounterNodeData
-			var stage_scale := clampi(ring_idx * 2 + 1, 1, maxi(4, total_rows))
+			var stage_scale := clampi(roundi(1.0 + float(ring_idx) / float(maxi(1, ring_count)) * float(maxi(4, total_rows) - 1)), 1, maxi(4, total_rows))
 			if ring_idx == 0:
 				enc = generator.create_opening_encounter(
 					map.floor_number, maxi(4, total_rows), rng, use_default_vanguard
 				)
-			elif ring_idx == 3 and idx == boss_outer_idx:
+			elif ring_idx == ring_count and idx == boss_outer_idx:
 				enc = generator.build_encounter_of_type(
 					EncounterNodeData.EncounterType.BOSS, map.floor_number, maxi(4, total_rows), maxi(4, total_rows), rng
 				)
 			else:
-				var et: EncounterNodeData.EncounterType
-				if ring_idx == 1:
-					et = ring1_types[idx % ring1_types.size()]
-				elif ring_idx == 2:
-					et = ring2_types[idx % ring2_types.size()]
-				else:
-					et = ring3_types[idx % ring3_types.size()]
+				var et: EncounterNodeData.EncounterType = ring_pool[idx % ring_pool.size()]
 				enc = generator.build_encounter_of_type(
 					et, map.floor_number, stage_scale, maxi(4, total_rows), rng
 				)
@@ -86,13 +69,13 @@ static func generate_floor_map(
 					enc.subtitle = "Mid-Floor Guardian"
 					mid_guardian_placed = true
 
-			var pos := CENTER
+			var pos := center
 			if ring_idx > 0:
-				var ang := angle_offset + (TAU * float(idx) / float(count)) + rng.randf_range(-0.12, 0.12)
-				var rad := radius + rng.randf_range(-10.0, 10.0)
+				var ang := angle_offset + (TAU * float(idx) / float(count)) + rng.randf_range(-0.10, 0.10)
+				var rad := radius + rng.randf_range(-9.0, 9.0)
 				pos = Vector2(
-					floorf(clampf(CENTER.x + cos(ang) * rad, 44.0, 596.0)),
-					floorf(clampf(CENTER.y + sin(ang) * rad, 44.0, 596.0))
+					floorf(clampf(center.x + cos(ang) * rad, 44.0, canvas_dim - 44.0)),
+					floorf(clampf(center.y + sin(ang) * rad, 44.0, canvas_dim - 44.0))
 				)
 
 			var node := DungeonMapNode.new()
@@ -113,36 +96,41 @@ static func generate_floor_map(
 
 		map.rows.append(row_ids)
 
-	# Wire bidirectional labyrinthine spokes & ring trails so every room is reachable with genuine choices.
+	# Wire bidirectional labyrinthine spokes & ring trails across all rings.
 	var center_node := map.get_node(String(map.rows[0][0]))
 	var r1: Array = map.rows[1]
-	var r2: Array = map.rows[2]
-	var r3: Array = map.rows[3]
 
 	# Center connects to 4 spokes in Ring 1 (creating N/E/S/W exploration directions)
-	var start_spokes := [0, 1, 2, 3, 4, 5]
+	var start_spokes: Array = []
+	for s_idx in range(r1.size()):
+		start_spokes.append(s_idx)
 	_shuffle_with_rng(start_spokes, rng)
-	for s_i in range(4):
+	for s_i in range(mini(4, start_spokes.size())):
 		_link_bidirectional(map, center_node.node_id, String(r1[int(start_spokes[s_i])]))
 
-	# Ring 1 chords (leave 1-2 gaps for labyrinth feel while keeping all 6 Ring 1 nodes connected)
+	# Ring 1 chords (leave occasional gap while keeping all Ring 1 nodes connected)
 	for i in range(r1.size()):
 		if i != 2 or rng.randf() < 0.45:
 			_link_bidirectional(map, String(r1[i]), String(r1[(i + 1) % r1.size()]))
 
-	# Ring 1 -> Ring 2 spokes + Ring 2 partial chords
-	for i in range(r2.size()):
-		_link_bidirectional(map, String(r1[i]), String(r2[i]))
-		if rng.randf() < 0.55:
-			_link_bidirectional(map, String(r1[(i + 1) % r1.size()]), String(r2[i]))
-		if rng.randf() < 0.50:
-			_link_bidirectional(map, String(r2[i]), String(r2[(i + 1) % r2.size()]))
-
-	# Ring 2 -> Ring 3 frontier paths (some dead-end treasure/elite alcoves, Boss tucked on outer ring!)
-	for i in range(r3.size()):
-		_link_bidirectional(map, String(r2[i]), String(r3[i]))
-		if rng.randf() < 0.35:
-			_link_bidirectional(map, String(r2[(i + r2.size() - 1) % r2.size()]), String(r3[i]))
+	# Connect each consecutive ring pair (Ring r -> Ring r+1) + partial lateral ring trails
+	for r in range(1, ring_count):
+		var prev_ring: Array = map.rows[r]
+		var next_ring: Array = map.rows[r + 1]
+		var c_prev := prev_ring.size()
+		var c_next := next_ring.size()
+		var is_outer := (r + 1 == ring_count)
+		for i in range(c_next):
+			var mapped_prev := int(round(float(i) * float(c_prev) / float(c_next))) % c_prev
+			_link_bidirectional(map, String(prev_ring[mapped_prev]), String(next_ring[i]))
+			var extra_spoke_chance := 0.35 if is_outer else 0.50
+			if rng.randf() < extra_spoke_chance:
+				var alt_prev := (mapped_prev + (1 if rng.randf() < 0.5 else (c_prev - 1))) % c_prev
+				_link_bidirectional(map, String(prev_ring[alt_prev]), String(next_ring[i]))
+			if not is_outer and rng.randf() < 0.52:
+				_link_bidirectional(map, String(next_ring[i]), String(next_ring[(i + 1) % c_next]))
+			elif is_outer and rng.randf() < 0.25:
+				_link_bidirectional(map, String(next_ring[i]), String(next_ring[(i + 1) % c_next]))
 
 	# Guarantee all Ring 1 nodes are reachable from Center
 	for i in range(r1.size()):
@@ -153,6 +141,66 @@ static func generate_floor_map(
 	map.visited_node_ids = [center_node.node_id]
 	_refresh_available_children(map)
 	return map
+
+
+static func _build_ring_encounter_pool(
+	ring_idx: int,
+	ring_count: int,
+	count: int,
+	floor_num: int,
+	rng: RandomNumberGenerator
+) -> Array:
+	var pool: Array = []
+	if ring_idx <= 1:
+		pool = [
+			EncounterNodeData.EncounterType.NORMAL,
+			EncounterNodeData.EncounterType.NORMAL,
+			EncounterNodeData.EncounterType.MERCHANT,
+			EncounterNodeData.EncounterType.REST,
+			EncounterNodeData.EncounterType.MYSTERY,
+			EncounterNodeData.EncounterType.TREASURE,
+		]
+	elif ring_idx == 2:
+		pool = [
+			EncounterNodeData.EncounterType.NORMAL,
+			EncounterNodeData.EncounterType.ELITE,
+			EncounterNodeData.EncounterType.ELITE,
+			EncounterNodeData.EncounterType.TREASURE,
+			EncounterNodeData.EncounterType.REST,
+			EncounterNodeData.EncounterType.MYSTERY,
+			EncounterNodeData.EncounterType.REST if floor_num <= 1 else EncounterNodeData.EncounterType.NORMAL,
+		]
+	elif ring_idx == ring_count:
+		pool = [
+			EncounterNodeData.EncounterType.ELITE,
+			EncounterNodeData.EncounterType.ELITE,
+			EncounterNodeData.EncounterType.ELITE,
+			EncounterNodeData.EncounterType.TREASURE,
+			EncounterNodeData.EncounterType.TREASURE,
+			EncounterNodeData.EncounterType.MERCHANT,
+			EncounterNodeData.EncounterType.MYSTERY,
+			EncounterNodeData.EncounterType.MYSTERY,
+			EncounterNodeData.EncounterType.NORMAL,
+			EncounterNodeData.EncounterType.REST,
+		]
+	else:
+		pool = [
+			EncounterNodeData.EncounterType.NORMAL,
+			EncounterNodeData.EncounterType.NORMAL,
+			EncounterNodeData.EncounterType.NORMAL,
+			EncounterNodeData.EncounterType.ELITE,
+			EncounterNodeData.EncounterType.ELITE,
+			EncounterNodeData.EncounterType.TREASURE,
+			EncounterNodeData.EncounterType.MYSTERY,
+			EncounterNodeData.EncounterType.MYSTERY,
+			EncounterNodeData.EncounterType.REST if floor_num <= 2 else EncounterNodeData.EncounterType.ELITE,
+			EncounterNodeData.EncounterType.MERCHANT,
+		]
+	while pool.size() < count:
+		pool.append(EncounterNodeData.EncounterType.NORMAL)
+	pool = pool.slice(0, count)
+	_shuffle_with_rng(pool, rng)
+	return pool
 
 
 static func _shuffle_with_rng(arr: Array, rng: RandomNumberGenerator) -> void:

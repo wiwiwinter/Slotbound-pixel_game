@@ -45,7 +45,7 @@ func bind_node(node: DungeonMapNode, allow_selection: bool = true, revealed: boo
 		return
 
 	var is_boss := node.encounter_type == EncounterNodeData.EncounterType.BOSS
-	var sz := Vector2(58, 54) if is_boss else Vector2(48, 46)
+	var sz := Vector2(58, 54) if (is_boss and revealed) else Vector2(48, 46)
 	custom_minimum_size = sz
 	size = sz
 	pivot_offset = sz * 0.5

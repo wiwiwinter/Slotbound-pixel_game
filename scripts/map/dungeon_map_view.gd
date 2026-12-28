@@ -344,7 +344,8 @@ func _rebuild_visuals() -> void:
 			else "Tap a glowing NEXT node to inspect & enter."
 		)
 
-	var canvas_sz := Vector2(640.0, 640.0) if current_map.is_radial else Vector2(
+	var radial_dim := DungeonMapManager.get_radial_canvas_size(maxi(1, current_map.rows.size() - 1))
+	var canvas_sz := Vector2(radial_dim, radial_dim) if current_map.is_radial else Vector2(
 		CANVAS_WIDTH,
 		TOP_PAD + BOTTOM_PAD + float(maxi(1, current_map.total_rows - 1)) * ROW_SPACING
 	)
@@ -537,11 +538,14 @@ class _MapPathCanvas extends Control:
 		_landmark_rng.seed = 9001 + (_map.floor_number if _map != null else 1) * 77
 		if _map != null and _map.is_radial:
 			var center := Vector2(320.0, 320.0)
-			for r_px in [108.0, 198.0, 274.0]:
-				draw_arc(center, r_px, 0.0, TAU, 48, Color(frame_col.r, frame_col.g, frame_col.b, 0.22), 2.0, false)
-			for _k in range(18):
+			var ring_cnt := maxi(1, _map.rows.size() - 1)
+			for r_i in range(ring_cnt):
+				var r_px := DungeonMapManager.RADIAL_BASE_RADIUS + float(r_i) * DungeonMapManager.RADIAL_RING_STEP
+				draw_arc(center, r_px, 0.0, TAU, 64, Color(frame_col.r, frame_col.g, frame_col.b, 0.22), 2.0, false)
+			var max_lrad := DungeonMapManager.RADIAL_BASE_RADIUS + float(ring_cnt - 1) * DungeonMapManager.RADIAL_RING_STEP + 24.0
+			for _k in range(18 + ring_cnt * 6):
 				var lang := _landmark_rng.randf() * TAU
-				var lrad := _landmark_rng.randf_range(58.0, 295.0)
+				var lrad := _landmark_rng.randf_range(58.0, max_lrad)
 				_draw_biome_landmark(center + Vector2(cos(lang), sin(lang)) * lrad, floor_idx, landmark_col, landmark_hi)
 		else:
 			var ly := 64.0
@@ -569,16 +573,17 @@ class _MapPathCanvas extends Control:
 		if _map == null:
 			return
 
-		# 2. Boss Summit Crimson-Gold Rune Halo behind the peak Boss node
-		if not _map.rows.is_empty():
-			var top_row: Array = _map.rows[_map.rows.size() - 1]
-			if not top_row.is_empty():
-				var boss_id := String(top_row[0])
-				if _centers.has(boss_id):
+		# 2. Boss Summit Crimson-Gold Rune Halo behind the Boss node (ONLY when revealed - never spoil hidden Boss!)
+		for nid_boss in _map.nodes.keys():
+			var bnode: DungeonMapNode = _map.nodes[nid_boss]
+			if bnode != null and bnode.encounter_type == EncounterNodeData.EncounterType.BOSS:
+				var boss_id := String(nid_boss)
+				if bool(_revealed.get(boss_id, false)) and _centers.has(boss_id):
 					var bc: Vector2 = _centers[boss_id]
 					var pulse := 0.8 + 0.2 * sin(_anim_phase * TAU)
 					draw_arc(bc, 36.0, 0.0, TAU, 24, Color(0.86, 0.24, 0.28, 0.45 * pulse), 2.0)
 					draw_arc(bc, 42.0, 0.0, TAU, 24, Color(0.96, 0.72, 0.26, 0.28 * pulse), 1.5)
+				break
 
 		# 2b. Soft golden glow behind current hero node for instant readability.
 		if not _map.current_node_id.is_empty() and _centers.has(_map.current_node_id):
@@ -624,45 +629,52 @@ class _MapPathCanvas extends Control:
 					col.a *= 0.35
 				_draw_curved_pixel_trail(p0, p1, col, dot_sz, is_available_edge and not partial_fog)
 
-		# 4. Fog-of-War shroud with soft feathered gradient over hidden rows (boss summit stays clear)
+		# 4. Fog-of-War shroud (radial maps use localized mist clouds so center stays crisp; linear maps use row bands)
 		if not _floor_revealed:
-			var lowest_hidden_y := -1.0
-			var highest_hidden_y := 99999.0
-			for nid_fog in _map.nodes.keys():
-				if not bool(_revealed.get(String(nid_fog), true)) and _centers.has(nid_fog):
-					var ny: float = (_centers[nid_fog] as Vector2).y
-					lowest_hidden_y = maxf(lowest_hidden_y, ny)
-					highest_hidden_y = minf(highest_hidden_y, ny)
-			if lowest_hidden_y > 0.0:
-				var top_y := maxf(6.0, highest_hidden_y - 32.0)
-				var bot_y := minf(size.y - 6.0, lowest_hidden_y + 28.0)
-				if bot_y > top_y:
-					# Main fog shroud
-					draw_rect(Rect2(Vector2(6, top_y), Vector2(size.x - 12, bot_y - top_y)), Color(0.05, 0.04, 0.09, 0.44), true)
-					# Soft feathered bottom edge fading toward hero visibility
-					for f_i in range(3):
-						var strip_y := bot_y + float(f_i) * 10.0
-						var strip_a := 0.28 - float(f_i) * 0.09
-						if strip_y + 10.0 < size.y - 6.0 and strip_a > 0.0:
-							draw_rect(Rect2(Vector2(6, strip_y), Vector2(size.x - 12, 10.0)), Color(0.05, 0.04, 0.09, strip_a), true)
-					# Soft feathered top edge before the visible Boss summit
-					for t_i in range(2):
-						var t_y := top_y - float(t_i + 1) * 10.0
-						var t_a := 0.24 - float(t_i) * 0.10
-						if t_y > 6.0 and t_a > 0.0:
-							draw_rect(Rect2(Vector2(6, t_y), Vector2(size.x - 12, 10.0)), Color(0.05, 0.04, 0.09, t_a), true)
-					# Soft dark mist rings around hidden nodes for atmosphere
-					for nid_mist in _map.nodes.keys():
-						if not bool(_revealed.get(String(nid_mist), true)) and _centers.has(nid_mist):
-							var mc: Vector2 = _centers[nid_mist]
-							draw_circle(mc, 34.0, Color(0.04, 0.03, 0.08, 0.22))
-							draw_circle(mc, 22.0, Color(0.04, 0.03, 0.08, 0.18))
+			if _map.is_radial:
+				for nid_mist in _map.nodes.keys():
+					if not bool(_revealed.get(String(nid_mist), true)) and _centers.has(nid_mist):
+						var mc: Vector2 = _centers[nid_mist]
+						draw_circle(mc, 38.0, Color(0.04, 0.03, 0.08, 0.30))
+						draw_circle(mc, 24.0, Color(0.04, 0.03, 0.08, 0.22))
+			else:
+				var lowest_hidden_y := -1.0
+				var highest_hidden_y := 99999.0
+				for nid_fog in _map.nodes.keys():
+					if not bool(_revealed.get(String(nid_fog), true)) and _centers.has(nid_fog):
+						var ny: float = (_centers[nid_fog] as Vector2).y
+						lowest_hidden_y = maxf(lowest_hidden_y, ny)
+						highest_hidden_y = minf(highest_hidden_y, ny)
+				if lowest_hidden_y > 0.0:
+					var top_y := maxf(6.0, highest_hidden_y - 32.0)
+					var bot_y := minf(size.y - 6.0, lowest_hidden_y + 28.0)
+					if bot_y > top_y:
+						# Main fog shroud
+						draw_rect(Rect2(Vector2(6, top_y), Vector2(size.x - 12, bot_y - top_y)), Color(0.05, 0.04, 0.09, 0.44), true)
+						# Soft feathered bottom edge fading toward hero visibility
+						for f_i in range(3):
+							var strip_y := bot_y + float(f_i) * 10.0
+							var strip_a := 0.28 - float(f_i) * 0.09
+							if strip_y + 10.0 < size.y - 6.0 and strip_a > 0.0:
+								draw_rect(Rect2(Vector2(6, strip_y), Vector2(size.x - 12, 10.0)), Color(0.05, 0.04, 0.09, strip_a), true)
+						# Soft feathered top edge before the visible Boss summit
+						for t_i in range(2):
+							var t_y := top_y - float(t_i + 1) * 10.0
+							var t_a := 0.24 - float(t_i) * 0.10
+							if t_y > 6.0 and t_a > 0.0:
+								draw_rect(Rect2(Vector2(6, t_y), Vector2(size.x - 12, 10.0)), Color(0.05, 0.04, 0.09, t_a), true)
+						# Soft dark mist rings around hidden nodes for atmosphere
+						for nid_mist in _map.nodes.keys():
+							if not bool(_revealed.get(String(nid_mist), true)) and _centers.has(nid_mist):
+								var mc: Vector2 = _centers[nid_mist]
+								draw_circle(mc, 34.0, Color(0.04, 0.03, 0.08, 0.22))
+								draw_circle(mc, 22.0, Color(0.04, 0.03, 0.08, 0.18))
 
-		# R1: Selected node golden corner brackets (pulse gently, static under Reduced motion; larger frame for Boss tiles)
+		# R1: Selected node golden corner brackets (pulse gently, static under Reduced motion; larger frame ONLY for revealed Boss tiles)
 		if not _selected_id.is_empty() and _centers.has(_selected_id):
 			var sc: Vector2 = _centers[_selected_id]
 			var sel_node := _map.get_node(_selected_id)
-			var is_boss_sel := sel_node != null and sel_node.encounter_type == EncounterNodeData.EncounterType.BOSS
+			var is_boss_sel := sel_node != null and sel_node.encounter_type == EncounterNodeData.EncounterType.BOSS and bool(_revealed.get(_selected_id, false))
 			var expand := 0.0 if UIMotion.reduced_motion else (2.0 * sin(_anim_phase * TAU))
 			var rx := (34.0 if is_boss_sel else 29.0) + expand
 			var ry := (32.0 if is_boss_sel else 28.0) + expand

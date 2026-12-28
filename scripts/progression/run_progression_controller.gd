@@ -26,6 +26,7 @@ var stage_index: int = 1
 var encounters_cleared: int = 0
 var heat_level: int = 0
 var active_class_id: String = "ironclad"
+var active_mutator_id: String = "none"
 var is_daily_run: bool = false
 var run_seed: int = 0
 var daily_date_key: String = ""
@@ -86,14 +87,13 @@ static func format_seed_code(seed_val: int) -> String:
 
 
 static func parse_seed_code(code: String) -> int:
-	var cleaned := code.strip_edges().to_upper()
-	if cleaned.begins_with("SB-"):
-		cleaned = cleaned.substr(3)
-	if cleaned.is_valid_hex_number():
-		return cleaned.hex_to_int()
-	if cleaned.is_valid_int():
-		return int(cleaned)
-	return absi(hash(cleaned)) % 0x1000000
+	var c := code.strip_edges().to_upper()
+	if not c.begins_with("SB-"):
+		return 0
+	c = c.substr(3)
+	if c.length() != 6 or not c.is_valid_hex_number():
+		return 0
+	return c.hex_to_int()
 
 
 static func derive_subseed(base_seed: int, tag: String) -> int:
@@ -150,6 +150,9 @@ func start_new_run(
 	if _save_manager != null:
 		active_class_id = _save_manager.selected_class_id
 		heat_level = _save_manager.selected_heat_level
+		active_mutator_id = _save_manager.selected_mutator_id
+	else:
+		active_mutator_id = "none"
 	HeroClassData.apply_class_to_run(active_class_id, player, _inventory, prob_config)
 	if _save_manager != null:
 		_save_manager.apply_meta_bonuses_to_new_run(player, prob_config, _inventory)
@@ -186,6 +189,7 @@ func on_combat_finished(
 		fail_summary["endless_mode"] = endless_mode
 		fail_summary["class_id"] = active_class_id
 		fail_summary["heat_level"] = heat_level
+		fail_summary["mutator_id"] = active_mutator_id
 		fail_summary["is_daily_run"] = is_daily_run
 		fail_summary["is_victory"] = false
 		fail_summary.merge(run_stats.to_dict(), true)
@@ -271,6 +275,7 @@ func choose_modal_option(
 				"endless_mode": false,
 				"class_id": active_class_id,
 				"heat_level": heat_level,
+				"mutator_id": active_mutator_id,
 				"is_daily_run": is_daily_run,
 				"is_victory": true,
 			}

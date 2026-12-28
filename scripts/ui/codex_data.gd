@@ -42,7 +42,7 @@ static func get_chapter_text(chapter_idx: int, live_odds_summary: String = "") -
 	match chapter_idx:
 		1:
 			return (
-				"SYMBOLS, ENCHANTS & HAZARDS:\n"
+				"SYMBOLS & COMBOS:\n"
 				+ "- Sword: Physical attack. 3x = Cleave (+3 Bleed).\n"
 				+ "- Lightning: High-crit shock. 3x = Crit + 2 Vuln.\n"
 				+ "- Diamond: Heavy burst + Gold.\n"
@@ -65,7 +65,7 @@ static func get_chapter_text(chapter_idx: int, live_odds_summary: String = "") -
 			)
 		3:
 			return (
-				"COMBAT, BOSS PACTS & MUTATORS:\n"
+				"COMBAT, STATUSES & BOSSES:\n"
 				+ "- Statuses: BLD/PSN (DoT), WKN (-25% Atk), VLN (+30% Dmg Taken), RGN (Heal), HEX (+Skull Wt).\n"
 				+ "- Combo Fever: 3 winning spins in a row ignite Fever (+30% dmg & +1 Ult charge for 2t).\n"
 				+ "- Boss Phase 2 & Pacts: Bosses power up at <=50% HP; beating them offers 3 Boss Pacts.\n"

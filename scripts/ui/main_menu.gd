@@ -40,7 +40,6 @@ signal quit_requested
 var hero_animator: CombatantAnimator
 var boss_animator: CombatantAnimator
 var _has_active_save: bool = false
-var _new_run_confirm_armed: bool = false
 var _last_input_was_touch: bool = false
 var custom_seed_value: int = 0
 var seed_button: Button = null
@@ -196,13 +195,6 @@ func _on_seed_button_pressed() -> void:
 
 
 func _on_play_button_pressed() -> void:
-	# M4: Warn before replacing an active saved run
-	if _has_active_save and not _new_run_confirm_armed:
-		_new_run_confirm_armed = true
-		play_button.text = "Replace Save? Tap Again"
-		UIDesignSystem.style_button(play_button, &"danger")
-		return
-	_new_run_confirm_armed = false
 	play_new_run_requested.emit()
 
 
@@ -269,7 +261,6 @@ func _apply_styles() -> void:
 
 
 func open_menu(save_manager: SaveManager) -> void:
-	_new_run_confirm_armed = false
 	refresh_from_save(save_manager)
 	visible = true
 	_sync_ember_bounds()
@@ -284,11 +275,9 @@ func open_menu(save_manager: SaveManager) -> void:
 
 func close_menu() -> void:
 	visible = false
-	_new_run_confirm_armed = false
 
 
 func refresh_from_save(save_manager: SaveManager) -> void:
-	_new_run_confirm_armed = false
 	var cid := save_manager.selected_class_id if save_manager != null else "ironclad"
 	var cdef := HeroClassData.get_class_def(cid)
 	class_cycle_button.text = "Next: %s" % String(cdef["title"])
@@ -344,8 +333,14 @@ func refresh_from_save(save_manager: SaveManager) -> void:
 		var total_st := int(run_data.get("stages_per_floor", 8))
 		var saved_cls := HeroClassData.get_class_def(String(run_data.get("class_id", run_data.get("active_class_id", cid))))
 		var hero_name := String(saved_cls.get("title", "Hero"))
+		var saved_is_daily := bool(run_data.get("is_daily_run", false))
+		var saved_daily_key := String(run_data.get("daily_date_key", ""))
 		var saved_seed := int(run_data.get("run_seed", 0))
-		var seed_part := (" | %s" % RunProgressionController.format_seed_code(saved_seed)) if saved_seed != 0 else ""
+		var seed_part := ""
+		if saved_is_daily and not saved_daily_key.is_empty():
+			seed_part = " | Daily %s" % saved_daily_key
+		elif not saved_is_daily and saved_seed != 0:
+			seed_part = " | %s" % RunProgressionController.format_seed_code(saved_seed)
 		continue_button.text = "Continue (Floor %d, Stage %d/%d)\n%s%s" % [fl, st, total_st, hero_name, seed_part]
 		continue_button.tooltip_text = "Resume saved run on Floor %d Stage %d/%d as %s%s" % [fl, st, total_st, hero_name, seed_part]
 		UIDesignSystem.style_button(continue_button, &"primary")

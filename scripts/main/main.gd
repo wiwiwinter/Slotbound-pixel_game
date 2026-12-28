@@ -10,12 +10,16 @@ class_name MainGame
 var _settings_opened_from_menu: bool = false
 var _transition_curtain: ColorRect = null
 var _transition_tween: Tween = null
+var confirm_dialog: ConfirmDialog = null
 
 
 func _ready() -> void:
 	assert(screen_host != null, "ScreenHost container must exist in main.tscn")
 	assert(battle_screen != null, "BattleScreen must exist in main.tscn")
 	_build_transition_curtain()
+	confirm_dialog = ConfirmDialog.new()
+	confirm_dialog.name = "ConfirmDialog"
+	add_child(confirm_dialog)
 	_connect_menu_and_settings()
 
 	# Show Main Menu on interactive mobile/desktop launches; headless CLI tests start in BattleScreen.
@@ -116,12 +120,40 @@ func _on_character_selected(class_id: String) -> void:
 	open_main_menu()
 
 
+func _saved_floor() -> int:
+	if battle_screen == null or battle_screen.save_manager == null:
+		return 1
+	var data := battle_screen.save_manager.load_active_run_data()
+	return maxi(1, int(data.get("floor_number", 1)))
+
+
+func _start_guarded(start: Callable) -> void:
+	if battle_screen == null or battle_screen.save_manager == null or not battle_screen.save_manager.has_saved_run():
+		start.call()
+		return
+	if confirm_dialog == null:
+		start.call()
+		return
+	confirm_dialog.ask(
+		"Replace Saved Run?",
+		"Replace your Floor %d saved run? Current run progress will be lost." % _saved_floor(),
+		start,
+		"Replace Run",
+		true
+	)
+	if battle_screen.modal_stack != null:
+		battle_screen.modal_stack.push(confirm_dialog, confirm_dialog.close_dialog)
+
+
 func _on_character_begin_run(class_id: String) -> void:
-	var sm := battle_screen.save_manager
-	sm.selected_class_id = class_id
-	if sm.auto_save_enabled:
-		sm.save_meta_profile()
-	_on_play_new_run()
+	_start_guarded(func() -> void:
+		var sm := battle_screen.save_manager
+		sm.selected_class_id = class_id
+		if sm.auto_save_enabled:
+			sm.save_meta_profile()
+		character_select_modal.visible = false
+		_start_new_run_now()
+	)
 
 
 func open_settings(from_menu: bool = false) -> void:
@@ -159,6 +191,10 @@ func _on_mutator_cycle_requested() -> void:
 
 
 func _on_daily_run_requested() -> void:
+	_start_guarded(_start_daily_run_now)
+
+
+func _start_daily_run_now() -> void:
 	var d := Time.get_date_dict_from_system(true)  # UTC so all time zones share one Daily seed
 	var daily_seed := int(d.get("year", 2026)) * 10000 + int(d.get("month", 1)) * 100 + int(d.get("day", 1))
 	var date_key := "%04d-%02d-%02d" % [int(d.get("year", 2026)), int(d.get("month", 1)), int(d.get("day", 1))]
@@ -204,6 +240,10 @@ func _on_daily_run_requested() -> void:
 
 
 func _on_play_new_run() -> void:
+	_start_guarded(_start_new_run_now)
+
+
+func _start_new_run_now() -> void:
 	play_screen_transition()
 	battle_screen.progression_controller.is_daily_run = false
 	battle_screen.progression_controller.daily_date_key = ""
@@ -257,7 +297,17 @@ func _on_continue_run() -> void:
 		battle_screen.slot_machine_panel.spin_button.grab_focus()
 		battle_screen.maybe_start_tutorial()
 	else:
-		_on_play_new_run()
+		if confirm_dialog != null:
+			confirm_dialog.ask(
+				"Could Not Load Run",
+				"Your saved run could not be loaded. The save file was kept intact.",
+				Callable(),
+				"OK",
+				false,
+				false
+			)
+			if battle_screen.modal_stack != null:
+				battle_screen.modal_stack.push(confirm_dialog, confirm_dialog.close_dialog)
 
 
 func _on_menu_hub_requested() -> void:
@@ -342,12 +392,28 @@ func _on_settings_export_backup() -> void:
 
 func _on_settings_import_backup() -> void:
 	var clip := DisplayServer.clipboard_get() if DisplayServer.get_name() != "headless" else ""
-	if battle_screen.save_manager.import_meta_backup_code(clip):
-		main_menu.refresh_from_save(battle_screen.save_manager)
-		settings_modal.sync_labels(battle_screen.get_settings_state())
-		settings_modal.show_status("Backup restored! Shards & unlocks synced.", true)
-	else:
+	if not battle_screen.save_manager.is_valid_meta_backup_code(clip):
 		settings_modal.show_status("Clipboard does not contain a valid SB1: backup code.", false)
+		return
+	var do_restore := func() -> void:
+		if battle_screen.save_manager.import_meta_backup_code(clip):
+			main_menu.refresh_from_save(battle_screen.save_manager)
+			settings_modal.sync_labels(battle_screen.get_settings_state())
+			settings_modal.show_status("Progress restored! Shards & unlocks synced.", true)
+		else:
+			settings_modal.show_status("Clipboard does not contain a valid SB1: backup code.", false)
+	if confirm_dialog != null:
+		confirm_dialog.ask(
+			"Restore Progress?",
+			"Overwrite your Shards, unlocks, and settings with this backup? Current run is not affected.",
+			do_restore,
+			"Restore",
+			true
+		)
+		if battle_screen.modal_stack != null:
+			battle_screen.modal_stack.push(confirm_dialog, confirm_dialog.close_dialog)
+	else:
+		do_restore.call()
 
 
 func _on_settings_replay_tutorial() -> void:
@@ -388,9 +454,13 @@ func _on_quit_requested() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel") and settings_modal.visible:
-		settings_modal.close_modal()
-		get_viewport().set_input_as_handled()
+	if event.is_action_pressed("ui_cancel"):
+		if confirm_dialog != null and confirm_dialog.visible:
+			confirm_dialog.close_dialog()
+			get_viewport().set_input_as_handled()
+		elif settings_modal.visible:
+			settings_modal.close_modal()
+			get_viewport().set_input_as_handled()
 
 
 func _notification(what: int) -> void:

@@ -892,6 +892,15 @@ func export_meta_backup_code() -> String:
 	return "SB1:" + Marshalls.utf8_to_base64(JSON.stringify(raw))
 
 
+func is_valid_meta_backup_code(code: String) -> bool:
+	var trimmed := code.strip_edges()
+	if not trimmed.begins_with("SB1:"):
+		return false
+	var decoded := Marshalls.base64_to_utf8(trimmed.substr(4))
+	var parsed: Variant = JSON.parse_string(decoded)
+	return parsed is Dictionary and int((parsed as Dictionary).get("version", 0)) <= CURRENT_META_VERSION
+
+
 func import_meta_backup_code(code: String) -> bool:
 	var trimmed := code.strip_edges()
 	if not trimmed.begins_with("SB1:"):
@@ -942,7 +951,8 @@ func record_run_result(summary: Dictionary) -> int:
 	var is_endless := bool(summary.get("endless_mode", false))
 	var run_heat := clampi(int(summary.get("heat_level", selected_heat_level)), 0, 5)
 	var heat_mult := 1.0 + float(run_heat) * 0.25
-	var mdef := get_mutator_def(selected_mutator_id)
+	var run_mutator := String(summary.get("mutator_id", selected_mutator_id))
+	var mdef := get_mutator_def(run_mutator)
 	var mut_mult := 1.0 + float(mdef.get("shard_bonus", 0.0))
 	var harvest_mult := 1.0 + float(get_upgrade_level("soul_harvester")) * 0.15
 	var endless_mult := 2.0 if is_endless else 1.0
@@ -1084,6 +1094,7 @@ func save_active_run(
 		"version": CURRENT_RUN_VERSION,
 		"class_id": pc.active_class_id,
 		"heat_level": pc.heat_level,
+		"mutator_id": pc.active_mutator_id,
 		"is_daily_run": pc.is_daily_run,
 		"run_seed": pc.run_seed,
 		"daily_date_key": pc.daily_date_key,
@@ -1303,9 +1314,20 @@ func apply_active_run(
 	if slot_panel != null and sm != null:
 		slot_panel.multi_line_enabled = sm.tri_line_unlocked
 
-	# Restore run class, Heat, Daily flag & RNG seed BEFORE restoring player & entering encounter.
+	# Restore run class, Heat, Mutator, Daily flag & RNG seed BEFORE restoring player & entering encounter.
 	pc.active_class_id = String(data.get("class_id", "ironclad"))
 	pc.heat_level = clampi(int(data.get("heat_level", 0)), 0, 5)
+	if data.has("mutator_id"):
+		var raw_rmut := String(data.get("mutator_id", "none"))
+		pc.active_mutator_id = raw_rmut if not get_mutator_def(raw_rmut).is_empty() else "none"
+	else:
+		# Older saves without mutator_id: derive from player curses if present.
+		pc.active_mutator_id = "none"
+		for m in MUTATOR_DEFS:
+			var mcurse: StringName = m.get("curse", &"")
+			if not mcurse.is_empty() and player.has_curse(mcurse):
+				pc.active_mutator_id = String(m["id"])
+				break
 	pc.is_daily_run = bool(data.get("is_daily_run", false))
 	pc.daily_date_key = String(data.get("daily_date_key", ""))
 	pc.daily_streak_credited = bool(data.get("daily_streak_credited", false))

@@ -122,7 +122,7 @@ func _build_accessibility_row() -> void:
 	export_backup_btn.custom_minimum_size = Vector2(68, 44)
 	export_backup_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	export_backup_btn.add_theme_font_size_override("font_size", UIDesignSystem.FONT_FLOOR)
-	export_backup_btn.text = "Copy Save"
+	export_backup_btn.text = "Back up progress"
 	row2.add_child(export_backup_btn)
 
 	import_backup_btn = Button.new()
@@ -130,7 +130,7 @@ func _build_accessibility_row() -> void:
 	import_backup_btn.custom_minimum_size = Vector2(68, 44)
 	import_backup_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	import_backup_btn.add_theme_font_size_override("font_size", UIDesignSystem.FONT_FLOOR)
-	import_backup_btn.text = "Load Save"
+	import_backup_btn.text = "Restore progress"
 	row2.add_child(import_backup_btn)
 
 	replay_tutorial_btn = Button.new()
@@ -217,16 +217,27 @@ func _rebuild_clean_switch_layout() -> void:
 	_add_switch_row(list, "Colorblind palette", colorblind_btn)
 
 	# 4. Data
-	save_section_label.text = "Data"
+	save_section_label.text = "Save Data"
 	list.add_child(save_section_label)
+	var backup_hint := Label.new()
+	backup_hint.name = "BackupScopeHint"
+	backup_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	backup_hint.add_theme_font_size_override("font_size", 10)
+	backup_hint.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
+	backup_hint.text = "Includes Shards, unlocks and settings. Does not include the current run."
+	list.add_child(backup_hint)
 	var data_row := HBoxContainer.new()
 	data_row.add_theme_constant_override("separation", 6)
-	for db in [export_backup_btn, import_backup_btn, replay_tutorial_btn]:
+	for db in [export_backup_btn, import_backup_btn]:
 		if db != null:
 			db.custom_minimum_size = Vector2(0, 44)
 			db.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			data_row.add_child(db)
 	list.add_child(data_row)
+	if replay_tutorial_btn != null:
+		replay_tutorial_btn.custom_minimum_size = Vector2(0, 44)
+		replay_tutorial_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		list.add_child(replay_tutorial_btn)
 	if return_to_menu_btn != null:
 		return_to_menu_btn.custom_minimum_size = Vector2(0, 44)
 		return_to_menu_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL

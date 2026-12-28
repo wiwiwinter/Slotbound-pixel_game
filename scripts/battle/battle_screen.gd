@@ -1106,9 +1106,10 @@ func _on_run_defeated(summary: Dictionary) -> void:
 		"panel",
 		UIPalette.make_pixel_box(UIPalette.BG_HUD, UIPalette.ACCENT_CRIMSON, 2, 0, 10, 10)
 	)
+	var is_daily := progression_controller != null and progression_controller.is_daily_run
 	var seed_val := progression_controller.run_seed if progression_controller != null else 0
-	_last_run_seed_code = RunProgressionController.format_seed_code(seed_val) if seed_val != 0 else ""
-	var seed_display := _last_run_seed_code if not _last_run_seed_code.is_empty() else "Random"
+	_last_run_seed_code = "" if is_daily else (RunProgressionController.format_seed_code(seed_val) if seed_val != 0 else "")
+	var seed_display := ("Daily %s" % progression_controller.daily_date_key) if (is_daily and not progression_controller.daily_date_key.is_empty()) else (_last_run_seed_code if not _last_run_seed_code.is_empty() else "Random")
 	var relic_cnt := relic_manager.collected_relics.size() if relic_manager != null else 0
 	outcome_title_label.text = "Defeat (Endless)" if bool(summary.get("endless_mode", false)) else "Defeat"
 	outcome_title_label.add_theme_color_override("font_color", UIPalette.TEXT_HP)
@@ -1146,9 +1147,10 @@ func _on_run_victory(summary: Dictionary) -> void:
 	_sync_hud_and_arena()
 	slot_machine_panel.sfx_hooks.play_cue(&"battle_victory")
 
+	var is_daily := progression_controller != null and progression_controller.is_daily_run
 	var seed_val := progression_controller.run_seed if progression_controller != null else 0
-	_last_run_seed_code = RunProgressionController.format_seed_code(seed_val) if seed_val != 0 else ""
-	var seed_display := _last_run_seed_code if not _last_run_seed_code.is_empty() else "Random"
+	_last_run_seed_code = "" if is_daily else (RunProgressionController.format_seed_code(seed_val) if seed_val != 0 else "")
+	var seed_display := ("Daily %s" % progression_controller.daily_date_key) if (is_daily and not progression_controller.daily_date_key.is_empty()) else (_last_run_seed_code if not _last_run_seed_code.is_empty() else "Random")
 	var relic_cnt := relic_manager.collected_relics.size() if relic_manager != null else 0
 	UIDesignSystem.style_card(outcome_card, UIPalette.FOCUS_GOLD, UIPalette.BG_HUD, 10, 10)
 	outcome_title_label.text = "RUN VICTORY!"
@@ -1490,6 +1492,10 @@ func _on_battle_ended(is_victory: bool, summary: Dictionary) -> void:
 func _on_restart_battle_pressed() -> void:
 	outcome_overlay.visible = false
 	if progression_enabled:
+		progression_controller.is_daily_run = false
+		progression_controller.daily_date_key = ""
+		progression_controller.daily_streak_credited = false
+		progression_controller.run_seed = 0
 		progression_controller.start_new_run(
 			combat_controller.player_state,
 			slot_machine_panel.probability_config,

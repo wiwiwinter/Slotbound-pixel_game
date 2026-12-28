@@ -144,6 +144,16 @@ static func get_idle_sheet_texture(class_id: String) -> Texture2D:
 	return null
 
 
+static func get_portrait_texture(class_id: String) -> Texture2D:
+	var sheet := get_idle_sheet_texture(class_id)
+	if sheet == null:
+		return null
+	var atlas := AtlasTexture.new()
+	atlas.atlas = sheet
+	atlas.region = Rect2(0.0, 0.0, float(sheet.get_width()) * 0.25, float(sheet.get_height()))
+	return atlas
+
+
 static func get_next_class_id(current_id: String) -> String:
 	for idx in range(CLASSES.size()):
 		if String(CLASSES[idx]["id"]) == current_id:

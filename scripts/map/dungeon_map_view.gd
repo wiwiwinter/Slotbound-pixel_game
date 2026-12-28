@@ -20,11 +20,14 @@ const BOTTOM_PAD := 48.0
 @onready var encounter_preview: EncounterPreviewPanel = %EncounterPreviewPanel
 
 var current_map: DungeonMapData = null
+var hero_class_id: String = "ironclad"
 var allow_node_selection: bool = true
 var reveal_radius: int = 2
 var bonus_reveal_rows: int = 0
 var floor_fully_revealed: bool = false
 var run_seed: int = 0
+var _pan_dragging: bool = false
+var _pan_last_pos: Vector2 = Vector2.ZERO
 var node_views: Dictionary = {} # node_id -> MapNodeView
 var _node_centers: Dictionary = {} # node_id -> Vector2
 var _last_revealed_ids: Dictionary = {} # node_id -> true (for reveal fade animation)
@@ -51,6 +54,7 @@ func _ready() -> void:
 	UIDesignSystem.configure_touch_scroll(map_scroll)
 	if map_scroll != null:
 		map_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		map_scroll.gui_input.connect(_on_map_scroll_gui_input)
 	close_map_button.pressed.connect(close_map)
 	if encounter_preview != null:
 		encounter_preview.enter_requested.connect(_on_preview_enter_requested)
@@ -246,6 +250,27 @@ func refresh_map(map_data: DungeonMapData, selectable: bool = true) -> void:
 	_rebuild_visuals()
 
 
+func set_hero_class(class_id: String) -> void:
+	if not class_id.is_empty():
+		hero_class_id = class_id
+
+
+func _on_map_scroll_gui_input(event: InputEvent) -> void:
+	if map_scroll == null or current_map == null or not current_map.is_radial:
+		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		_pan_dragging = event.pressed
+		_pan_last_pos = event.position
+	elif event is InputEventMouseMotion and _pan_dragging:
+		var delta: Vector2 = event.position - _pan_last_pos
+		_pan_last_pos = event.position
+		map_scroll.scroll_horizontal = maxi(0, map_scroll.scroll_horizontal - roundi(delta.x))
+		map_scroll.scroll_vertical = maxi(0, map_scroll.scroll_vertical - roundi(delta.y))
+	elif event is InputEventScreenDrag:
+		map_scroll.scroll_horizontal = maxi(0, map_scroll.scroll_horizontal - roundi(event.relative.x))
+		map_scroll.scroll_vertical = maxi(0, map_scroll.scroll_vertical - roundi(event.relative.y))
+
+
 func set_fog_modifiers(extra_rows: int = 0, reveal_all: bool = false) -> void:
 	bonus_reveal_rows = maxi(0, extra_rows)
 	floor_fully_revealed = reveal_all
@@ -271,11 +296,16 @@ func is_node_revealed(node: DungeonMapNode) -> bool:
 		return false
 	if floor_fully_revealed:
 		return true
-	if node.encounter_type == EncounterNodeData.EncounterType.BOSS:
-		return true
 	if node.node_id == current_map.current_node_id:
 		return true
 	if current_map.visited_node_ids.has(node.node_id):
+		return true
+	if current_map.is_radial:
+		# Radial exploration: Boss is NEVER spoiled in fog; only scouted rooms within hop range are revealed!
+		var eff := get_effective_reveal_radius()
+		var radial_hops := 0 if eff <= 0 else maxi(1, eff - 1)
+		return current_map.get_min_hops_from_visited(node.node_id) <= radial_hops
+	if node.encounter_type == EncounterNodeData.EncounterType.BOSS:
 		return true
 	var cur_row := _find_node_row(current_map.current_node_id)
 	var node_row := _find_node_row(node.node_id)
@@ -305,16 +335,29 @@ func _rebuild_visuals() -> void:
 		floor_title_label.text = BiomeCatalog.format_floor_header(current_map.floor_number, run_seed)
 	floor_title_label.tooltip_text = floor_title_label.text
 
-	var total_h := TOP_PAD + BOTTOM_PAD + float(maxi(1, current_map.total_rows - 1)) * ROW_SPACING
-	map_canvas.custom_minimum_size = Vector2(CANVAS_WIDTH, total_h)
-	_path_layer.custom_minimum_size = Vector2(CANVAS_WIDTH, total_h)
+	if _jump_boss_button != null:
+		_jump_boss_button.visible = not current_map.is_radial
+	if legend_label != null:
+		legend_label.text = (
+			"Drag to explore the dungeon. Hunt the hidden Boss!"
+			if current_map.is_radial
+			else "Tap a glowing NEXT node to inspect & enter."
+		)
+
+	var canvas_sz := Vector2(640.0, 640.0) if current_map.is_radial else Vector2(
+		CANVAS_WIDTH,
+		TOP_PAD + BOTTOM_PAD + float(maxi(1, current_map.total_rows - 1)) * ROW_SPACING
+	)
+	if map_scroll != null:
+		map_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO if current_map.is_radial else ScrollContainer.SCROLL_MODE_DISABLED
+	map_canvas.custom_minimum_size = canvas_sz
+	_path_layer.custom_minimum_size = canvas_sz
 
 	var revealed_map: Dictionary = {}
 	for nid_key in current_map.nodes.keys():
 		var mnode: DungeonMapNode = current_map.nodes[nid_key]
 		revealed_map[String(nid_key)] = is_node_revealed(mnode)
 
-	# Row 0 (Start) is at the bottom; Row N-1 (Boss) is at the top peak!
 	for r in range(current_map.rows.size()):
 		var row_ids: Array = current_map.rows[r]
 		var count := row_ids.size()
@@ -325,10 +368,13 @@ func _rebuild_visuals() -> void:
 			var node := current_map.get_node(nid)
 			if node == null:
 				continue
-			var x_frac := 0.5 if count == 1 else (0.18 + 0.64 * (float(idx) / float(count - 1)))
-			# Subtle organic pixel-map winding offset per row
-			var wind := 10.0 if (r % 2 == 1 and count < 3) else (-8.0 if (r % 2 == 0 and count == 2) else 0.0)
-			var center := Vector2(floorf(CANVAS_WIDTH * x_frac + wind), y_pos)
+			var center: Vector2
+			if current_map.is_radial and node.map_pos != Vector2.ZERO:
+				center = node.map_pos
+			else:
+				var x_frac := 0.5 if count == 1 else (0.18 + 0.64 * (float(idx) / float(count - 1)))
+				var wind := 10.0 if (r % 2 == 1 and count < 3) else (-8.0 if (r % 2 == 0 and count == 2) else 0.0)
+				center = Vector2(floorf(CANVAS_WIDTH * x_frac + wind), y_pos)
 			_node_centers[nid] = center
 
 			var is_rev := bool(revealed_map.get(nid, false))
@@ -376,7 +422,9 @@ func _place_hero_marker() -> void:
 	_hero_marker.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_hero_marker.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_hero_marker.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	var p_tex := load("res://assets/sprites/characters/player_knight.png") as Texture2D
+	var p_tex := HeroClassData.get_portrait_texture(hero_class_id)
+	if p_tex == null:
+		p_tex = load("res://assets/sprites/characters/player_knight.png") as Texture2D
 	_hero_marker.texture = p_tex
 	var base_pos := cur_pos - Vector2(18.0, 44.0)
 	_hero_marker.position = base_pos
@@ -391,16 +439,33 @@ func _place_hero_marker() -> void:
 func _scroll_to_current_row() -> void:
 	if current_map == null or not _node_centers.has(current_map.current_node_id):
 		return
-	var cur_y: float = (_node_centers[current_map.current_node_id] as Vector2).y
-	var target_scroll := int(maxf(0.0, cur_y - map_scroll.size.y * 0.62))
-	map_scroll.scroll_vertical = target_scroll
+	var cur_pos: Vector2 = _node_centers[current_map.current_node_id]
+	if current_map.is_radial:
+		map_scroll.scroll_horizontal = int(maxf(0.0, cur_pos.x - map_scroll.size.x * 0.5))
+		map_scroll.scroll_vertical = int(maxf(0.0, cur_pos.y - map_scroll.size.y * 0.5))
+	else:
+		var target_scroll := int(maxf(0.0, cur_pos.y - map_scroll.size.y * 0.62))
+		map_scroll.scroll_vertical = target_scroll
 
 
 func _smooth_scroll_to_current_row() -> void:
 	if current_map == null or not _node_centers.has(current_map.current_node_id):
 		return
-	var cur_y: float = (_node_centers[current_map.current_node_id] as Vector2).y
-	var target_scroll := int(maxf(0.0, cur_y - map_scroll.size.y * 0.62))
+	var cur_pos: Vector2 = _node_centers[current_map.current_node_id]
+	if current_map.is_radial:
+		var tx := int(maxf(0.0, cur_pos.x - map_scroll.size.x * 0.5))
+		var ty := int(maxf(0.0, cur_pos.y - map_scroll.size.y * 0.5))
+		if not is_inside_tree():
+			map_scroll.scroll_horizontal = tx
+			map_scroll.scroll_vertical = ty
+			return
+		if _scroll_tween != null and _scroll_tween.is_valid():
+			_scroll_tween.kill()
+		_scroll_tween = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		_scroll_tween.tween_property(map_scroll, "scroll_horizontal", tx, 0.28)
+		_scroll_tween.parallel().tween_property(map_scroll, "scroll_vertical", ty, 0.28)
+		return
+	var target_scroll := int(maxf(0.0, cur_pos.y - map_scroll.size.y * 0.62))
 	_tween_scroll_to(target_scroll)
 
 
@@ -468,13 +533,22 @@ class _MapPathCanvas extends Control:
 			draw_line(Vector2(10, band_y), Vector2(size.x - 10, band_y), Color(1, 1, 1, 0.03), 1.0)
 			band_y += 28.0
 
-		# Decorative pixel landmarks along left/right margins (deterministic per floor)
+		# Decorative pixel landmarks (radial 360-degree cartography rings + landmarks on circular maps)
 		_landmark_rng.seed = 9001 + (_map.floor_number if _map != null else 1) * 77
-		var ly := 64.0
-		while ly < size.y - 54.0:
-			var side_x := 22.0 if _landmark_rng.randf() < 0.5 else (size.x - 26.0)
-			_draw_biome_landmark(Vector2(side_x, ly), floor_idx, landmark_col, landmark_hi)
-			ly += 54.0
+		if _map != null and _map.is_radial:
+			var center := Vector2(320.0, 320.0)
+			for r_px in [108.0, 198.0, 274.0]:
+				draw_arc(center, r_px, 0.0, TAU, 48, Color(frame_col.r, frame_col.g, frame_col.b, 0.22), 2.0, false)
+			for _k in range(18):
+				var lang := _landmark_rng.randf() * TAU
+				var lrad := _landmark_rng.randf_range(58.0, 295.0)
+				_draw_biome_landmark(center + Vector2(cos(lang), sin(lang)) * lrad, floor_idx, landmark_col, landmark_hi)
+		else:
+			var ly := 64.0
+			while ly < size.y - 54.0:
+				var side_x := 22.0 if _landmark_rng.randf() < 0.5 else (size.x - 26.0)
+				_draw_biome_landmark(Vector2(side_x, ly), floor_idx, landmark_col, landmark_hi)
+				ly += 54.0
 
 		# R5: Five inset dark-parchment vignette bands toward map edges
 		for band_i in range(5):

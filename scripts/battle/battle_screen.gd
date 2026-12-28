@@ -1047,6 +1047,7 @@ func _sync_map_fog_state() -> void:
 	var eff := progression_controller.get_effective_reveal_radius()
 	var all_rev := progression_controller.floor_map_revealed
 	if dungeon_map_view != null:
+		dungeon_map_view.set_hero_class(progression_controller.active_class_id)
 		dungeon_map_view.run_seed = progression_controller.run_seed
 		dungeon_map_view.reveal_radius = eff
 		dungeon_map_view.set_fog_modifiers(0, all_rev)
@@ -1274,9 +1275,7 @@ func _populate_run_summary_ui(is_victory: bool, summary: Dictionary, seed_displa
 	_run_summary_box.visible = true
 
 	var cid := progression_controller.active_class_id if progression_controller != null else "ironclad"
-	var cdef := HeroClassData.get_class_def(cid)
-	var spath := String(cdef.get("sprite_path", ""))
-	var hero_tex: Texture2D = load(spath) as Texture2D if (not spath.is_empty() and ResourceLoader.exists(spath)) else null
+	var hero_tex: Texture2D = HeroClassData.get_portrait_texture(cid)
 	if hero_tex == null and battle_arena != null and battle_arena.player_sprite != null:
 		hero_tex = battle_arena.player_sprite.texture
 	_rs_hero_tex.texture = hero_tex

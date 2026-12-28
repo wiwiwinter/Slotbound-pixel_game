@@ -10,105 +10,168 @@ static func generate_floor_map(
 	generator: DungeonGenerator,
 	use_default_vanguard: bool = true
 ) -> DungeonMapData:
+	# Circular 3-ring free-roam RPG exploration map (19 interconnected rooms, hidden Boss in outer ring).
 	var map := DungeonMapData.new()
 	map.floor_number = maxi(1, floor_num)
-	map.total_rows = maxi(3, total_rows)
+	map.total_rows = 4 # Rings 0..3
+	map.is_radial = true
 	map.nodes.clear()
 	map.rows.clear()
 
-	for r in range(map.total_rows):
-		var stage_idx := r + 1
-		var lane_count := _lanes_for_row(r, map.total_rows, rng)
-		var row_ids: Array[String] = []
-		var used_types: Array[int] = []
+	const CENTER := Vector2(320.0, 320.0)
+	var ring_radii := [0.0, 108.0, 198.0, 274.0]
+	var ring_counts := [1, 6, 6, 6]
+	var boss_outer_idx := rng.randi_range(0, ring_counts[3] - 1)
 
-		for lane in range(lane_count):
-			var nid := "f%d_r%d_l%d" % [map.floor_number, r, lane]
+	# Build guaranteed rich room pools per ring so every floor has fights, elites, shops, rests, treasure, and mystery.
+	var ring1_types: Array = [
+		EncounterNodeData.EncounterType.NORMAL,
+		EncounterNodeData.EncounterType.NORMAL,
+		EncounterNodeData.EncounterType.MERCHANT,
+		EncounterNodeData.EncounterType.REST,
+		EncounterNodeData.EncounterType.MYSTERY,
+		EncounterNodeData.EncounterType.TREASURE,
+	]
+	var ring2_types: Array = [
+		EncounterNodeData.EncounterType.NORMAL,
+		EncounterNodeData.EncounterType.ELITE,
+		EncounterNodeData.EncounterType.ELITE,
+		EncounterNodeData.EncounterType.TREASURE,
+		EncounterNodeData.EncounterType.REST if map.floor_number <= 1 else EncounterNodeData.EncounterType.MYSTERY,
+		EncounterNodeData.EncounterType.REST,
+	]
+	var ring3_types: Array = [
+		EncounterNodeData.EncounterType.ELITE,
+		EncounterNodeData.EncounterType.ELITE,
+		EncounterNodeData.EncounterType.TREASURE,
+		EncounterNodeData.EncounterType.MERCHANT,
+		EncounterNodeData.EncounterType.MYSTERY,
+		EncounterNodeData.EncounterType.NORMAL,
+	]
+	_shuffle_with_rng(ring1_types, rng)
+	_shuffle_with_rng(ring2_types, rng)
+	_shuffle_with_rng(ring3_types, rng)
+	var mid_guardian_placed := false
+
+	for ring_idx in range(4):
+		var count: int = int(ring_counts[ring_idx])
+		var radius: float = float(ring_radii[ring_idx])
+		var row_ids: Array[String] = []
+		var angle_offset := (PI / 6.0) if (ring_idx % 2 == 0) else 0.0
+
+		for idx in range(count):
+			var nid := "f%d_r%d_l%d" % [map.floor_number, ring_idx, idx]
 			var enc: EncounterNodeData
-			if r == 0:
+			var stage_scale := clampi(ring_idx * 2 + 1, 1, maxi(4, total_rows))
+			if ring_idx == 0:
 				enc = generator.create_opening_encounter(
-					map.floor_number, map.total_rows, rng, use_default_vanguard
+					map.floor_number, maxi(4, total_rows), rng, use_default_vanguard
 				)
-			elif r == map.total_rows - 1:
+			elif ring_idx == 3 and idx == boss_outer_idx:
 				enc = generator.build_encounter_of_type(
-					EncounterNodeData.EncounterType.BOSS, map.floor_number, stage_idx, map.total_rows, rng
+					EncounterNodeData.EncounterType.BOSS, map.floor_number, maxi(4, total_rows), maxi(4, total_rows), rng
 				)
-			elif r == map.total_rows - 2:
-				var prep_type := EncounterNodeData.EncounterType.REST if lane == 0 else (
-					EncounterNodeData.EncounterType.MERCHANT if lane == 1 else EncounterNodeData.EncounterType.ELITE
-				)
-				enc = generator.build_encounter_of_type(
-					prep_type, map.floor_number, stage_idx, map.total_rows, rng
-				)
-			elif r == 3 and r < map.total_rows - 2 and lane == 0:
-				# Stage 4 Mid-Floor Mini-Boss landmark
-				enc = generator.build_encounter_of_type(
-					EncounterNodeData.EncounterType.ELITE, map.floor_number, stage_idx, map.total_rows, rng
-				)
-				enc.subtitle = "Mid-Floor Guardian"
 			else:
-				var et := _pick_branch_type(map.floor_number, stage_idx, lane, used_types, rng)
-				used_types.append(int(et))
+				var et: EncounterNodeData.EncounterType
+				if ring_idx == 1:
+					et = ring1_types[idx % ring1_types.size()]
+				elif ring_idx == 2:
+					et = ring2_types[idx % ring2_types.size()]
+				else:
+					et = ring3_types[idx % ring3_types.size()]
 				enc = generator.build_encounter_of_type(
-					et, map.floor_number, stage_idx, map.total_rows, rng
+					et, map.floor_number, stage_scale, maxi(4, total_rows), rng
+				)
+				if ring_idx == 2 and et == EncounterNodeData.EncounterType.ELITE and not mid_guardian_placed:
+					enc.subtitle = "Mid-Floor Guardian"
+					mid_guardian_placed = true
+
+			var pos := CENTER
+			if ring_idx > 0:
+				var ang := angle_offset + (TAU * float(idx) / float(count)) + rng.randf_range(-0.12, 0.12)
+				var rad := radius + rng.randf_range(-10.0, 10.0)
+				pos = Vector2(
+					floorf(clampf(CENTER.x + cos(ang) * rad, 44.0, 596.0)),
+					floorf(clampf(CENTER.y + sin(ang) * rad, 44.0, 596.0))
 				)
 
 			var node := DungeonMapNode.new()
 			node.node_id = nid
-			node.row = r
-			node.lane = lane
+			node.row = ring_idx
+			node.lane = idx
+			node.ring = ring_idx
+			node.map_pos = pos
 			node.encounter_type = enc.encounter_type
 			node.title = enc.title
 			node.subtitle = enc.subtitle
 			node.encounter_data = enc
 			node.is_special = (enc.encounter_type == EncounterNodeData.EncounterType.MYSTERY)
-			node.state = DungeonMapNode.NodeState.CURRENT if r == 0 else DungeonMapNode.NodeState.LOCKED
+			node.state = DungeonMapNode.NodeState.CURRENT if ring_idx == 0 else DungeonMapNode.NodeState.LOCKED
 
 			map.nodes[nid] = node
 			row_ids.append(nid)
 
 		map.rows.append(row_ids)
 
-	# Wire forward branching paths with guaranteed reachability (no dead ends, no orphans).
-	for r in range(map.total_rows - 1):
-		var cur_row: Array = map.rows[r]
-		var next_row: Array = map.rows[r + 1]
-		var connected_next: Dictionary = {}
+	# Wire bidirectional labyrinthine spokes & ring trails so every room is reachable with genuine choices.
+	var center_node := map.get_node(String(map.rows[0][0]))
+	var r1: Array = map.rows[1]
+	var r2: Array = map.rows[2]
+	var r3: Array = map.rows[3]
 
-		for i in range(cur_row.size()):
-			var cur_node := map.get_node(String(cur_row[i]))
-			if cur_node == null:
-				continue
-			if next_row.size() == 1:
-				_link(cur_node, String(next_row[0]), connected_next)
-			elif cur_row.size() == 1:
-				for nid in next_row:
-					_link(cur_node, String(nid), connected_next)
-			else:
-				# Map lane proportionally to next row + optional adjacent branch
-				var primary := clampi(roundi(float(i) * float(next_row.size() - 1) / float(maxi(1, cur_row.size() - 1))), 0, next_row.size() - 1)
-				_link(cur_node, String(next_row[primary]), connected_next)
-				var alt := clampi(primary + (1 if (i == 0 or rng.randf() < 0.5) else -1), 0, next_row.size() - 1)
-				if alt != primary and rng.randf() < 0.65:
-					_link(cur_node, String(next_row[alt]), connected_next)
+	# Center connects to 4 spokes in Ring 1 (creating N/E/S/W exploration directions)
+	var start_spokes := [0, 1, 2, 3, 4, 5]
+	_shuffle_with_rng(start_spokes, rng)
+	for s_i in range(4):
+		_link_bidirectional(map, center_node.node_id, String(r1[int(start_spokes[s_i])]))
 
-		# Ensure every node in next_row has at least 1 incoming path.
-		for j in range(next_row.size()):
-			var target_id := String(next_row[j])
-			if not connected_next.has(target_id):
-				var parent_idx := clampi(j, 0, cur_row.size() - 1)
-				var parent_node := map.get_node(String(cur_row[parent_idx]))
-				if parent_node != null:
-					_link(parent_node, target_id, connected_next)
+	# Ring 1 chords (leave 1-2 gaps for labyrinth feel while keeping all 6 Ring 1 nodes connected)
+	for i in range(r1.size()):
+		if i != 2 or rng.randf() < 0.45:
+			_link_bidirectional(map, String(r1[i]), String(r1[(i + 1) % r1.size()]))
 
-	# Activate Row 0 as CURRENT and its connected Row 1 targets as AVAILABLE / SPECIAL.
-	if not map.rows.is_empty() and not map.rows[0].is_empty():
-		var start_id := String(map.rows[0][0])
-		map.current_node_id = start_id
-		map.visited_node_ids = [start_id]
-		_refresh_available_children(map)
+	# Ring 1 -> Ring 2 spokes + Ring 2 partial chords
+	for i in range(r2.size()):
+		_link_bidirectional(map, String(r1[i]), String(r2[i]))
+		if rng.randf() < 0.55:
+			_link_bidirectional(map, String(r1[(i + 1) % r1.size()]), String(r2[i]))
+		if rng.randf() < 0.50:
+			_link_bidirectional(map, String(r2[i]), String(r2[(i + 1) % r2.size()]))
 
+	# Ring 2 -> Ring 3 frontier paths (some dead-end treasure/elite alcoves, Boss tucked on outer ring!)
+	for i in range(r3.size()):
+		_link_bidirectional(map, String(r2[i]), String(r3[i]))
+		if rng.randf() < 0.35:
+			_link_bidirectional(map, String(r2[(i + r2.size() - 1) % r2.size()]), String(r3[i]))
+
+	# Guarantee all Ring 1 nodes are reachable from Center
+	for i in range(r1.size()):
+		if map.get_min_hops_from_visited(String(r1[i])) >= 99:
+			_link_bidirectional(map, center_node.node_id, String(r1[i]))
+
+	map.current_node_id = center_node.node_id
+	map.visited_node_ids = [center_node.node_id]
+	_refresh_available_children(map)
 	return map
+
+
+static func _shuffle_with_rng(arr: Array, rng: RandomNumberGenerator) -> void:
+	for i in range(arr.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp: Variant = arr[i]
+		arr[i] = arr[j]
+		arr[j] = tmp
+
+
+static func _link_bidirectional(map: DungeonMapData, a_id: String, b_id: String) -> void:
+	var a := map.get_node(a_id)
+	var b := map.get_node(b_id)
+	if a == null or b == null or a_id == b_id:
+		return
+	if not a.next_node_ids.has(b_id):
+		a.next_node_ids.append(b_id)
+	if not b.next_node_ids.has(a_id):
+		b.next_node_ids.append(a_id)
 
 
 static func generate_side_area_map(
@@ -221,8 +284,8 @@ static func advance_to_node(map: DungeonMapData, target_node_id: String) -> Dung
 	var target := map.get_node(target_node_id)
 	if prev != null:
 		prev.state = DungeonMapNode.NodeState.COMPLETED
-		# Lock unchosen siblings in target's row
-		if target.row < map.rows.size():
+		# In linear/side-area maps, lock unchosen siblings; in radial free-roam maps, keep branches open for backtracking!
+		if not map.is_radial and target.row < map.rows.size():
 			for sib_id in map.rows[target.row]:
 				var sib := map.get_node(String(sib_id))
 				if sib != null and sib.node_id != target_node_id and sib.state != DungeonMapNode.NodeState.COMPLETED:
@@ -294,6 +357,19 @@ static func rebuild_missing_encounters(
 
 
 static func _refresh_available_children(map: DungeonMapData) -> void:
+	if map.is_radial:
+		var origins: Array[String] = map.visited_node_ids.duplicate()
+		if not map.current_node_id.is_empty() and not origins.has(map.current_node_id):
+			origins.append(map.current_node_id)
+		for oid in origins:
+			var origin := map.get_node(oid)
+			if origin == null:
+				continue
+			for nid in origin.next_node_ids:
+				var child := map.get_node(nid)
+				if child != null and child.state == DungeonMapNode.NodeState.LOCKED:
+					child.state = DungeonMapNode.NodeState.SPECIAL if child.is_special else DungeonMapNode.NodeState.AVAILABLE
+		return
 	var cur := map.get_current_node()
 	if cur == null:
 		return

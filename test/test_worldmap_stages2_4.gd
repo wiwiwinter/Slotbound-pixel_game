@@ -73,16 +73,20 @@ func _test_stage4_branching_map_and_visual_view() -> void:
 	var gen := DungeonGenerator.new()
 	var map := DungeonMapManager.generate_floor_map(1, 8, rng, gen, true)
 
-	_assert_cond(map.rows.size() == 8, "Floor map must have 8 rows")
-	_assert_cond(map.get_current_node() != null and map.get_current_node().row == 0, "Start node must be Row 0 CURRENT")
+	_assert_cond(map.is_radial and map.rows.size() == 4 and map.nodes.size() == 19, "Circular floor map must have 4 rings and 19 rooms")
+	_assert_cond(map.get_current_node() != null and map.get_current_node().row == 0, "Start node must be Center Ring 0 CURRENT")
 	var avail := map.get_available_nodes()
-	_assert_cond(avail.size() >= 2, "Row 1 must offer >=2 branching available nodes (got %d)" % avail.size())
+	_assert_cond(avail.size() >= 2, "Ring 1 must offer >=2 branching available nodes (got %d)" % avail.size())
 
-	# Verify every non-boss node has >=1 outgoing edge and Boss is reachable at Row 7
-	var boss_id := String(map.rows[7][0])
-	var boss_node := map.get_node(boss_id)
-	_assert_cond(boss_node != null and boss_node.encounter_type == EncounterNodeData.EncounterType.BOSS, "Row 7 apex must be the Floor Boss")
-	_assert_cond(not map.can_select_node(boss_id), "Locked Boss node must NOT be selectable from Row 0")
+	# Verify Hidden Boss exists on Ring 3 and is NOT selectable from Center Ring 0
+	var boss_id := ""
+	for nid in map.rows[3]:
+		var n := map.get_node(String(nid))
+		if n != null and n.encounter_type == EncounterNodeData.EncounterType.BOSS:
+			boss_id = n.node_id
+			break
+	_assert_cond(not boss_id.is_empty(), "Outer Ring 3 must contain the Hidden Floor Boss")
+	_assert_cond(not map.can_select_node(boss_id), "Locked Hidden Boss node must NOT be selectable from Ring 0")
 
 	# Traverse to Row 1 branch and verify state transitions + serialization roundtrip
 	var pick := avail[0]

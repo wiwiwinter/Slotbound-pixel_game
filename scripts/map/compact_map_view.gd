@@ -60,6 +60,42 @@ func _rebuild_strip() -> void:
 	floor_tag.text = "SIDE" if _current_map.is_side_area else ("F%d" % _current_map.floor_number)
 	var bmod := RunProgressionController.get_biome_modifier(_current_map.floor_number, _run_seed)
 	tooltip_text = "Floor %d - %s: %s (Tap for full 2D Map)" % [_current_map.floor_number, String(bmod["title"]), String(bmod["desc"])]
+
+	if _current_map.is_radial:
+		# Circular exploration compass strip: Rooms Explored + Hidden Boss status
+		var explored := _current_map.visited_node_ids.size()
+		var total_rooms := _current_map.nodes.size()
+		var radial_hops := maxi(1, _reveal_radius - 1)
+		var boss_found := _floor_revealed
+		if not boss_found:
+			for nid in _current_map.nodes.keys():
+				var n: DungeonMapNode = _current_map.nodes[nid]
+				if n != null and n.encounter_type == EncounterNodeData.EncounterType.BOSS:
+					if _current_map.get_min_hops_from_visited(n.node_id) <= radial_hops:
+						boss_found = true
+					break
+		var prog_lbl := Label.new()
+		prog_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		prog_lbl.add_theme_font_size_override("font_size", 10)
+		prog_lbl.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
+		prog_lbl.text = "ROOMS %d/%d" % [explored, total_rooms]
+		nodes_row.add_child(prog_lbl)
+
+		var sep := Label.new()
+		sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sep.add_theme_font_size_override("font_size", 10)
+		sep.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
+		sep.text = " | "
+		nodes_row.add_child(sep)
+
+		var boss_lbl := Label.new()
+		boss_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		boss_lbl.add_theme_font_size_override("font_size", 10)
+		boss_lbl.add_theme_color_override("font_color", UIPalette.TEXT_GOLD if boss_found else UIPalette.TEXT_HP)
+		boss_lbl.text = "BOSS: FOUND!" if boss_found else "BOSS: ???"
+		nodes_row.add_child(boss_lbl)
+		return
+
 	var cur := _current_map.get_current_node()
 	var cur_row := _find_current_row()
 

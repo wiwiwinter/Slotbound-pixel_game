@@ -6,6 +6,8 @@ enum NodeState { LOCKED, AVAILABLE, CURRENT, COMPLETED, SPECIAL }
 var node_id: String = ""
 var row: int = 0
 var lane: int = 0
+var ring: int = 0
+var map_pos: Vector2 = Vector2.ZERO
 var encounter_type: EncounterNodeData.EncounterType = EncounterNodeData.EncounterType.NORMAL
 var title: String = ""
 var subtitle: String = ""
@@ -33,6 +35,9 @@ func to_dict() -> Dictionary:
 		"node_id": node_id,
 		"row": row,
 		"lane": lane,
+		"ring": ring,
+		"map_x": map_pos.x,
+		"map_y": map_pos.y,
 		"encounter_type": int(encounter_type),
 		"title": title,
 		"subtitle": subtitle,
@@ -49,6 +54,8 @@ static func from_dict(d: Dictionary) -> DungeonMapNode:
 	n.node_id = String(d.get("node_id", ""))
 	n.row = int(d.get("row", 0))
 	n.lane = int(d.get("lane", 0))
+	n.ring = int(d.get("ring", 0))
+	n.map_pos = Vector2(float(d.get("map_x", 0.0)), float(d.get("map_y", 0.0)))
 	n.encounter_type = int(d.get("encounter_type", 0)) as EncounterNodeData.EncounterType
 	n.title = String(d.get("title", ""))
 	n.subtitle = String(d.get("subtitle", ""))

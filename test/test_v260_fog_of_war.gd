@@ -42,24 +42,29 @@ func _test_fog_visibility_and_preview() -> void:
 	var map_data := _make_map(4242)
 	view.open_map(map_data, true, true)
 
-	# Row 0 (current), Row 1, Row 2 revealed; Rows 3..6 hidden; Row 7 (Boss) always revealed.
+	# Radial Fog of War: Center (Ring 0) + immediate neighbors (1 hop) revealed; Ring 2 & Ring 3 (including Hidden Boss!) shrouded in fog.
+	var boss_node_found: DungeonMapNode = null
 	for r in range(map_data.rows.size()):
 		for nid in map_data.rows[r]:
 			var node := map_data.get_node(String(nid))
 			var nv: MapNodeView = view.node_views.get(String(nid))
 			_check(nv != null, "MapNodeView exists for %s" % String(nid))
-			if r <= 2 or r == map_data.rows.size() - 1:
-				_check(view.is_node_revealed(node), "Row %d node %s must be revealed" % [r, String(nid)])
+			if node.encounter_type == EncounterNodeData.EncounterType.BOSS:
+				boss_node_found = node
+			var hops := map_data.get_min_hops_from_visited(String(nid))
+			if hops <= 1:
+				_check(view.is_node_revealed(node), "Ring %d nearby node %s must be revealed" % [r, String(nid)])
 				if nv != null:
-					_check(nv.is_revealed, "MapNodeView for row %d must be revealed" % r)
+					_check(nv.is_revealed, "MapNodeView for nearby node must be revealed")
 			else:
-				_check(not view.is_node_revealed(node), "Row %d node %s must be hidden in fog" % [r, String(nid)])
+				_check(not view.is_node_revealed(node), "Distant node %s (ring %d) must be hidden in fog" % [String(nid), r])
 				if nv != null:
-					_check(not nv.is_revealed, "MapNodeView for row %d must be hidden" % r)
+					_check(not nv.is_revealed, "MapNodeView for distant node must be hidden")
 					_check(nv.tooltip_text.begins_with("Unknown"), "Hidden node tooltip must say Unknown")
+	_check(boss_node_found != null and not view.is_node_revealed(boss_node_found), "Hidden Boss on Ring 3 must NOT be spoiled at floor start")
 
 	# Tapping a hidden node shows Unknown preview and still allows entry if can_enter is true.
-	var hidden_id := String(map_data.rows[4][0])
+	var hidden_id := String(map_data.rows[3][0])
 	var hidden_node := map_data.get_node(hidden_id)
 	view.encounter_preview.show_node(hidden_node, false, false)
 	_check(view.encounter_preview.title_label.text == "Unknown Location", "Hidden preview title must be Unknown Location")
@@ -95,13 +100,16 @@ func _test_save_resume_and_seed_invariance() -> void:
 	root.add_child(view)
 	view.open_map(restored, true, true)
 
-	# Now at row 2 -> rows 0..4 revealed, row 5..6 hidden, boss row 7 revealed.
-	var row4_node := restored.get_node(String(restored.rows[4][0]))
-	var row5_node := restored.get_node(String(restored.rows[5][0]))
-	var boss_node := restored.get_node(String(restored.rows[7][0]))
-	_check(view.is_node_revealed(row4_node), "Restored mid-floor row 4 must be revealed")
-	_check(not view.is_node_revealed(row5_node), "Restored mid-floor row 5 must stay fogged")
-	_check(view.is_node_revealed(boss_node), "Restored mid-floor boss must stay revealed")
+	# Restored radial map preserves visited path and reveals immediate neighbors of visited nodes.
+	var restored_cur := restored.get_current_node()
+	_check(restored.is_radial and restored_cur != null and view.is_node_revealed(restored_cur), "Restored radial current node must be revealed")
+	var far_hidden := false
+	for nid in restored.rows[3]:
+		var n3 := restored.get_node(String(nid))
+		if n3 != null and restored.get_min_hops_from_visited(n3.node_id) > 1:
+			far_hidden = not view.is_node_revealed(n3)
+			break
+	_check(far_hidden, "Distant outer ring nodes must remain fogged after resume")
 
 	view.queue_free()
 
@@ -119,10 +127,15 @@ func _test_reduced_motion_reveal() -> void:
 	var avail := m.get_available_nodes()
 	DungeonMapManager.advance_to_node(m, avail[0].node_id)
 	view.refresh_map(m, true)
-	var row3_node := m.get_node(String(m.rows[3][0]))
-	var nv3: MapNodeView = view.node_views.get(row3_node.node_id)
-	_check(view.is_node_revealed(row3_node), "Moving to row 1 reveals row 3")
-	_check(nv3 != null and nv3.is_revealed and nv3.modulate.a > 0.5, "Reduced motion reveals node immediately without zero-alpha fade")
+	var newly_adj: DungeonMapNode = null
+	for nb_id in m.get_current_node().next_node_ids:
+		var nb := m.get_node(nb_id)
+		if nb != null and nb.ring >= 2:
+			newly_adj = nb
+			break
+	_check(newly_adj != null and view.is_node_revealed(newly_adj), "Moving to Ring 1 reveals adjacent Ring 2 node")
+	var nv_adj: MapNodeView = view.node_views.get(newly_adj.node_id) if newly_adj != null else null
+	_check(nv_adj != null and nv_adj.is_revealed and nv_adj.modulate.a > 0.5, "Reduced motion reveals node immediately without zero-alpha fade")
 
 	UIMotion.reduced_motion = prev_rm
 	view.queue_free()
@@ -172,8 +185,8 @@ func _test_gameplay_hooks() -> void:
 	prog.grant_floor_map_reveal_rows(1)
 	_check(prog.get_effective_reveal_radius() == 4, "Map Fragment adds +1 reveal row (effective == 4)")
 	prog.reveal_entire_floor_map()
-	var row6_node := prog.current_map.get_node(String(prog.current_map.rows[6][0]))
-	_check(prog.is_map_node_revealed(row6_node), "reveal_entire_floor_map reveals row 6")
+	var outer_node := prog.current_map.get_node(String(prog.current_map.rows[3][0]))
+	_check(prog.is_map_node_revealed(outer_node), "reveal_entire_floor_map reveals outer Ring 3")
 
 	# Test +10% gold bonus when entering a fogged node (simulate radius 0).
 	prog.floor_map_revealed = false

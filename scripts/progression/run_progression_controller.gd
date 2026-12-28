@@ -366,9 +366,13 @@ func is_map_node_revealed(node: DungeonMapNode) -> bool:
 		return true
 	if floor_map_revealed:
 		return true
-	if node.encounter_type == EncounterNodeData.EncounterType.BOSS:
-		return true
 	if node.node_id == current_map.current_node_id or current_map.visited_node_ids.has(node.node_id):
+		return true
+	if current_map.is_radial:
+		var eff := get_effective_reveal_radius()
+		var hop_limit := 0 if eff <= 0 else maxi(1, eff - 1)
+		return current_map.get_min_hops_from_visited(node.node_id) <= hop_limit
+	if node.encounter_type == EncounterNodeData.EncounterType.BOSS:
 		return true
 	var cur_row := 0
 	var node_row := node.row

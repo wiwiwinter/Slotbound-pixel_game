@@ -65,10 +65,14 @@ func _test_stage4_miniboss_and_rest_weighting() -> void:
 		var r1 := RandomNumberGenerator.new()
 		r1.seed = s * 101
 		var m1 := DungeonMapManager.generate_floor_map(1, 8, r1, gen, false)
-		var r3_node := m1.get_node(String(m1.rows[3][0]))
 		if s == 1:
-			_check(r3_node != null and r3_node.encounter_type == EncounterNodeData.EncounterType.ELITE, "Stage 4 (Row 3 Lane 0) is a guaranteed Elite mini-boss")
-			_check(r3_node != null and r3_node.subtitle == "Mid-Floor Guardian", "Stage 4 mini-boss carries Mid-Floor Guardian subtitle")
+			var found_guardian := false
+			for r2_id in m1.rows[2]:
+				var r2_n := m1.get_node(String(r2_id))
+				if r2_n != null and r2_n.encounter_type == EncounterNodeData.EncounterType.ELITE and r2_n.subtitle == "Mid-Floor Guardian":
+					found_guardian = true
+					break
+			_check(found_guardian, "Ring 2 contains a guaranteed Elite Mid-Floor Guardian mini-boss")
 		for nid in m1.nodes.keys():
 			var n: DungeonMapNode = m1.nodes[nid]
 			if n.row > 0 and n.row < 6 and n.encounter_type == EncounterNodeData.EncounterType.REST:

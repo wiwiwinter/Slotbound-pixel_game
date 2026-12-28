@@ -53,6 +53,18 @@ var _filtered_bag_indices: Array[int] = []
 func _ready() -> void:
 	ModalBackdrop.attach(self, "res://assets/sprites/environment/vault_arena_bg.png", 0.70)
 	_apply_styles()
+	if card_panel != null:
+		card_panel.custom_minimum_size = Vector2(336, 520)
+		card_panel.clip_contents = true
+	if title_label != null:
+		title_label.clip_text = true
+		title_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for wrap_lbl in [tooltip_title_label, tooltip_stats_label, tooltip_desc_label, bag_section_label, empty_bag_label]:
+		if wrap_lbl != null:
+			wrap_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			wrap_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			wrap_lbl.custom_minimum_size.x = 0.0
 	# Place detail card directly under the equipped row (avoids empty gap at bottom).
 	if tooltip_panel != null and equipped_row != null and tooltip_panel.get_parent() == equipped_row.get_parent():
 		tooltip_panel.custom_minimum_size = Vector2(0, 88)
@@ -337,13 +349,13 @@ func refresh_view() -> void:
 
 	if _showing_relics_tab:
 		var total_relics := _relic_manager.catalog.get_all_relics().size() if _relic_manager != null else 12
-		title_label.text = "Relics Collection (%d/%d)" % [relic_count, total_relics]
-		toggle_relics_button.text = "Gear & Bag"
+		title_label.text = "Relics (%d/%d)" % [relic_count, total_relics]
+		toggle_relics_button.text = "Bag"
 		equip_section_label.visible = false
 		equipped_row.visible = false
 		if filter_row != null:
 			filter_row.visible = false
-		bag_section_label.text = "Bound Artifacts (%d / %d Discovered):" % [relic_count, total_relics]
+		bag_section_label.text = "Bound Artifacts (%d/%d):" % [relic_count, total_relics]
 
 		var has_relics := relic_count > 0
 		empty_bag_label.visible = not has_relics

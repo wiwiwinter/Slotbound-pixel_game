@@ -64,6 +64,15 @@ var _consumable_confirm_stats: Label = null
 var _consumable_confirm_desc: Label = null
 var copy_seed_button: Button = null
 var _last_run_seed_code: String = ""
+var _run_summary_box: VBoxContainer = null
+var _rs_hero_tex: TextureRect = null
+var _rs_foe_tex: TextureRect = null
+var _rs_headline_lbl: Label = null
+var _rs_subline_lbl: Label = null
+var _rs_seed_lbl: Label = null
+var _rs_tile_labels: Array[Label] = []
+var _rs_sanctuary_btn: Button = null
+var _rs_menu_btn: Button = null
 var consumable_confirm_use_button: Button = null
 var consumable_confirm_cancel_button: Button = null
 var bestiary_scroll: ScrollContainer = null
@@ -936,6 +945,12 @@ func _on_modal_choices_ready(
 	restart_battle_button.visible = false
 	if copy_seed_button != null:
 		copy_seed_button.visible = false
+	if _run_summary_box != null:
+		_run_summary_box.visible = false
+	if outcome_body_label != null:
+		outcome_body_label.visible = true
+	if outcome_card != null:
+		outcome_card.custom_minimum_size = Vector2(324, 296)
 	choice_buttons_box.visible = true
 
 	var first_focus_btn: Button = null
@@ -1110,15 +1125,188 @@ func replay_tutorial() -> void:
 		_tutorial_ctrl.start_tutorial()
 
 
+func _ensure_run_summary_view() -> void:
+	if _run_summary_box != null or outcome_body_label == null or outcome_body_label.get_parent() == null:
+		return
+	var host := outcome_body_label.get_parent() as VBoxContainer
+	if host == null:
+		return
+	_run_summary_box = VBoxContainer.new()
+	_run_summary_box.name = "RunSummaryBox"
+	_run_summary_box.visible = false
+	_run_summary_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_run_summary_box.add_theme_constant_override("separation", 8)
+
+	# 1. Hero vs Killer / Trophy Visual Banner
+	var stage_box := PanelContainer.new()
+	stage_box.name = "RunSummaryStage"
+	UIDesignSystem.style_recessed_box(stage_box, UIPalette.BORDER_IRON_DARK, 8, 6)
+	var shbox := HBoxContainer.new()
+	shbox.add_theme_constant_override("separation", 8)
+	shbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	stage_box.add_child(shbox)
+
+	_rs_hero_tex = TextureRect.new()
+	_rs_hero_tex.custom_minimum_size = Vector2(44, 44)
+	_rs_hero_tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_rs_hero_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_rs_hero_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	shbox.add_child(_rs_hero_tex)
+
+	var mid_v := VBoxContainer.new()
+	mid_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mid_v.add_theme_constant_override("separation", 3)
+	_rs_headline_lbl = Label.new()
+	_rs_headline_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_rs_headline_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_rs_headline_lbl.add_theme_font_size_override("font_size", 11)
+	mid_v.add_child(_rs_headline_lbl)
+
+	_rs_subline_lbl = Label.new()
+	_rs_subline_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_rs_subline_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_rs_subline_lbl.add_theme_font_size_override("font_size", 10)
+	_rs_subline_lbl.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
+	mid_v.add_child(_rs_subline_lbl)
+
+	_rs_seed_lbl = Label.new()
+	_rs_seed_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_rs_seed_lbl.add_theme_font_size_override("font_size", 10)
+	_rs_seed_lbl.add_theme_color_override("font_color", UIPalette.TEXT_MANA)
+	mid_v.add_child(_rs_seed_lbl)
+	shbox.add_child(mid_v)
+
+	_rs_foe_tex = TextureRect.new()
+	_rs_foe_tex.custom_minimum_size = Vector2(44, 44)
+	_rs_foe_tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_rs_foe_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_rs_foe_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	shbox.add_child(_rs_foe_tex)
+
+	_run_summary_box.add_child(stage_box)
+
+	# 2. 2x2 Visual Stat Tiles
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	_rs_tile_labels.clear()
+	var tile_specs := [
+		{"icon": &"normal", "col": UIPalette.TEXT_PRIMARY},
+		{"icon": &"elite", "col": UIPalette.TEXT_HP},
+		{"icon": &"treasure", "col": UIPalette.TEXT_GOLD},
+		{"icon": &"prism", "col": UIPalette.TEXT_MANA},
+	]
+	for spec in tile_specs:
+		var tile := PanelContainer.new()
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		UIDesignSystem.style_recessed_box(tile, UIPalette.BORDER_IRON_DARK, 6, 5)
+		var th := HBoxContainer.new()
+		th.add_theme_constant_override("separation", 5)
+		var ic := TextureRect.new()
+		ic.custom_minimum_size = Vector2(18, 18)
+		ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.texture = UIDesignSystem.get_ui_icon(spec["icon"])
+		th.add_child(ic)
+		var lbl := Label.new()
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lbl.add_theme_font_size_override("font_size", 10)
+		lbl.add_theme_color_override("font_color", spec["col"])
+		th.add_child(lbl)
+		tile.add_child(th)
+		grid.add_child(tile)
+		_rs_tile_labels.append(lbl)
+	_run_summary_box.add_child(grid)
+
+	# 3. Secondary Quick Actions: Sanctuary + Menu
+	var act_row := HBoxContainer.new()
+	act_row.add_theme_constant_override("separation", 6)
+	_rs_sanctuary_btn = Button.new()
+	_rs_sanctuary_btn.name = "RunSummarySanctuaryBtn"
+	_rs_sanctuary_btn.custom_minimum_size = Vector2(0, 44)
+	_rs_sanctuary_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_rs_sanctuary_btn.text = "Sanctuary"
+	_rs_sanctuary_btn.icon = UIDesignSystem.get_ui_icon(&"upgrade")
+	UIDesignSystem.style_button(_rs_sanctuary_btn, &"stone")
+	UIDesignSystem.attach_press_feedback(_rs_sanctuary_btn)
+	_rs_sanctuary_btn.pressed.connect(func() -> void:
+		outcome_overlay.visible = false
+		open_hub()
+	)
+	act_row.add_child(_rs_sanctuary_btn)
+
+	_rs_menu_btn = Button.new()
+	_rs_menu_btn.name = "RunSummaryMenuBtn"
+	_rs_menu_btn.custom_minimum_size = Vector2(0, 44)
+	_rs_menu_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_rs_menu_btn.text = "Settings"
+	UIDesignSystem.style_button(_rs_menu_btn, &"stone")
+	UIDesignSystem.attach_press_feedback(_rs_menu_btn)
+	_rs_menu_btn.pressed.connect(func() -> void:
+		settings_menu_requested.emit()
+	)
+	act_row.add_child(_rs_menu_btn)
+	_run_summary_box.add_child(act_row)
+
+	host.add_child(_run_summary_box)
+	host.move_child(_run_summary_box, outcome_body_label.get_index() + 1)
+
+
+func _populate_run_summary_ui(is_victory: bool, summary: Dictionary, seed_display: String, relic_cnt: int) -> void:
+	_ensure_run_summary_view()
+	if _run_summary_box == null:
+		return
+	outcome_card.custom_minimum_size = Vector2(336, 348)
+	outcome_body_label.visible = false
+	_run_summary_box.visible = true
+
+	var cid := progression_controller.active_class_id if progression_controller != null else "ironclad"
+	var cdef := HeroClassData.get_class_def(cid)
+	var spath := String(cdef.get("sprite_path", ""))
+	var hero_tex: Texture2D = load(spath) as Texture2D if (not spath.is_empty() and ResourceLoader.exists(spath)) else null
+	if hero_tex == null and battle_arena != null and battle_arena.player_sprite != null:
+		hero_tex = battle_arena.player_sprite.texture
+	_rs_hero_tex.texture = hero_tex
+	_rs_hero_tex.modulate = Color.WHITE if is_victory else Color(0.68, 0.56, 0.62, 0.90)
+
+	if is_victory:
+		_rs_foe_tex.texture = UIDesignSystem.get_ui_icon(&"treasure")
+		_rs_foe_tex.modulate = Color.WHITE
+		_rs_headline_lbl.text = "HOUSE BROKEN!"
+		_rs_headline_lbl.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+		_rs_subline_lbl.text = "Conquered Floor %d!" % int(summary.get("floor_number", 3))
+	else:
+		var killer_name := String(summary.get("enemy_name", combat_controller.enemy_state.display_name if (combat_controller != null and combat_controller.enemy_state != null) else "Dungeon Foe"))
+		var foe_tex: Texture2D = battle_arena.enemy_sprite.texture if (battle_arena != null and battle_arena.enemy_sprite != null) else null
+		_rs_foe_tex.texture = foe_tex if foe_tex != null else UIDesignSystem.get_ui_icon(&"boss")
+		_rs_foe_tex.modulate = Color.WHITE
+		_rs_headline_lbl.text = "FALLEN ON FLOOR %d" % int(summary.get("floor_number", 1))
+		_rs_headline_lbl.add_theme_color_override("font_color", UIPalette.TEXT_HP)
+		_rs_subline_lbl.text = "Slain by %s (T%d)" % [killer_name, int(summary.get("turns", 1))]
+
+	_rs_seed_lbl.text = seed_display
+
+	var gold_end := int(summary.get("gold", combat_controller.player_state.gold if combat_controller.player_state != null else 0))
+	var shards_gained := int(summary.get("shards_earned", 0))
+	var shards_total := save_manager.soul_shards if save_manager != null else shards_gained
+	if _rs_tile_labels.size() >= 4:
+		_rs_tile_labels[0].text = "Best Hit: %d\nCrits: %d | JPs: %d" % [int(summary.get("best_hit", 0)), int(summary.get("crits", 0)), int(summary.get("jackpots", 0))]
+		_rs_tile_labels[1].text = "Rooms: %d\nSlain: %d" % [int(summary.get("encounters_cleared", 0)), int(summary.get("enemies_slain", 0))]
+		_rs_tile_labels[2].text = "Gold: %dG\nRelics: %d" % [gold_end, relic_cnt]
+		_rs_tile_labels[3].text = "+%d Shards\nTotal: %d" % [shards_gained, shards_total]
+
+	UIDesignSystem.style_button(restart_battle_button, &"primary")
+
+
 func _on_run_defeated(summary: Dictionary) -> void:
 	slot_machine_panel.set_combat_locked(true)
 	_sync_hud_and_arena()
 	slot_machine_panel.sfx_hooks.play_cue(&"battle_defeat")
 
-	outcome_card.add_theme_stylebox_override(
-		"panel",
-		UIPalette.make_pixel_box(UIPalette.BG_HUD, UIPalette.ACCENT_CRIMSON, 2, 0, 10, 10)
-	)
+	UIDesignSystem.style_card(outcome_card, UIPalette.ACCENT_CRIMSON, UIPalette.BG_HUD, 10, 10)
 	var is_daily := progression_controller != null and progression_controller.is_daily_run
 	var seed_val := progression_controller.run_seed if progression_controller != null else 0
 	_last_run_seed_code = "" if is_daily else (RunProgressionController.format_seed_code(seed_val) if seed_val != 0 else "")
@@ -1142,9 +1330,10 @@ func _on_run_defeated(summary: Dictionary) -> void:
 			save_manager.soul_shards if save_manager != null else 0,
 		]
 	)
+	_populate_run_summary_ui(false, summary, seed_display, relic_cnt)
 	choice_buttons_box.visible = false
 	restart_battle_button.visible = true
-	restart_battle_button.text = "Start New Run"
+	restart_battle_button.text = "NEW RUN"
 	_ensure_copy_seed_button()
 	if copy_seed_button != null:
 		copy_seed_button.text = "Copy Seed (%s)" % _last_run_seed_code
@@ -1181,9 +1370,10 @@ func _on_run_victory(summary: Dictionary) -> void:
 			save_manager.soul_shards if save_manager != null else 0,
 		]
 	)
+	_populate_run_summary_ui(true, summary, seed_display, relic_cnt)
 	choice_buttons_box.visible = false
 	restart_battle_button.visible = true
-	restart_battle_button.text = "Start New Run"
+	restart_battle_button.text = "NEW RUN"
 	_ensure_copy_seed_button()
 	if copy_seed_button != null:
 		copy_seed_button.text = "Copy Seed (%s)" % _last_run_seed_code

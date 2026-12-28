@@ -689,6 +689,18 @@ func cycle_colorblind_mode() -> int:
 
 
 func get_settings_state() -> Dictionary:
+	var run_line := ""
+	if progression_controller != null:
+		var cdef := HeroClassData.get_class_def(progression_controller.active_class_id)
+		var hero_n := String(cdef.get("title", "Hero"))
+		if progression_controller.is_daily_run and not progression_controller.daily_date_key.is_empty():
+			run_line = "%s | Daily %s" % [hero_n, progression_controller.daily_date_key]
+		else:
+			var mdef := SaveManager.get_mutator_def(progression_controller.active_mutator_id)
+			var mtitle := String(mdef.get("title", "None"))
+			var seed_part := (" | %s" % RunProgressionController.format_seed_code(progression_controller.run_seed)) if progression_controller.run_seed != 0 else ""
+			var mod_part := (" | %s" % mtitle) if progression_controller.active_mutator_id != "none" else ""
+			run_line = "%s | Heat %d%s%s" % [hero_n, progression_controller.heat_level, mod_part, seed_part]
 	return {
 		"music_muted": bgm_player.muted if bgm_player != null else false,
 		"sfx_muted": slot_machine_panel.sfx_hooks.muted if slot_machine_panel != null else false,
@@ -702,6 +714,7 @@ func get_settings_state() -> Dictionary:
 		"lever_on_left": save_manager.saved_lever_on_left if save_manager != null else false,
 		"colorblind_mode": UIPalette.colorblind_mode,
 		"has_run_save": save_manager.has_saved_run() if save_manager != null else false,
+		"run_summary_line": run_line,
 	}
 
 

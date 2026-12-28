@@ -84,13 +84,20 @@ func _run() -> void:
 		return
 	inst.confirm_dialog.close_dialog()
 
-	# Entry 3: Daily Run
+	# Entry 3: Daily Challenge card -> Start Daily
 	inst.main_menu.daily_run_requested.emit()
+	await process_frame
+	if not inst.daily_challenge_modal.visible:
+		printerr("FAIL: Daily button did not open DailyChallengeModal")
+		quit(1)
+		return
+	inst.daily_challenge_modal.start_button.pressed.emit()
 	if not inst.confirm_dialog.visible:
-		printerr("FAIL: Daily Run did not trigger ConfirmDialog when saved run exists")
+		printerr("FAIL: Start Daily did not trigger ConfirmDialog when saved run exists")
 		quit(1)
 		return
 	inst.confirm_dialog.close_dialog()
+	inst.daily_challenge_modal.close_modal()
 
 	# 1.4 Mutator locked to run across save/load & immune to menu changes mid-run
 	sm.selected_mutator_id = "none"

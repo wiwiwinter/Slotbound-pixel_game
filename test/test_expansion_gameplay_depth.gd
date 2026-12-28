@@ -97,12 +97,21 @@ func _test_classes_heat_daily_haptics_and_ui_bounds() -> void:
 	main_node.main_menu.heat_cycle_button.pressed.emit()
 	_assert_cond(bs.save_manager.selected_heat_level == 2, "HeatCycleButton must increment to Heat 2")
 
-	# Launch Daily Run as Stormcaller at Heat 2
+	# Launch Daily Run via DailyChallengeModal as Stormcaller (fair Heat 0 lock), then verify Heat 2 scaling via RunSetupModal
 	main_node.main_menu.daily_run_button.pressed.emit()
 	await process_frame
-	_assert_cond(bs.progression_controller.is_daily_run, "Daily button must launch a Daily Challenge run")
+	_assert_cond(main_node.daily_challenge_modal.visible, "Daily button must open DailyChallengeModal preview card")
+	main_node.daily_challenge_modal.start_button.pressed.emit()
+	await process_frame
+	_assert_cond(bs.progression_controller.is_daily_run, "Start Daily must launch a Daily Challenge run")
+	_assert_cond(bs.progression_controller.heat_level == 0, "Daily Challenge must lock Heat to 0 for fair comparison")
 	_assert_cond(bs.combat_controller.player_state.display_name == "Stormcaller", "Stormcaller class must apply hero name and kit")
 	_assert_cond(bs.slot_machine_panel.reroll_charges >= 3, "Stormcaller must start with 3 Reroll charges")
+	bs.save_manager.clear_active_run()
+	main_node.open_run_setup("stormcaller")
+	main_node.run_setup_modal.set_heat_level(2)
+	main_node.run_setup_modal.start_run_button.pressed.emit()
+	await process_frame
 	_assert_cond(bs.combat_controller.enemy_state.max_hp > 44, "Heat 2 must scale enemy Max HP above Floor 1 baseline")
 
 	# 2. Verify Wager button in SlotMachinePanel within 360x640 bounds

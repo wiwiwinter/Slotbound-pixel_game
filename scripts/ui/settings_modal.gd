@@ -43,6 +43,12 @@ var colorblind_btn: Button = null
 var export_backup_btn: Button = null
 var import_backup_btn: Button = null
 var replay_tutorial_btn: Button = null
+var resume_btn: Button = null
+var pause_top_box: VBoxContainer = null
+var run_info_label: Label = null
+var _tab_buttons: Array[Button] = []
+var _tab_pages: Array[VBoxContainer] = []
+var _active_tab: int = 0
 var _confirming_clear: bool = false
 
 
@@ -165,67 +171,125 @@ func _rebuild_clean_switch_layout() -> void:
 	for b in all_btns:
 		if b != null and b.get_parent() != null:
 			b.get_parent().remove_child(b)
-	for lbl in [audio_section_label, gameplay_section_label, save_section_label, status_label]:
-		if lbl != null and lbl.get_parent() != null:
-			lbl.get_parent().remove_child(lbl)
+	for lbl in [audio_section_label, gameplay_section_label, save_section_label]:
+		if lbl != null:
+			if lbl.get_parent() != null:
+				lbl.get_parent().remove_child(lbl)
+			lbl.queue_free()
+	if status_label != null and status_label.get_parent() != null:
+		status_label.get_parent().remove_child(status_label)
 	# Remove old uneven row containers.
 	for child in card_vbox.get_children():
 		if child != title_label:
 			card_vbox.remove_child(child)
 			child.queue_free()
 
-	var scroll := ScrollContainer.new()
-	scroll.name = "SettingsScroll"
-	scroll.custom_minimum_size = Vector2(296, 360)
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	UIDesignSystem.configure_touch_scroll(scroll)
-	var pad := MarginContainer.new()
-	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pad.add_theme_constant_override("margin_right", 14)
-	var list := VBoxContainer.new()
-	list.name = "SettingsList"
-	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list.add_theme_constant_override("separation", 5)
-	pad.add_child(list)
-	scroll.add_child(pad)
-	card_vbox.add_child(scroll)
+	# Pause top block (shown at top when paused in battle)
+	pause_top_box = VBoxContainer.new()
+	pause_top_box.name = "PauseTopBox"
+	pause_top_box.visible = false
+	pause_top_box.add_theme_constant_override("separation", 6)
 
-	# 1. Audio
-	audio_section_label.text = "Audio"
-	list.add_child(audio_section_label)
-	_add_switch_row(list, "Music", music_btn)
-	_add_switch_row(list, "Sound effects", sfx_btn)
-	_add_switch_row(list, "Master volume", master_vol_btn)
+	run_info_label = Label.new()
+	run_info_label.name = "RunInfoLabel"
+	run_info_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	run_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	run_info_label.add_theme_font_size_override("font_size", 10)
+	run_info_label.add_theme_color_override("font_color", UIPalette.TEXT_MANA)
+	pause_top_box.add_child(run_info_label)
 
-	# 2. Display
-	gameplay_section_label.text = "Display"
-	list.add_child(gameplay_section_label)
-	_add_switch_row(list, "Spin speed", speed_btn)
-	_add_switch_row(list, "Damage numbers", dmg_num_btn)
-	_add_switch_row(list, "Screen shake", shake_btn)
-	_add_switch_row(list, "Vibration", haptics_btn)
+	var pause_row := HBoxContainer.new()
+	pause_row.add_theme_constant_override("separation", 8)
+	resume_btn = Button.new()
+	resume_btn.name = "ResumeBattleBtn"
+	resume_btn.custom_minimum_size = Vector2(0, 44)
+	resume_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	resume_btn.text = "RESUME"
+	UIDesignSystem.style_button(resume_btn, &"primary")
+	UIDesignSystem.attach_press_feedback(resume_btn)
+	resume_btn.pressed.connect(close_modal)
+	pause_row.add_child(resume_btn)
+	if return_to_menu_btn != null:
+		return_to_menu_btn.custom_minimum_size = Vector2(0, 44)
+		return_to_menu_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		return_to_menu_btn.text = "SAVE & QUIT"
+		pause_row.add_child(return_to_menu_btn)
+	pause_top_box.add_child(pause_row)
+	card_vbox.add_child(pause_top_box)
 
-	# 3. Accessibility
-	var acc_hdr := Label.new()
-	acc_hdr.add_theme_font_size_override("font_size", 10)
-	acc_hdr.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
-	acc_hdr.text = "Accessibility"
-	list.add_child(acc_hdr)
-	_add_switch_row(list, "Reduced motion", reduced_motion_btn)
-	_add_switch_row(list, "Text size", text_size_btn)
-	_add_switch_row(list, "Lever side", lever_side_btn)
-	_add_switch_row(list, "Colorblind palette", colorblind_btn)
+	# 4 Category Tabs: Audio | Display | Access | Save
+	var tab_row := HBoxContainer.new()
+	tab_row.name = "SettingsTabsRow"
+	tab_row.add_theme_constant_override("separation", 4)
+	_tab_buttons.clear()
+	_tab_pages.clear()
+	var tab_names := ["Audio", "Display", "Access", "Save"]
+	for i in range(tab_names.size()):
+		var tb := Button.new()
+		tb.name = "SettingsTab%d" % i
+		tb.custom_minimum_size = Vector2(0, 44)
+		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tb.text = tab_names[i]
+		UIDesignSystem.style_button(tb, &"selected" if i == 0 else &"stone")
+		UIDesignSystem.attach_press_feedback(tb)
+		var idx := i
+		tb.pressed.connect(func() -> void:
+			HapticsHelper.tap()
+			select_tab(idx)
+		)
+		tab_row.add_child(tb)
+		_tab_buttons.append(tb)
+	card_vbox.add_child(tab_row)
 
-	# 4. Data
-	save_section_label.text = "Save Data"
-	list.add_child(save_section_label)
+	var pages_host := VBoxContainer.new()
+	pages_host.name = "SettingsPagesHost"
+	pages_host.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	pages_host.add_theme_constant_override("separation", 6)
+	card_vbox.add_child(pages_host)
+
+	# Tab 0: Audio
+	var audio_page := VBoxContainer.new()
+	audio_page.name = "AudioPage"
+	audio_page.add_theme_constant_override("separation", 6)
+	_add_switch_row(audio_page, "Music", music_btn)
+	_add_switch_row(audio_page, "Sound effects", sfx_btn)
+	_add_switch_row(audio_page, "Master volume", master_vol_btn)
+	pages_host.add_child(audio_page)
+	_tab_pages.append(audio_page)
+
+	# Tab 1: Display
+	var display_page := VBoxContainer.new()
+	display_page.name = "DisplayPage"
+	display_page.add_theme_constant_override("separation", 6)
+	_add_switch_row(display_page, "Spin speed", speed_btn)
+	_add_switch_row(display_page, "Damage numbers", dmg_num_btn)
+	_add_switch_row(display_page, "Screen shake", shake_btn)
+	_add_switch_row(display_page, "Vibration", haptics_btn)
+	pages_host.add_child(display_page)
+	_tab_pages.append(display_page)
+
+	# Tab 2: Accessibility
+	var access_page := VBoxContainer.new()
+	access_page.name = "AccessPage"
+	access_page.add_theme_constant_override("separation", 6)
+	_add_switch_row(access_page, "Reduced motion", reduced_motion_btn)
+	_add_switch_row(access_page, "Text size", text_size_btn)
+	_add_switch_row(access_page, "Lever side", lever_side_btn)
+	_add_switch_row(access_page, "Colorblind", colorblind_btn)
+	pages_host.add_child(access_page)
+	_tab_pages.append(access_page)
+
+	# Tab 3: Save Data
+	var save_page := VBoxContainer.new()
+	save_page.name = "SavePage"
+	save_page.add_theme_constant_override("separation", 6)
 	var backup_hint := Label.new()
 	backup_hint.name = "BackupScopeHint"
 	backup_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	backup_hint.add_theme_font_size_override("font_size", 10)
 	backup_hint.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
 	backup_hint.text = "Includes Shards, unlocks and settings. Does not include the current run."
-	list.add_child(backup_hint)
+	save_page.add_child(backup_hint)
 	var data_row := HBoxContainer.new()
 	data_row.add_theme_constant_override("separation", 6)
 	for db in [export_backup_btn, import_backup_btn]:
@@ -233,26 +297,37 @@ func _rebuild_clean_switch_layout() -> void:
 			db.custom_minimum_size = Vector2(0, 44)
 			db.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			data_row.add_child(db)
-	list.add_child(data_row)
+	save_page.add_child(data_row)
 	if replay_tutorial_btn != null:
 		replay_tutorial_btn.custom_minimum_size = Vector2(0, 44)
 		replay_tutorial_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		list.add_child(replay_tutorial_btn)
-	if return_to_menu_btn != null:
-		return_to_menu_btn.custom_minimum_size = Vector2(0, 44)
-		return_to_menu_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		list.add_child(return_to_menu_btn)
+		save_page.add_child(replay_tutorial_btn)
+	var save_spacer := Control.new()
+	save_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	save_page.add_child(save_spacer)
 	if clear_save_btn != null:
 		clear_save_btn.custom_minimum_size = Vector2(0, 44)
 		clear_save_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		list.add_child(clear_save_btn)
+		save_page.add_child(clear_save_btn)
+	pages_host.add_child(save_page)
+	_tab_pages.append(save_page)
 
 	if status_label != null:
 		card_vbox.add_child(status_label)
 	if close_btn != null:
 		close_btn.custom_minimum_size = Vector2(0, 44)
 		close_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		close_btn.text = "Close" if OS.has_feature("mobile") else "Close (Esc)"
 		card_vbox.add_child(close_btn)
+	select_tab(0)
+
+
+func select_tab(tab_idx: int) -> void:
+	_active_tab = clampi(tab_idx, 0, maxi(0, _tab_pages.size() - 1))
+	for i in range(_tab_pages.size()):
+		_tab_pages[i].visible = (i == _active_tab)
+	for i in range(_tab_buttons.size()):
+		UIDesignSystem.style_button(_tab_buttons[i], &"selected" if i == _active_tab else &"stone")
 
 
 func _add_switch_row(parent_vbox: VBoxContainer, caption: String, btn: Button) -> void:
@@ -303,14 +378,26 @@ func _apply_styles() -> void:
 func open_modal(show_return_to_menu: bool, state: Dictionary) -> void:
 	_confirming_clear = false
 	clear_save_btn.text = "Clear Active Run Save"
+	if pause_top_box != null:
+		pause_top_box.visible = show_return_to_menu
 	return_to_menu_btn.visible = show_return_to_menu
+	if close_btn != null:
+		close_btn.visible = not show_return_to_menu
+	if run_info_label != null:
+		var rline := String(state.get("run_summary_line", ""))
+		run_info_label.text = rline
+		run_info_label.visible = show_return_to_menu and not rline.is_empty()
 	title_label.text = "Pause & Settings" if show_return_to_menu else "Settings"
 	status_label.text = "All preferences save automatically."
 	status_label.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
 	sync_labels(state)
+	select_tab(0)
 	visible = true
 	UIMotion.pop_in(card_panel)
-	music_btn.grab_focus()
+	if show_return_to_menu and resume_btn != null:
+		resume_btn.grab_focus()
+	else:
+		music_btn.grab_focus()
 
 
 func close_modal() -> void:

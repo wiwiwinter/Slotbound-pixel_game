@@ -11,6 +11,7 @@ var _settings_opened_from_menu: bool = false
 var _transition_curtain: ColorRect = null
 var _transition_tween: Tween = null
 var run_setup_modal: RunSetupModal = null
+var daily_challenge_modal: DailyChallengeModal = null
 var confirm_dialog: ConfirmDialog = null
 
 
@@ -21,6 +22,9 @@ func _ready() -> void:
 	run_setup_modal = RunSetupModal.new()
 	run_setup_modal.name = "RunSetupModal"
 	add_child(run_setup_modal)
+	daily_challenge_modal = DailyChallengeModal.new()
+	daily_challenge_modal.name = "DailyChallengeModal"
+	add_child(daily_challenge_modal)
 	confirm_dialog = ConfirmDialog.new()
 	confirm_dialog.name = "ConfirmDialog"
 	add_child(confirm_dialog)
@@ -74,6 +78,9 @@ func _connect_menu_and_settings() -> void:
 	run_setup_modal.back_requested.connect(func() -> void: open_character_select())
 	run_setup_modal.start_run_requested.connect(_on_run_setup_start_requested)
 
+	daily_challenge_modal.back_requested.connect(func() -> void: open_main_menu())
+	daily_challenge_modal.start_daily_requested.connect(func() -> void: _start_guarded(_start_daily_run_now))
+
 
 func _build_transition_curtain() -> void:
 	_transition_curtain = ColorRect.new()
@@ -100,11 +107,23 @@ func open_main_menu() -> void:
 	character_select_modal.visible = false
 	if run_setup_modal != null:
 		run_setup_modal.visible = false
+	if daily_challenge_modal != null:
+		daily_challenge_modal.visible = false
 	if battle_screen != null:
 		battle_screen.hide_tutorial_overlay()
 		if battle_screen.bgm_player != null:
 			battle_screen.bgm_player.set_intensity(&"menu")
 	main_menu.open_menu(battle_screen.save_manager)
+
+
+func open_daily_challenge() -> void:
+	main_menu.close_menu()
+	daily_challenge_modal.open_modal(battle_screen.save_manager)
+	if battle_screen.modal_stack != null:
+		battle_screen.modal_stack.push(daily_challenge_modal, func() -> void:
+			daily_challenge_modal.close_modal()
+			open_main_menu()
+		)
 
 
 func open_character_select() -> void:
@@ -236,14 +255,22 @@ func _on_mutator_cycle_requested() -> void:
 
 
 func _on_daily_run_requested() -> void:
-	_start_guarded(_start_daily_run_now)
+	open_daily_challenge()
 
 
 func _start_daily_run_now() -> void:
+	if daily_challenge_modal != null:
+		daily_challenge_modal.close_modal()
 	var d := Time.get_date_dict_from_system(true)  # UTC so all time zones share one Daily seed
 	var daily_seed := int(d.get("year", 2026)) * 10000 + int(d.get("month", 1)) * 100 + int(d.get("day", 1))
 	var date_key := "%04d-%02d-%02d" % [int(d.get("year", 2026)), int(d.get("month", 1)), int(d.get("day", 1))]
 	var mod := SaveManager.get_daily_modifier_for_seed(daily_seed)
+	var sm := battle_screen.save_manager
+	var saved_heat := sm.selected_heat_level
+	var saved_mut := sm.selected_mutator_id
+	# Fair Daily comparison: lock Heat to 0 and Challenge to None without overwriting player preferences.
+	sm.selected_heat_level = 0
+	sm.selected_mutator_id = "none"
 	battle_screen.progression_controller.is_daily_run = true
 	battle_screen.progression_controller.daily_date_key = date_key
 	battle_screen.progression_controller.daily_streak_credited = false
@@ -258,6 +285,8 @@ func _start_daily_run_now() -> void:
 		battle_screen.slot_machine_panel.probability_config,
 		false
 	)
+	sm.selected_heat_level = saved_heat
+	sm.selected_mutator_id = saved_mut
 	var p := battle_screen.combat_controller.player_state
 	var cfg := battle_screen.slot_machine_panel.probability_config
 	match String(mod["id"]):
@@ -515,6 +544,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif run_setup_modal != null and run_setup_modal.visible:
 			run_setup_modal.close_modal()
 			open_character_select()
+			get_viewport().set_input_as_handled()
+		elif daily_challenge_modal != null and daily_challenge_modal.visible:
+			daily_challenge_modal.close_modal()
+			open_main_menu()
 			get_viewport().set_input_as_handled()
 		elif settings_modal.visible:
 			settings_modal.close_modal()

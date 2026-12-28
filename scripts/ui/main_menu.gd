@@ -71,8 +71,16 @@ class _TitleTorchFlicker extends Control:
 		var flick := 0.78 + 0.22 * sin(_t * 9.5) * cos(_t * 4.3)
 		var ly := floorf(h * 0.42)
 		for tx: float in [13.0, w - 13.0]:
-			draw_circle(Vector2(tx, ly), 22.0 * flick, Color(1.0, 0.56, 0.16, 0.14 * flick))
-			draw_circle(Vector2(tx, ly), 11.0 * flick, Color(1.0, 0.80, 0.30, 0.22 * flick))
+			var cx := floorf(tx)
+			var r_out := floorf(18.0 * flick)
+			var r_in := floorf(9.0 * flick)
+			var outer_c := Color(1.0, 0.56, 0.16, 0.14 * flick)
+			var inner_c := Color(1.0, 0.80, 0.30, 0.22 * flick)
+			# Stepped pixel-art torch glow (zero smooth draw_circle)
+			draw_rect(Rect2(cx - r_out, ly - r_out * 0.65, r_out * 2.0, r_out * 1.3), outer_c, true)
+			draw_rect(Rect2(cx - r_out * 0.65, ly - r_out, r_out * 1.3, r_out * 2.0), outer_c, true)
+			draw_rect(Rect2(cx - r_in, ly - r_in * 0.65, r_in * 2.0, r_in * 1.3), inner_c, true)
+			draw_rect(Rect2(cx - r_in * 0.65, ly - r_in, r_in * 1.3, r_in * 2.0), inner_c, true)
 			if not UIMotion.reduced_motion:
 				var sp_y: float = ly - 8.0 - fmod(_t * 14.0 + tx * 0.1, 18.0)
 				var sp_x: float = tx + (2.0 if int(floorf(_t * 5.0 + tx)) % 2 == 0 else -2.0)

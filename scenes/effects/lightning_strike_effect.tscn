@@ -10,12 +10,14 @@ script = ExtResource("1_script")
 
 [node name="MainBolt" type="Line2D" parent="."]
 unique_name_in_owner = true
+visible = false
 width = 5.0
 default_color = Color(0.32, 0.74, 1, 0.95)
 joint_mode = 1
 
 [node name="CoreBolt" type="Line2D" parent="."]
 unique_name_in_owner = true
+visible = false
 width = 2.0
 default_color = Color(0.92, 0.99, 1, 1)
 joint_mode = 1

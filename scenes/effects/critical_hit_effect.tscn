@@ -10,6 +10,7 @@ script = ExtResource("1_script")
 
 [node name="BurstPoly" type="Polygon2D" parent="."]
 unique_name_in_owner = true
+visible = false
 color = Color(1, 0.86, 0.36, 0.85)
 polygon = PackedVector2Array(0, -24, 6, -8, 22, -12, 10, 0, 22, 12, 6, 8, 0, 24, -6, 8, -22, 12, -10, 0, -22, -12, -6, -8)
 

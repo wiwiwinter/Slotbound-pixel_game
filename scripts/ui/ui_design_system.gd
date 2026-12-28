@@ -143,13 +143,13 @@ static func make_3d_pixel_box(
 	box.border_width_right = 2
 	box.border_width_top = 2
 	box.border_width_bottom = 2 if pressed else 4
-	box.set_corner_radius_all(2)
+	box.set_corner_radius_all(0)
 	box.content_margin_left = pad_h
 	box.content_margin_right = pad_h
 	box.content_margin_top = pad_v + (2 if pressed else 0)
 	box.content_margin_bottom = maxi(2, pad_v - (1 if pressed else 0))
-	box.shadow_color = Color(0.03, 0.02, 0.05, 0.65)
-	box.shadow_size = 0 if pressed else 2
+	box.shadow_color = Color(0.03, 0.02, 0.05, 0.72)
+	box.shadow_size = 0
 	box.shadow_offset = Vector2(0, 0 if pressed else 2)
 	box.anti_aliasing = false
 	return box

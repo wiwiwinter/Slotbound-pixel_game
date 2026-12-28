@@ -544,6 +544,172 @@ def gen_sanctuary_rest() -> None:
     save_2x(img, OUT_DIR / "sanctuary_rest_bg.png", (348, 180))
 
 
+def gen_treasure_shop() -> None:
+    # Base 174x90 -> 348x180
+    w, h = 174, 90
+    img = Image.new("RGB", (w, h))
+    px = img.load()
+    rng = random.Random(606)
+
+    # 1. Grained dark-oak tavern wall planks
+    dither_band(img, 0, 58, [
+        hex_rgb("#1E1512"),
+        hex_rgb("#2B1E18"),
+        hex_rgb("#241813"),
+    ])
+    for y in range(0, 58, 7):
+        rect(img, 0, y, w, 1, hex_rgb("#140D0B"))
+        rect(img, 0, y + 1, w, 1, hex_rgb("#38271F"))
+        for _ in range(6):
+            gx = rng.randint(4, w - 12)
+            rect(img, gx, y + 3, rng.randint(4, 10), 1, hex_rgb("#1B120F"))
+
+    # 2. Wooden display shelves with pixel potion bottles & gold chalices in center
+    for sy in [24, 40]:
+        rect(img, 58, sy, 58, 3, hex_rgb("#4A3224"))
+        rect(img, 58, sy, 58, 1, hex_rgb("#6E4B35"))
+        rect(img, 58, sy + 3, 58, 1, hex_rgb("#140D0B"))
+    # Colorful pixel potion flasks on top shelf
+    for px_x, pcol, phi in [(64, "#D93848", "#FF8A95"), (74, "#3AA6E8", "#9EE4FF"), (84, "#4CC96E", "#A8FFBC"), (96, "#9B5DE5", "#DFB8FF"), (106, "#F5B942", "#FFF0A6")]:
+        rect(img, px_x, 18, 5, 6, hex_rgb(pcol))
+        rect(img, px_x + 1, 16, 3, 2, hex_rgb("#A89888"))
+        px[px_x + 1, 19] = hex_rgb(phi)
+        px[px_x + 1, 20] = hex_rgb(phi)
+    # Gold goblets & coin stacks on lower shelf
+    for gx in [66, 82, 98]:
+        rect(img, gx, 35, 6, 5, hex_rgb("#C98E2E"))
+        rect(img, gx + 1, 34, 4, 2, hex_rgb("#F5C44C"))
+        px[gx + 2, 35] = hex_rgb("#FFF8C4")
+
+    # 3. Gold-trimmed emerald merchant banners on left & right
+    for bx in [14, 138]:
+        rect(img, bx - 2, 5, 26, 2, hex_rgb("#C98E2E"))
+        rect(img, bx - 2, 5, 26, 1, hex_rgb("#FFE07D"))
+        rect(img, bx, 7, 22, 34, hex_rgb("#1E5942"))
+        rect(img, bx + 2, 7, 18, 34, hex_rgb("#267354"))
+        rect(img, bx, 7, 2, 34, hex_rgb("#E3AD42"))
+        rect(img, bx + 20, 7, 2, 34, hex_rgb("#E3AD42"))
+        # Pointed banner bottom
+        for dy in range(7):
+            span = max(2, 22 - dy * 3)
+            rect(img, bx + (22 - span) // 2, 41 + dy, span, 1, hex_rgb("#1E5942"))
+        # Gold diamond crest on banner
+        cx, cy = bx + 11, 22
+        rect(img, cx - 1, cy - 4, 2, 8, hex_rgb("#F5C44C"))
+        rect(img, cx - 3, cy - 2, 6, 4, hex_rgb("#F5C44C"))
+        rect(img, cx - 1, cy - 1, 2, 2, hex_rgb("#FFF3B0"))
+
+    # 4. Twin hanging iron lanterns with warm Bayer-dithered amber light
+    for lx in [48, 126]:
+        rect(img, lx, 0, 2, 16, hex_rgb("#3A323D"))
+        rect(img, lx - 3, 16, 8, 2, hex_rgb("#594C5E"))
+        dither_radial_glow(img, lx + 1, 23, 20, hex_rgb("#F5A623"), 0.62, 58)
+        rect(img, lx - 3, 18, 8, 9, hex_rgb("#F59E2D"))
+        rect(img, lx - 2, 19, 6, 7, hex_rgb("#FFD966"))
+        rect(img, lx - 1, 20, 4, 4, hex_rgb("#FFF8D6"))
+        rect(img, lx - 3, 27, 8, 2, hex_rgb("#3A323D"))
+
+    # 5. Beveled timber shop counter across foreground
+    rect(img, 0, 58, w, 2, hex_rgb("#7A5438"))
+    rect(img, 0, 60, w, 2, hex_rgb("#543826"))
+    rect(img, 0, 62, w, 1, hex_rgb("#140D0B"))
+    dither_band(img, 63, 90, [
+        hex_rgb("#3D2A20"),
+        hex_rgb("#2E1F18"),
+        hex_rgb("#211611"),
+    ])
+    for x in range(0, w, 14):
+        rect(img, x, 63, 1, 27, hex_rgb("#170F0C"))
+        rect(img, x + 1, 63, 1, 27, hex_rgb("#4D3528"))
+
+    save_2x(img, OUT_DIR / "treasure_shop_bg.png", (348, 180))
+
+
+def gen_title_gate() -> None:
+    # Base 155x56 -> 310x112
+    w, h = 155, 56
+    img = Image.new("RGB", (w, h))
+    px = img.load()
+    rng = random.Random(707)
+
+    # 1. Bayer-dithered midnight gothic sky + pixel stars + crescent moon
+    dither_band(img, 0, 42, [
+        hex_rgb("#090717"),
+        hex_rgb("#140F2B"),
+        hex_rgb("#241942"),
+    ])
+    for _ in range(28):
+        sx = rng.randint(18, w - 19)
+        sy = rng.randint(3, 30)
+        px[sx, sy] = rng.choice([hex_rgb("#FFF4C8"), hex_rgb("#B8C8FF"), hex_rgb("#8C7CC4")])
+    # Crisp pixel crescent moon top-right
+    mx, my = 122, 11
+    for dy in range(-4, 5):
+        for dx in range(-4, 5):
+            if dx * dx + dy * dy <= 16 and (dx - 2) ** 2 + (dy + 1) ** 2 > 11:
+                px[mx + dx, my + dy] = hex_rgb("#FFF2B8")
+
+    # 2. Distant dark-fantasy castle silhouette
+    c_col = hex_rgb("#161126")
+    c_hi = hex_rgb("#282042")
+    for cx, cy, cw in [(56, 26, 8), (64, 20, 10), (74, 15, 7), (81, 22, 11), (92, 27, 8)]:
+        rect(img, cx, cy, cw, 42 - cy, c_col)
+        rect(img, cx, cy, 1, 42 - cy, c_hi)
+        # Spire tip
+        rect(img, cx + cw // 2 - 1, cy - 3, 2, 3, c_col)
+        px[cx + cw // 2, cy - 4] = c_hi
+
+    # 3. Stone brick gate pillars on left & right + lintel arch
+    for sx in [0, w - 16]:
+        rect(img, sx, 0, 16, 42, hex_rgb("#261F36"))
+        for row_i, y in enumerate(range(0, 42, 6)):
+            rect(img, sx, y, 16, 1, hex_rgb("#120E1D"))
+            off = 4 if (row_i % 2 == 1) else 0
+            rect(img, sx + off + 6, y, 1, 6, hex_rgb("#120E1D"))
+            rect(img, sx + 1, y + 1, 5, 1, hex_rgb("#3C3254"))
+    rect(img, 0, 0, w, 4, hex_rgb("#2E2640"))
+    rect(img, 0, 4, w, 1, hex_rgb("#120E1D"))
+
+    # Twin wall torches with stepped Bayer-dithered amber firelight (zero smooth circles)
+    for tx in [8, w - 9]:
+        dither_radial_glow(img, tx, 22, 14, hex_rgb("#F58A2C"), 0.65, 42)
+        rect(img, tx - 1, 24, 3, 7, hex_rgb("#3B314A"))
+        rect(img, tx - 2, 23, 5, 2, hex_rgb("#6E5F82"))
+        rect(img, tx - 2, 19, 5, 4, hex_rgb("#F25F29"))
+        rect(img, tx - 1, 17, 3, 5, hex_rgb("#FFB833"))
+        rect(img, tx, 18, 1, 3, hex_rgb("#FFF5C0"))
+
+    # 4. Stone dais floor + hero/boss pedestals
+    dither_band(img, 42, 56, [
+        hex_rgb("#2C243D"),
+        hex_rgb("#201A2E"),
+        hex_rgb("#161221"),
+    ])
+    rect(img, 0, 42, w, 1, hex_rgb("#5A4D73"))
+    for x in range(0, w, 14):
+        rect(img, x, 43, 1, 13, hex_rgb("#120E1C"))
+    # Three small pixel plinths for Hero, Skull, Boss preview sprites
+    for px_x, pw, hi in [(36, 20, "#6E608A"), (68, 18, "#E3AD42"), (98, 20, "#6E608A")]:
+        rect(img, px_x, 45, pw, 6, hex_rgb("#3A304F"))
+        rect(img, px_x, 45, pw, 1, hex_rgb(hi))
+        rect(img, px_x, 51, pw, 1, hex_rgb("#120E1C"))
+
+    save_2x(img, Path("assets/sprites/ui/frames/title_gate_bg.png"), (310, 112))
+
+
+def pixel_quantize_main_menu_banner() -> None:
+    path = OUT_DIR / "main_menu_banner_bg.png"
+    if not path.exists():
+        return
+    src = Image.open(path).convert("RGB")
+    target_w, target_h = src.size  # 640x360
+    # Downsample to crisp 160x90 16-bit pixel grid, quantize to 48 colors with dithering, upscale 4x nearest
+    small = src.resize((target_w // 4, target_h // 4), Image.Resampling.BILINEAR)
+    quant = small.quantize(colors=48, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.FLOYDSTEINBERG).convert("RGB")
+    pixelated = quant.resize((target_w, target_h), Image.Resampling.NEAREST)
+    pixelated.save(path, "PNG")
+
+
 if __name__ == "__main__":
     gen_canyon()
     gen_crypt()
@@ -551,4 +717,7 @@ if __name__ == "__main__":
     gen_abyssal()
     gen_boss_throne()
     gen_sanctuary_rest()
-    print("Generated 6 rich 16-bit pixel-art arena backgrounds.")
+    gen_treasure_shop()
+    gen_title_gate()
+    pixel_quantize_main_menu_banner()
+    print("Generated 8 rich 16-bit pixel-art backgrounds + pixel-quantized main_menu_banner_bg.png.")

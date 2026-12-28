@@ -533,23 +533,24 @@ class _CellArtOverlay extends Control:
 		var h := size.y
 		if w < 10.0 or h < 10.0:
 			return
-		# Distinct non-color-only corner shapes for Skull (notched danger brackets) and Wild (4-point diamonds)
+		# Distinct non-color-only corner shapes for Skull (pixel brackets) and Wild (pixel 4-point diamonds)
 		if _symbol_id == &"skull":
 			var sc := Color("#4D1A20", 0.90)
-			draw_line(Vector2(2, 2), Vector2(7, 2), sc, 2.0)
-			draw_line(Vector2(2, 2), Vector2(2, 7), sc, 2.0)
-			draw_line(Vector2(w - 2, 2), Vector2(w - 7, 2), sc, 2.0)
-			draw_line(Vector2(w - 2, 2), Vector2(w - 2, 7), sc, 2.0)
-			draw_line(Vector2(2, h - 2), Vector2(7, h - 2), sc, 2.0)
-			draw_line(Vector2(2, h - 2), Vector2(2, h - 7), sc, 2.0)
-			draw_line(Vector2(w - 2, h - 2), Vector2(w - 7, h - 2), sc, 2.0)
-			draw_line(Vector2(w - 2, h - 2), Vector2(w - 2, h - 7), sc, 2.0)
+			var wi := floorf(w)
+			var hi := floorf(h)
+			draw_rect(Rect2(2, 2, 6, 2), sc, true)
+			draw_rect(Rect2(2, 2, 2, 6), sc, true)
+			draw_rect(Rect2(wi - 8, 2, 6, 2), sc, true)
+			draw_rect(Rect2(wi - 4, 2, 2, 6), sc, true)
+			draw_rect(Rect2(2, hi - 4, 6, 2), sc, true)
+			draw_rect(Rect2(2, hi - 8, 2, 6), sc, true)
+			draw_rect(Rect2(wi - 8, hi - 4, 6, 2), sc, true)
+			draw_rect(Rect2(wi - 4, hi - 8, 2, 6), sc, true)
 		elif _symbol_id == &"wild":
 			var wc := Color("#F2C45A", 0.95)
-			for pt in [Vector2(4, 4), Vector2(w - 4, 4), Vector2(4, h - 4), Vector2(w - 4, h - 4)]:
-				draw_colored_polygon(PackedVector2Array([
-					pt + Vector2(0, -3), pt + Vector2(3, 0), pt + Vector2(0, 3), pt + Vector2(-3, 0)
-				]), wc)
+			for pt in [Vector2(4, 4), Vector2(floorf(w) - 4, 4), Vector2(4, floorf(h) - 4), Vector2(floorf(w) - 4, floorf(h) - 4)]:
+				draw_rect(Rect2(pt.x - 1, pt.y - 3, 2, 6), wc, true)
+				draw_rect(Rect2(pt.x - 3, pt.y - 1, 6, 2), wc, true)
 
 		# 3-frame pixel hazard overlays (Burn flames, Frost icicles, Curse glyphs)
 		if _hazard_kind.is_empty():
@@ -557,16 +558,22 @@ class _CellArtOverlay extends Control:
 		var f := 0 if UIMotion.reduced_motion else _frame_idx
 		match _hazard_kind:
 			&"burn":
-				var dy := float(f) * 1.5
+				var dy := floorf(float(f) * 2.0)
 				draw_rect(Rect2(Vector2(3, h - 7 - dy), Vector2(3, 4)), Color("#F27248", 0.92), true)
 				draw_rect(Rect2(Vector2(w - 6, h - 6 - (2.0 - dy)), Vector2(3, 4)), Color("#FFD98A", 0.90), true)
-				draw_rect(Rect2(Vector2(w * 0.5 - 1.5, h - 5 - dy * 0.5), Vector2(3, 3)), Color("#D64242", 0.85), true)
+				draw_rect(Rect2(Vector2(floorf(w * 0.5) - 1, h - 5 - floorf(dy * 0.5)), Vector2(3, 3)), Color("#D64242", 0.85), true)
 			&"frost":
 				var ic := Color("#84E0FF", 0.92)
-				draw_colored_polygon(PackedVector2Array([Vector2(2, 2), Vector2(8, 2), Vector2(2, 8)]), ic)
-				draw_colored_polygon(PackedVector2Array([Vector2(w - 2, 2), Vector2(w - 8, 2), Vector2(w - 2, 8)]), ic)
+				var wi := floorf(w)
+				# Stepped pixel frost corner icicles (zero vector triangles)
+				draw_rect(Rect2(2, 2, 6, 2), ic, true)
+				draw_rect(Rect2(2, 4, 4, 2), ic, true)
+				draw_rect(Rect2(2, 6, 2, 2), ic, true)
+				draw_rect(Rect2(wi - 8, 2, 6, 2), ic, true)
+				draw_rect(Rect2(wi - 6, 4, 4, 2), ic, true)
+				draw_rect(Rect2(wi - 4, 6, 2, 2), ic, true)
 				if f == 1:
-					draw_rect(Rect2(Vector2(w - 7, h - 7), Vector2(3, 3)), Color("#D6F6FF", 0.85), true)
+					draw_rect(Rect2(Vector2(wi - 7, floorf(h) - 7), Vector2(3, 3)), Color("#D6F6FF", 0.85), true)
 			&"curse":
 				var cc := Color("#9E56E0", 0.90)
 				var pulse := 1.0 if f == 1 else 0.0

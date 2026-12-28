@@ -149,7 +149,7 @@ static func make_pixel_box(
 	box.bg_color = bg
 	box.border_color = border_color
 	box.set_border_width_all(border_px)
-	box.set_corner_radius_all(radius_px)
+	box.set_corner_radius_all(0)
 	box.content_margin_left = pad_h
 	box.content_margin_right = pad_h
 	box.content_margin_top = pad_v

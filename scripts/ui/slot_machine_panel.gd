@@ -669,7 +669,7 @@ func update_ultimate_button(charge: int, max_charge: int, class_id: String = "ir
 		"paladin": "Divine Light: Heal +20 HP, Cleanse 3, +10 Block",
 		"warlock": "Soul Detonate: Heavy piercing shadow dmg per status + 6 HP drain",
 	}
-	ultimate_button.tooltip_text = "Class Ultimate (%d/%d) - %s" % [charge, max_charge, String(ult_tips.get(class_id, "Class Limit Break"))]
+	ultimate_button.tooltip_text = "Class Ultimate (%d/%d)\n%s" % [charge, max_charge, String(ult_tips.get(class_id, "Class Limit Break"))]
 
 
 func apply_cabinet_skin(skin_id: String) -> void:

@@ -73,6 +73,8 @@ var _rs_seed_lbl: Label = null
 var _rs_tile_labels: Array[Label] = []
 var _rs_sanctuary_btn: Button = null
 var _rs_menu_btn: Button = null
+var _reopen_outcome_after_hub: bool = false
+var _last_run_shards_gained: int = 0
 var consumable_confirm_use_button: Button = null
 var consumable_confirm_cancel_button: Button = null
 var bestiary_scroll: ScrollContainer = null
@@ -517,6 +519,13 @@ func open_hub() -> void:
 
 func _on_hub_closed() -> void:
 	_sync_hud_and_arena()
+	if _reopen_outcome_after_hub:
+		_reopen_outcome_after_hub = false
+		if _rs_tile_labels.size() >= 4 and save_manager != null:
+			_rs_tile_labels[3].text = "+%d Shards\nTotal: %d" % [_last_run_shards_gained, save_manager.soul_shards]
+		outcome_overlay.visible = true
+		restart_battle_button.grab_focus()
+		return
 	top_hud.guide_button.grab_focus()
 
 
@@ -1233,6 +1242,7 @@ func _ensure_run_summary_view() -> void:
 	UIDesignSystem.style_button(_rs_sanctuary_btn, &"stone")
 	UIDesignSystem.attach_press_feedback(_rs_sanctuary_btn)
 	_rs_sanctuary_btn.pressed.connect(func() -> void:
+		_reopen_outcome_after_hub = true
 		outcome_overlay.visible = false
 		open_hub()
 	)
@@ -1291,6 +1301,7 @@ func _populate_run_summary_ui(is_victory: bool, summary: Dictionary, seed_displa
 
 	var gold_end := int(summary.get("gold", combat_controller.player_state.gold if combat_controller.player_state != null else 0))
 	var shards_gained := int(summary.get("shards_earned", 0))
+	_last_run_shards_gained = shards_gained
 	var shards_total := save_manager.soul_shards if save_manager != null else shards_gained
 	if _rs_tile_labels.size() >= 4:
 		_rs_tile_labels[0].text = "Best Hit: %d\nCrits: %d | JPs: %d" % [int(summary.get("best_hit", 0)), int(summary.get("crits", 0)), int(summary.get("jackpots", 0))]

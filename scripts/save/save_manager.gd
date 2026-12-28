@@ -1341,7 +1341,7 @@ func apply_active_run(
 		pc.run_seed = 0
 	var class_def: Dictionary = HeroClassData.get_class_def(pc.active_class_id)
 	player.hero_class_id = pc.active_class_id
-	player.display_name = String(class_def.get("name", "Ironclad"))
+	player.display_name = String(class_def.get("title", "Ironclad"))
 
 	# Restore dungeon floor/stage, map, and exact saved encounter/step
 	pc.floor_number = maxi(1, int(data.get("floor_number", 1)))

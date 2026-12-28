@@ -160,6 +160,32 @@ func _run() -> void:
 		quit(1)
 		return
 
+	# 1.7 Defeat -> Sanctuary -> Close must reopen Defeat summary (no dead-screen softlock)
+	bs._on_run_defeated({"floor_number": 1, "stage_index": 2, "stages_per_floor": 8, "turns": 3, "encounters_cleared": 1, "shards_earned": 4})
+	bs._rs_sanctuary_btn.pressed.emit()
+	await process_frame
+	if not bs.hub_modal.visible or bs.outcome_overlay.visible:
+		printerr("FAIL: Sanctuary button from Defeat did not open HubModal")
+		quit(1)
+		return
+	bs.hub_modal.close_hub()
+	await process_frame
+	if not bs.outcome_overlay.visible:
+		printerr("FAIL: Closing Sanctuary opened from Defeat did not restore outcome_overlay")
+		quit(1)
+		return
+
+	# 1.8 Resuming a non-Ironclad save restores the class title (not 'Ironclad')
+	pc.active_class_id = "stormcaller"
+	sm.save_active_run(pc, bs.combat_controller.player_state, bs.inventory_manager, bs.relic_manager, bs.shop_manager, bs.slot_machine_panel.probability_config)
+	var loaded_sc := sm.load_active_run_data()
+	var p_sc := CombatantState.new(bs.combat_controller.player_stats)
+	sm.apply_active_run(loaded_sc, pc, p_sc, bs.inventory_manager, bs.relic_manager, bs.shop_manager, bs.slot_machine_panel.probability_config)
+	if p_sc.display_name != "Stormcaller":
+		printerr("FAIL: apply_active_run did not restore Stormcaller display_name (got '%s')" % p_sc.display_name)
+		quit(1)
+		return
+
 	sm.clear_active_run()
 	print("PASS: Phase 1 data-safety invariants verified (overwrite gate, strict seed, daily label, mutator lock, clean restart, backup wording).")
 	quit(0)

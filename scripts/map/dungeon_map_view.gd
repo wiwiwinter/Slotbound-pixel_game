@@ -44,12 +44,12 @@ var _legend_row: Control = null
 
 
 func _ready() -> void:
-	UIDesignSystem.style_card(map_card, UIPalette.FOCUS_GOLD, UIPalette.BG_HUD, 10, 8)
-	floor_title_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+	UIDesignSystem.style_cabinet_panel(map_card, 10, 8)
+	floor_title_label.add_theme_color_override("font_color", Color("#FFD966"))
 	floor_title_label.clip_text = true
 	floor_title_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	legend_label.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
-	UIDesignSystem.style_button(close_map_button, &"stone")
+	legend_label.add_theme_color_override("font_color", Color("#D8C6A8"))
+	UIDesignSystem.style_button(close_map_button, &"danger")
 	UIDesignSystem.attach_press_feedback(close_map_button)
 	UIDesignSystem.configure_touch_scroll(map_scroll)
 	if map_scroll != null:
@@ -519,20 +519,21 @@ class _MapPathCanvas extends Control:
 
 	func _draw() -> void:
 		var floor_idx := maxi(0, (_map.floor_number if _map != null else 1) - 1) % UIPalette.MAP_BIOME_PALETTES.size()
-		# 1. Biome-themed illustrated dark-fantasy parchment backdrop from UIPalette (P4-6)
+		var is_parchment := _map != null and _map.is_radial
+		# 1. Warm weathered aged-parchment scroll for radial exploration map; biome stone for linear side areas.
 		var pal: Dictionary = UIPalette.MAP_BIOME_PALETTES[floor_idx]
-		var bg_col: Color = pal["bg"]
-		var inner_col: Color = pal["inner"]
-		var frame_col: Color = pal["frame"]
-		var landmark_col: Color = pal["landmark"]
-		var landmark_hi: Color = pal["landmark_hi"]
+		var bg_col: Color = Color("#543A26") if is_parchment else (pal["bg"] as Color)
+		var inner_col: Color = Color("#DEC89A") if is_parchment else (pal["inner"] as Color)
+		var frame_col: Color = Color("#6E5233") if is_parchment else (pal["frame"] as Color)
+		var landmark_col: Color = Color("#A88B5E") if is_parchment else (pal["landmark"] as Color)
+		var landmark_hi: Color = Color("#C9AE7E") if is_parchment else (pal["landmark_hi"] as Color)
 
 		draw_rect(Rect2(Vector2.ZERO, size), bg_col, true)
 		draw_rect(Rect2(Vector2(6, 6), size - Vector2(12, 12)), inner_col, true)
 
-		# Pixelated stone/parchment tile grid + weathered speckles (zero smooth stripes)
-		var tile_col := Color(frame_col.r, frame_col.g, frame_col.b, 0.08)
-		var mortar_dark := Color(0.02, 0.02, 0.04, 0.14)
+		# Pixelated aged-parchment grain (radial) or stone mortar (linear)
+		var tile_col := Color("#EADAB6", 0.35) if is_parchment else Color(frame_col.r, frame_col.g, frame_col.b, 0.08)
+		var mortar_dark := Color("#B89E6E", 0.24) if is_parchment else Color(0.02, 0.02, 0.04, 0.14)
 		var ty := 12.0
 		var row_parity := 0
 		while ty < size.y - 14.0:
@@ -589,21 +590,22 @@ class _MapPathCanvas extends Control:
 				_draw_biome_landmark(Vector2(side_x, ly), floor_idx, landmark_col, landmark_hi, _landmark_rng.randi_range(0, 2))
 				ly += 54.0
 
-		# R5: Five inset dark-parchment vignette bands toward map edges
+		# R5: Five inset warm-sepia parchment vignette bands toward map edges
+		var vig_rgb := Color("#5A3E24") if is_parchment else Color(0.04, 0.03, 0.07)
 		for band_i in range(5):
 			var inset := 6.0 + float(band_i) * 4.0
-			var band_alpha := 0.22 - float(band_i) * 0.04
+			var band_alpha := 0.24 - float(band_i) * 0.045
 			if band_alpha > 0.0 and size.x > inset * 2.0 and size.y > inset * 2.0:
-				draw_rect(Rect2(Vector2(inset, inset), size - Vector2(inset * 2.0, inset * 2.0)), Color(0.04, 0.03, 0.07, band_alpha), false, 4.0)
+				draw_rect(Rect2(Vector2(inset, inset), size - Vector2(inset * 2.0, inset * 2.0)), Color(vig_rgb.r, vig_rgb.g, vig_rgb.b, band_alpha), false, 4.0)
 
 		# Ornate double pixel map border + corner gold rivets
 		draw_rect(Rect2(Vector2(3, 3), size - Vector2(6, 6)), frame_col, false, 2.0)
-		draw_rect(Rect2(Vector2(7, 7), size - Vector2(14, 14)), Color(frame_col, 0.45), false, 1.0)
+		draw_rect(Rect2(Vector2(7, 7), size - Vector2(14, 14)), Color(frame_col, 0.55), false, 1.0)
 		for corner in [Vector2(7, 7), Vector2(size.x - 7, 7), Vector2(7, size.y - 7), Vector2(size.x - 7, size.y - 7)]:
-			draw_rect(Rect2(corner - Vector2(2, 2), Vector2(4, 4)), Color("#F5B942"), true)
+			draw_rect(Rect2(corner - Vector2(2, 2), Vector2(4, 4)), Color("#C9943A"), true)
 
-		# Vintage pixel compass rose in bottom-left corner
-		_draw_compass_rose(Vector2(28, size.y - 28), frame_col)
+		# Vintage pixel compass rose in bottom-right corner
+		_draw_compass_rose(Vector2(size.x - 28, size.y - 28), frame_col)
 
 		if _map == null:
 			return
@@ -646,16 +648,16 @@ class _MapPathCanvas extends Control:
 				var p1: Vector2 = _centers[child_id]
 				var is_selected_edge: bool = (String(child_id) == _selected_id) or (String(nid) == _selected_id)
 
-				var col := Color("#5A4B6B", 0.55)
+				var col := Color("#5A3E24", 0.65) if is_parchment else Color("#5A4B6B", 0.55)
 				var dot_sz := 2.0
 				if is_visited_edge:
-					col = Color("#FFCE6B")
+					col = Color("#B56B18") if is_parchment else Color("#FFCE6B")
 					dot_sz = 4.0
 				elif is_available_edge:
-					col = Color("#FFE27A")
+					col = Color("#D98C1C") if is_parchment else Color("#FFE27A")
 					dot_sz = 4.0
 				elif is_selected_edge:
-					col = Color("#FFD98A")
+					col = Color("#9E5B16") if is_parchment else Color("#FFD98A")
 					dot_sz = 3.0
 
 				var partial_fog := not (parent_rev and child_rev)
@@ -728,10 +730,11 @@ class _MapPathCanvas extends Control:
 			draw_rect(Rect2(Vector2(sx, sy), Vector2(px_sz, px_sz)), col, true)
 
 	func _draw_pixel_fog_cloud(c: Vector2) -> void:
-		# Subtle dithered checkerboard pixel mist clamped cleanly inside map borders (no hard black boxes)
+		# Subtle dithered checkerboard pixel mist clamped cleanly inside map borders (warm sepia on parchment)
 		var cx := floorf(c.x / 4.0) * 4.0
 		var cy := floorf(c.y / 4.0) * 4.0
-		var mist_c := Color(0.06, 0.05, 0.12, 0.22)
+		var is_parchment := _map != null and _map.is_radial
+		var mist_c := Color(0.42, 0.30, 0.18, 0.28) if is_parchment else Color(0.06, 0.05, 0.12, 0.22)
 		for dy in range(-28, 29, 4):
 			for dx in range(-28, 29, 4):
 				var d2 := float(dx * dx + dy * dy)

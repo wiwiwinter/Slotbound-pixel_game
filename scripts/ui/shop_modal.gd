@@ -61,22 +61,40 @@ func _ready() -> void:
 
 
 func _apply_styles() -> void:
-	UIDesignSystem.style_card(card_panel, UIPalette.FOCUS_GOLD, UIPalette.BG_HUD, 10, 8)
-	UIDesignSystem.style_recessed_box(tooltip_panel, UIPalette.BORDER_IRON_DARK, 8, 5)
-	gold_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+	# Carved warm dark-oak & riveted antique-brass merchant frame (matches UI Art Direction Sheet)
+	UIDesignSystem.style_cabinet_panel(card_panel, 10, 8)
+	tooltip_panel.add_theme_stylebox_override(
+		"panel",
+		UIPalette.make_pixel_box(Color("#241814"), Color("#8C6226"), 2, 0, 8, 5)
+	)
+	# Crimson & gold pixel ribbon banner behind WANDERING BROKER title
+	if title_label != null:
+		title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		title_label.add_theme_color_override("font_color", Color("#FFF4D2"))
+		title_label.add_theme_color_override("font_outline_color", Color("#3A0A12"))
+		title_label.add_theme_constant_override("outline_size", 3)
+		var ribbon := UIPalette.make_pixel_box(Color("#8F1D2C"), Color("#E6A832"), 2, 0, 8, 4)
+		ribbon.border_width_bottom = 3
+		title_label.add_theme_stylebox_override("normal", ribbon)
+	# Recessed dark-iron brass coin pill for Gold display
+	gold_label.add_theme_color_override("font_color", Color("#FFD966"))
 	UIDesignSystem.apply_number_font(gold_label, 11)
+	gold_label.add_theme_stylebox_override(
+		"normal",
+		UIPalette.make_pixel_box(Color("#1C1310"), Color("#C9943A"), 2, 0, 7, 3)
+	)
 	discount_label.add_theme_color_override("font_color", Color("#9BE3A8"))
 	UIDesignSystem.apply_number_font(discount_label, 10)
 	tip_stats_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	UIDesignSystem.apply_number_font(tip_stats_label, 10)
 	tip_desc_label.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
-	feedback_label.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
+	feedback_label.add_theme_color_override("font_color", Color("#D8C6A8"))
 	UIDesignSystem.apply_number_font(sell_tab_button, 10)
 	UIDesignSystem.apply_number_font(action_button, 10)
 	UIDesignSystem.apply_number_font(restock_button, 10)
-	UIDesignSystem.style_button(action_button, &"primary")
+	UIDesignSystem.style_button(action_button, &"danger")
 	UIDesignSystem.style_button(restock_button, &"amber")
-	UIDesignSystem.style_button(leave_button, &"stone")
+	UIDesignSystem.style_button(leave_button, &"danger")
 	for btn in [buy_tab_button, sell_tab_button, action_button, restock_button, leave_button]:
 		UIDesignSystem.attach_press_feedback(btn)
 

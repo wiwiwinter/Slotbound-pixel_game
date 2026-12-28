@@ -233,32 +233,38 @@ func _on_play_button_pressed() -> void:
 
 
 func _apply_styles() -> void:
-	UIDesignSystem.style_card(menu_card, UIPalette.FOCUS_GOLD, Color(0.149, 0.118, 0.173, 0.90), 12, 10)
-	UIDesignSystem.style_card(hero_banner, UIPalette.FOCUS_GOLD, UIPalette.BG_HUD, 2, 2)
-	if hero_banner != null and hero_banner.get_node_or_null("TitleGateBg") == null and ResourceLoader.exists("res://assets/sprites/ui/frames/title_gate_bg.png"):
-		var gate_bg := TextureRect.new()
-		gate_bg.name = "TitleGateBg"
-		gate_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		gate_bg.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		gate_bg.texture = load("res://assets/sprites/ui/frames/title_gate_bg.png") as Texture2D
-		gate_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		gate_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		hero_banner.add_child(gate_bg)
-		hero_banner.move_child(gate_bg, 0)
+	# Full-bleed gothic stone archway behind floating title & carved brass-iron buttons.
+	var empty_card := StyleBoxEmpty.new()
+	empty_card.content_margin_left = 14.0
+	empty_card.content_margin_right = 14.0
+	empty_card.content_margin_top = 8.0
+	empty_card.content_margin_bottom = 8.0
+	menu_card.add_theme_stylebox_override("panel", empty_card)
+	var empty_banner := StyleBoxEmpty.new()
+	empty_banner.content_margin_left = 4.0
+	empty_banner.content_margin_right = 4.0
+	empty_banner.content_margin_top = 12.0
+	empty_banner.content_margin_bottom = 6.0
+	hero_banner.add_theme_stylebox_override("panel", empty_banner)
 	if hero_banner != null and _torch_fx == null:
 		_torch_fx = _TitleTorchFlicker.new()
 		_torch_fx.name = "TitleTorchFlicker"
 		hero_banner.add_child(_torch_fx)
-	UIDesignSystem.style_recessed_box(meta_summary_panel, UIPalette.BORDER_IRON_DARK, 8, 6)
+	UIDesignSystem.style_recessed_box(meta_summary_panel, UIPalette.BORDER_IRON_DARK, 8, 5)
 
-	title_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
-	title_label.add_theme_color_override("font_outline_color", UIPalette.BORDER_IRON_DARK)
-	title_label.add_theme_constant_override("outline_size", 5)
-	title_label.add_theme_color_override("font_shadow_color", Color(0.05, 0.02, 0.08, 0.9))
+	title_label.add_theme_font_size_override("font_size", 24)
+	title_label.add_theme_color_override("font_color", Color("#FFD966"))
+	title_label.add_theme_color_override("font_outline_color", Color("#1A0E14"))
+	title_label.add_theme_constant_override("outline_size", 6)
+	title_label.add_theme_color_override("font_shadow_color", Color(0.05, 0.02, 0.06, 0.95))
 	title_label.add_theme_constant_override("shadow_offset_y", 3)
-	subtitle_label.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
-	mode_caption_label.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
-	mode_caption_label.custom_minimum_size = Vector2(0, 28)
+	subtitle_label.add_theme_color_override("font_color", Color("#F0E0BC"))
+	subtitle_label.add_theme_color_override("font_outline_color", Color("#140D12"))
+	subtitle_label.add_theme_constant_override("outline_size", 3)
+	mode_caption_label.add_theme_color_override("font_color", Color("#E8D8B8"))
+	mode_caption_label.add_theme_color_override("font_outline_color", Color("#140D12"))
+	mode_caption_label.add_theme_constant_override("outline_size", 3)
+	mode_caption_label.custom_minimum_size = Vector2(0, 22)
 	class_summary_label.custom_minimum_size = Vector2(0, 30)
 	meta_summary_label.add_theme_color_override("font_color", UIPalette.TEXT_MANA)
 	UIDesignSystem.apply_number_font(meta_summary_label, 10)
@@ -268,7 +274,9 @@ func _apply_styles() -> void:
 	UIDesignSystem.apply_number_font(daily_run_button, 10)
 	UIDesignSystem.apply_number_font(continue_button, 10)
 	class_summary_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
-	version_label.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
+	version_label.add_theme_color_override("font_color", Color("#D8C8A8"))
+	version_label.add_theme_color_override("font_outline_color", Color("#140D12"))
+	version_label.add_theme_constant_override("outline_size", 3)
 	# M8: Clean player-facing version string synced from project.godot
 	version_label.text = "v%s" % String(ProjectSettings.get_setting("application/config/version", "2.10.0"))
 

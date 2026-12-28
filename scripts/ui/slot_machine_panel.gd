@@ -71,7 +71,60 @@ var _reel_swipe_start_y: float = -1.0
 var nudge_button: Button = null
 var _ult_meter_display: _UltimateMeterDisplay = null
 var _spin_glint_fx: _SpinGlintFx = null
+var _payline_overlay: _PaylineBarOverlay = null
 var _payline_pulse_tween: Tween
+
+
+class _PaylineBarOverlay extends Control:
+	var _t: float = 0.0
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		set_process(not UIMotion.reduced_motion)
+
+	func _process(delta: float) -> void:
+		if UIMotion.reduced_motion:
+			set_process(false)
+			queue_redraw()
+			return
+		_t += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		var w := size.x
+		var h := size.y
+		if w < 60.0 or h < 40.0:
+			return
+		var cy := floorf(h * 0.5)
+		var pulse := 0.85 + 0.15 * sin(_t * 4.2)
+		# Golden horizontal payline beam spanning across the 3 parchment drums
+		draw_rect(Rect2(10.0, cy - 2.0, w - 20.0, 5.0), Color(0.96, 0.72, 0.18, 0.24 * pulse), true)
+		draw_rect(Rect2(10.0, cy - 1.0, w - 20.0, 3.0), Color(0.95, 0.75, 0.26, 0.68 * pulse), true)
+		draw_rect(Rect2(12.0, cy, w - 24.0, 1.0), Color(1.0, 0.96, 0.72, 0.88 * pulse), true)
+
+		# Sculpted pixel-art antique-brass diamond pointer arrowheads (left & right)
+		_draw_brass_diamond(Vector2(6.0, cy), true)
+		_draw_brass_diamond(Vector2(w - 6.0, cy), false)
+
+	func _draw_brass_diamond(c: Vector2, points_right: bool) -> void:
+		var cx := floorf(c.x)
+		var cy := floorf(c.y)
+		var out_c := Color("#140F1C")
+		var brass_dark := Color("#7A521E")
+		var brass_mid := Color("#C9943A")
+		var brass_hi := Color("#FFE68A")
+		# Stepped 11x11 pixel diamond with crisp dark-plum outline
+		for dy in range(-5, 6):
+			var half_w := 5 - absi(dy)
+			draw_rect(Rect2(cx - float(half_w + 1), cy + float(dy), float((half_w + 1) * 2 + 1), 1.0), out_c, true)
+		for dy in range(-4, 5):
+			var half_w := 4 - absi(dy)
+			var fill := brass_hi if dy < 0 else (brass_mid if dy <= 1 else brass_dark)
+			draw_rect(Rect2(cx - float(half_w), cy + float(dy), float(half_w * 2 + 1), 1.0), fill, true)
+		# Center bright rivet glint
+		var tip_x := cx + (2.0 if points_right else -3.0)
+		draw_rect(Rect2(tip_x, cy - 1.0, 2.0, 2.0), Color("#FFF8D2"), true)
 
 
 class _SpinGlintFx extends Control:
@@ -382,8 +435,24 @@ func set_lever_on_left(on_left: bool) -> void:
 
 func _apply_styles() -> void:
 	UIDesignSystem.style_cabinet_panel(self, 6, 4)
-	UIDesignSystem.style_recessed_box(header_bar, UIPalette.BORDER_IRON_DARK, 6, 3)
-	UIDesignSystem.style_recessed_box(reel_well, UIPalette.BORDER_IRON_DARK, 5, 5)
+	header_bar.add_theme_stylebox_override(
+		"panel",
+		UIPalette.make_pixel_box(Color("#2B1E18"), Color("#9E7030"), 2, 0, 6, 3)
+	)
+	reel_well.add_theme_stylebox_override(
+		"panel",
+		UIPalette.make_pixel_box(Color("#241813"), Color("#C9943A"), 2, 0, 5, 5)
+	)
+	# Replace plain ASCII '<' '>' labels with sculpted brass diamond arrowheads & golden payline beam.
+	for mark_name in ["WellRow/LeftPaylineMark", "WellRow/RightPaylineMark"]:
+		var mk := reel_well.get_node_or_null(mark_name) as Label
+		if mk != null:
+			mk.text = ""
+			mk.custom_minimum_size = Vector2(8, 0)
+	if reel_well != null and _payline_overlay == null:
+		_payline_overlay = _PaylineBarOverlay.new()
+		_payline_overlay.name = "PaylineBarOverlay"
+		reel_well.add_child(_payline_overlay)
 	_refresh_reel_column_borders()
 
 	var spin_normal := UIPalette.make_pixel_box(UIPalette.ACCENT_CRIMSON, UIPalette.FOCUS_GOLD, 2, 2, 8, 6)
@@ -399,8 +468,12 @@ func _apply_styles() -> void:
 
 	readout_panel.add_theme_stylebox_override(
 		"panel",
-		UIPalette.make_pixel_box(UIPalette.BG_CABINET_RECESSED, UIPalette.BORDER_IRON_DARK, 1, 0, 6, 3)
+		UIPalette.make_pixel_box(Color("#241914"), Color("#8C6226"), 1, 0, 6, 3)
 	)
+	# Order bottom action bar to match mockup: [ BET 10G ] [ SPIN REELS ] [ REROLL ] [ NUDGE ]
+	if wager_button != null and spin_button != null and wager_button.get_parent() == spin_button.get_parent():
+		wager_button.get_parent().move_child(wager_button, 0)
+		wager_button.get_parent().move_child(spin_button, 1)
 	_apply_lever_button_styles()
 	charges_tag.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	status_tag.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)

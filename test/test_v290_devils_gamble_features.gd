@@ -34,7 +34,8 @@ func _test_rename_and_rpg_ui_kit() -> void:
 	root.add_child(menu)
 	await process_frame
 	_check(menu.title_label.text == "DEVIL'S GAMBLE", "MainMenu title must read DEVIL'S GAMBLE")
-	_check(menu.hero_banner.get_node_or_null("TitleGateBg") != null, "MainMenu HeroBanner must include TitleGateBg")
+	var backdrop := menu.get_node_or_null("FullBackdrop") as TextureRect
+	_check(backdrop != null and backdrop.texture != null, "MainMenu must render full-bleed gothic archway backdrop")
 	menu.free()
 	await process_frame
 

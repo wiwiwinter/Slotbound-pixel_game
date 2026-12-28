@@ -15,9 +15,20 @@ var _run_seed: int = 0
 
 func _ready() -> void:
 	UIDesignSystem.apply_number_font(floor_tag, 10)
-	UIDesignSystem.style_recessed_box(self, UIPalette.BORDER_IRON_LIGHT, 6, 2)
-	floor_tag.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
-	expand_hint.add_theme_color_override("font_color", UIPalette.TEXT_MANA)
+	# Carved dark-oak & antique-brass exploration ribbon bar
+	add_theme_stylebox_override(
+		"panel",
+		UIPalette.make_pixel_box(Color("#2E2019"), Color("#B88636"), 2, 0, 8, 3)
+	)
+	floor_tag.add_theme_color_override("font_color", Color("#FFD966"))
+	# Gold brass [MAP] pill badge on the right edge
+	if expand_hint != null:
+		UIDesignSystem.apply_number_font(expand_hint, 10)
+		expand_hint.add_theme_color_override("font_color", Color("#1C1018"))
+		var pill_box := UIPalette.make_pixel_box(Color("#E6A832"), Color("#FFF0A8"), 1, 0, 7, 1)
+		pill_box.border_width_bottom = 2
+		pill_box.border_color = Color("#8C5E18")
+		expand_hint.add_theme_stylebox_override("normal", pill_box)
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	tooltip_text = "Tap to open the full 2D Dungeon Map"
 

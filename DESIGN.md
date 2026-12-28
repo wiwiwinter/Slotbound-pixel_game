@@ -1,4 +1,4 @@
-# SLOTBOUND Design Direction
+# Devil's Gamble Design Direction
 
 ## Identity & Mood
 - **Genre:** Portrait mobile dark-fantasy roguelike RPG with mechanical casino slot-machine combat.

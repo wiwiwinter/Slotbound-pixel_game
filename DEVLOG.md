@@ -1,4 +1,4 @@
-# SLOTBOUND Development Log
+# Devil's Gamble Development Log
 
 ## v2.4.0 - 3x3 Grid Patterns, Corrupted Reel Cells & Review Fixes (Completed: 2026-12-23)
 

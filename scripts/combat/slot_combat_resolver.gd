@@ -486,7 +486,7 @@ static func _resolve_wild_jackpot(
 	if relic_mgr != null and relic_mgr.get_on_crit_heal() > 0:
 		report.player_healed += player.heal(relic_mgr.get_on_crit_heal())
 	report.player_gold_gained = player.add_gold(gold_amt)
-	report.jackpot_name = "Slotbound Grand Jackpot!"
+	report.jackpot_name = "Devil's Grand Jackpot!"
 
 	# Shared Fever streak increment on winning Jackpot.
 	player.win_streak += 1

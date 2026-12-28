@@ -1,16 +1,16 @@
 <p align="center">
-  <img src="docs/media/slotbound_icon_preview.png" alt="SLOTBOUND Crowned Skull Icon" width="112" />
+  <img src="docs/media/slotbound_icon_preview.png" alt="Devil's Gamble Crowned Skull Icon" width="112" />
 </p>
 
-<h1 align="center">SLOTBOUND</h1>
+<h1 align="center">DEVIL'S GAMBLE</h1>
 
 <p align="center">
-  <strong>Dark-fantasy portrait mobile pixel-art roguelike RPG built in Godot Engine 4.x (GDScript)</strong><br/>
+  <strong>Dark-fantasy portrait mobile pixel-art slot-machine roguelike RPG built in Godot Engine 4.x (GDScript)</strong><br/>
   <em>Turn-based dungeon combat driven by a three-reel mechanical slot machine.</em>
 </p>
 
 <p align="center">
-  <img src="docs/media/slot_spin_demo.gif" alt="SLOTBOUND Slot Machine Spin & Jackpot Animation" />
+  <img src="docs/media/slot_spin_demo.gif" alt="Devil's Gamble Slot Machine Spin & Jackpot Animation" />
 </p>
 
 Version: `2.10.0` (Android Portrait Ready)
@@ -46,21 +46,22 @@ godot --path .
 godot -e --path .
 ```
 
-When launched interactively, SLOTBOUND opens directly on the **Main Menu** (`Continue Run`, `Play New Run`, `Hero` class selector, `Heat: 0..5` ascension toggle, `Daily` seeded run, `Sanctuary Hub`, `Settings`, `How to Play`, and `Quit`).
+When launched interactively, **Devil's Gamble** opens on the torchlit dungeon-gate **Main Menu** (`Continue`, `New Run`, `Next: Hero` cycler, `Heat: 0..5` ascension, `Daily` seeded run, `Heroes` animated selector, `Sanctuary`, `Settings`, `Codex`, `Mod:` Challenge Mutator cycler, and `Seed:` clipboard paste).
 
 ---
 
 ## How to Play
 
 1. **Spin the Slot Machine:** Tap **Spin Reels** or pull the mechanical **Lever** on the right side of the cabinet to roll three symbols onto the center payline. On your first run, a dimmed & softly blurred **3-Step Guided Tutorial** introduces combat, Hold/Reroll, potions, and Ultimates as soon as you enter battle.
-2. **Manipulate the Odds & Unleash Ultimates:**
-   - Tap **Hold 1 / 2 / 3** beneath the reels to lock up to two reels before spinning (consumes Hold charges).
-   - Tap **Reroll** for a free-action bonus spin of unheld reels without triggering an enemy attack.
-   - Every spin charges your **Class Ultimate** meter (`ULT ■■■□□`). At 5/5 charge, the button ignites into a pulsing gold **`★ ULT READY!`** action that unleashes your hero's signature skill without ending your turn.
-   - Tap any symbol on the reels while idle to read its effect, role, and live odds. Symbols with a gold `+` badge are boosted by your gear or relics.
-3. **Read Enemy Intents:** Check the `Next:` banner above the enemy to see their upcoming attack, multi-hit, status debuff, or Hold drain, then plan whether to attack, shield, or heal.
-4. **Clear the Floor:** Progress through 8 randomized stages per floor (Normal, Elite, Treasure, Merchant Shop, Rest Brazier, Mystery `?` events, and Floor Boss) via the illustrated 2D branching **Dungeon Map**. Defeating the Stage 8 Boss advances to deeper floors, including Floor 4+ Endless Mode.
-5. **Grow Permanently:** Runs award **Soul Shards**. Open the **Sanctuary Hub** (from the Main Menu or top-right **Sanctuary** button) to buy permanent Altar blessings, unlock Slot Cabinet Skins, forge Blacksmith Vault gear & Starting Keepsakes, review All-Time Records, or Save/Resume an active run.
+2. **Manipulate the Reels & Trigger Fever:**
+   - **Tap any reel column** directly while idle to lock/unlock up to two reels before spinning (consumes Hold charges).
+   - Tap **Reroll** for a free-action bonus spin of unheld reels without triggering an enemy attack, or **Nudge** to step a reel by 1 symbol.
+   - Toggle **Bet 10G** to wager gold for `1.5x` spin power (high risk if you roll Skulls).
+   - Landing **3 winning spins in a row** ignites **Fever Overdrive** for 2 turns (`+30%` damage, `+1` bonus Ultimate charge, overdrive BGM).
+   - Every spin charges your **Arcane Energy Tube Ultimate Meter** (color-matched to your hero class). At 5/5 charge, it ignites into **`★ ULT READY!`** to unleash your hero's signature skill without ending your turn.
+3. **Read Enemy Intents & Grid Hazards:** Check the `Next:` banner above the enemy to anticipate multi-hits, Block/Gold theft, Reel Locks (`LOCK`), or cell hazards (`Burn`, `Frost`, `Curse`).
+4. **Explore Fog-of-War Floors & Side Vaults:** Advance across 8 branching stages per floor (Normal, Elite, Treasure, Merchant Shop, Rest Brazier, 9 Mystery `?` events, 3-Room Hidden Side Area Vaults, and Floor Boss) across **5 distinct biomes** plus Floor 6+ Endless Mode.
+5. **Grow Permanently:** Runs, Bestiary first-kills (`+5/+10/+20`), Event/Vault discoveries (`+10`), and Flawless Boss clears (`+15`) award **Soul Shards**. Open **Sanctuary Hall** to buy permanent Fortune Altar blessings, unlock Cabinet Skins, forge Blacksmith Vault gear & Starting Keepsakes, and review All-Time Records.
 
 ---
 
@@ -76,12 +77,12 @@ When launched interactively, SLOTBOUND opens directly on the **Main Menu** (`Con
 | <img src="assets/sprites/symbols/sym_heart.png" width="32" /> | **Heart** | Heal | Restores HP. `3x` grants +2 Regen. |
 | <img src="assets/sprites/symbols/sym_potion.png" width="32" /> | **Potion** | Heal | Restores HP, grants light Block, boosts next attack Crit, and cleanses 1 negative status. |
 | <img src="assets/sprites/symbols/sym_gold.png" width="32" /> | **Gold** | Economy | Awards Gold coins and deals a light skirmish poke. |
-| <img src="assets/sprites/symbols/sym_wild.png" width="32" /> | **Wild** | Wild | Substitutes for any non-hazard symbol. `3x Wild` triggers the Grand Jackpot. |
-| <img src="assets/sprites/symbols/sym_skull.png" width="32" /> | **Skull** | Hazard | Piercing self-curse (`2x` = -5 HP, `3x` = -10 HP and breaks Block). Wild never escalates Skulls. |
+| <img src="assets/sprites/symbols/sym_wild.png" width="32" /> | **Wild** | Wild | Substitutes for any non-hazard symbol. `3x Wild` triggers the Devil's Grand Jackpot. |
+| <img src="assets/sprites/symbols/sym_skull.png" width="32" /> | **Skull** | Hazard | Piercing self-curse (`2x` = -5 HP, `3x` = -10 HP and breaks Block). Warlock turns Skulls into damage! |
 
 ### Playable Hero Classes (Animated Idle Sprites)
 <p align="center">
-  <img src="docs/media/heroes_showcase.gif" alt="SLOTBOUND 5 Hero Classes: Ironclad, Gilded Rogue, Stormcaller, Paladin, Warlock" />
+  <img src="docs/media/heroes_showcase.gif" alt="Devil's Gamble 5 Hero Classes: Ironclad, Gilded Rogue, Stormcaller, Paladin, Warlock" />
 </p>
 <p align="center">
   <sub><strong>Ironclad</strong> (Knight) · <strong>Gilded Rogue</strong> (Rogue) · <strong>Stormcaller</strong> (Mage) · <strong>Paladin</strong> (Holy Ward) · <strong>Warlock</strong> (Blood Pact)</sub>
@@ -89,44 +90,42 @@ When launched interactively, SLOTBOUND opens directly on the **Main Menu** (`Con
 
 ### Multi-Phase Floor Bosses
 <p align="center">
-  <img src="docs/media/bosses_showcase.gif" alt="SLOTBOUND Floor Bosses: Skullvault Warden, Gilded Automaton, The Croupier Lich" />
+  <img src="docs/media/bosses_showcase.gif" alt="Devil's Gamble Floor Bosses: Skullvault Warden, Gilded Automaton, The Croupier Lich" />
 </p>
 <p align="center">
-  <sub><strong>Floor 1:</strong> Skullvault Warden · <strong>Floor 2:</strong> Gilded Automaton · <strong>Floor 3 Final Boss:</strong> The Croupier Lich</sub>
+  <sub><strong>F1:</strong> Skullvault Warden · <strong>F2:</strong> Gilded Automaton · <strong>F3:</strong> The Croupier Lich · <strong>F4:</strong> The Arch-Croupier · <strong>F5+:</strong> The Slotbound Sovereign</sub>
 </p>
 
 ### Legendary Loot Tier
 <p align="center">
-  <img src="docs/media/legendary_items.png" alt="SLOTBOUND 5 Legendary Items" />
+  <img src="docs/media/legendary_items.png" alt="Devil's Gamble 5 Legendary Items" />
 </p>
 <p align="center">
   <sub><strong>Excalibur of Sevens</strong> · <strong>Thunderlord's Scepter</strong> · <strong>Sovereign's Golden Aegis</strong> · <strong>Crown of Infinite Fortune</strong> · <strong>Elixir of Destiny</strong></sub>
 </p>
 
 ### Roguelike Systems
-- **Playable Hero Classes, Mastery & Active Ultimates:** Choose from **5 distinct classes** on the dedicated animated **Choose Hero** screen with per-class **Mastery & Clear Badges** (`★ Cleared | Best F3`). Each class charges a 5-spin **Class Ultimate Skill** (*Aegis Slam*, *Loaded Hand*, *Arcane Tempest*, *Divine Light*, *Soul Detonate*) with live charge pips (`ULT ■■■□□`), escalating borders, and a pulsing fiery-gold **`★ ULT READY!`** button + chime when charged.
-- **Illustrated 2D Branching Dungeon Map & 7 Dynamic Environments:** Navigate a biome-themed illustrated parchment map with a compass rose, animated stepping-stone trails, bobbing Hero token, `Boss`/`Me` camera jump buttons, and tap-to-inspect route planning. The battlefield background & ambient motes dynamically adapt across **7 pixel-art environments** (Ochre Badlands, Ashen Crypt, Gilded Vault, **Abyssal Vault**, Boss Throne, Rest Campfire, and Torchlit Alcove).
-- **Refined Top HUD, Hero Stats & Active Buffs Bar:** Clear top-right navigation (`Sanctuary` primary hub, `Guide` Codex, standalone `Settings` modal), `Stats ▸` shortcut on the Top HUD strip, color-coded **Active Buffs Pill Bar** above your hero, and `Bag` exclusively in the bottom bar.
-- **Ascension Heat, Daily Run Modifiers & Endless Floor 4+ Boss:** Push **Heat 0..5** for `+25%` Soul Shards per Heat, play date-seeded **Daily Runs** with rotating House Rules (*Wild Fever*, *Glass Cannon*, *Golden Jackpot*, *Cursed Drums*) and a persistent **Daily Streak**, and challenge Floor 4+ Endless Mode's secret boss **The Arch-Croupier**!
-- **Inventory, Equipment & Quick-Use Potions (`Bag`):** 5 active loadout slots plus a 12-slot backpack across **36 items** (**13 potions**) and **5 rarity tiers** (`Common`, `Uncommon`, `Rare`, `Epic`, `Legendary`), with one-tap Quick-Use potion popups and live multi-turn buff timers (`ATK+4 (3t)`, `DEF+3 (3t)`, `CRIT+25% (2t)`).
-- **Slot Symbol Upgrades & Mystery Events:** Upgrade individual reel symbols (`Lv1 -> Lv2 -> Lv3`, `+25%` power per level) at Rest Braziers, Merchants, Bosses, and the Whispering Rune Forge; explore **5 interactive Mystery (`?`) casino events**.
-- **Sanctuary Meta Progression, Keepsakes & Cabinet Skins:** **10 Fortune Altar permanent blessings** with rank pips, **5 unlockable Slot Cabinet Skins** (*Iron Dungeon*, *Gilded Casino*, *Blood Velvet*, *Arcane Sapphire*, *Crypt Bone*), **25 Blacksmith Vault unlocks** with **Starting Keepsake** equip, and **All-Time Personal Records** in the Chronicle Hall.
-- **Relics, Synergies, Boss Intros & 12-Entry Bestiary:** 12 passive relics with live combat trigger popups, 4 build synergies, dramatic Floor Boss intro splashes, a **3-step dimmed & softly blurred first-run guided tutorial** that appears when entering battle, and a **12-entry Bestiary** with persistent kill tracking in `Guide -> Bestiary`.
-- **Merchant Shop & Economy:** Configurable `EconomyConfig` resource (`resources/economy/default_economy.tres`), randomized shop inventories, buying and selling backpack items, escalating stock restocks, and run-persistent shop upgrades (`Broker's Charter`, `Expanded Cart`).
-- **Separated Save System:** `SaveManager` stores permanent meta progression (`meta_profile.json`) separately from active run state (`active_run.json`), auto-saving on mobile pause/background/exit.
+- **5 Hero Classes, Ultimates & Trigger-Based Subclass Perks:** Choose from 5 classes with animated idle/action sheets, Mastery badges, color-matched **Arcane Energy Tube** Ultimate meters (*Aegis Slam*, *Loaded Hand*, *Arcane Tempest*, *Divine Light*, *Soul Detonate*), and **Class Level-Up Perks** offered between floors (including active combat triggers like *Thorns Plate*, *Midas Edge*, *Static Charge*, *Radiant Ward*, and *Hex Shield*).
+- **Symbol Enchanting & Reel Smith:** Upgrade symbol tiers (`Lv1 -> Lv3`) and imbue symbols at Elite Reel Smith rewards with permanent run enchants (`Vampiric`, `Chain Lightning`, `Gilded`, `Warded`).
+- **Devil's Boss Pacts & Run-Defining Curses:** Clearing a Floor Boss offers 3 high-stakes Boss Pacts with huge power spikes and real tradeoffs (e.g., *Cursed Furnace*: Double Gold, but start every fight with 1 Burn cell; *Abyssal Eye*: +20% Crit & +2 Atk, -12 Max HP).
+- **Combo Fever Overdrive & Dynamic Audio:** 3 consecutive winning spins ignite 2-turn **Fever Overdrive** (`+30%` damage, `+1` Ult charge, overdrive chiptune layer). Includes low-HP heartbeat + `&"low_hp"` BGM below 30% HP and distinct material SFX (potion cork pop, parchment rustle, blade draw, coin burst).
+- **Fog-of-War Dungeon Map, 5 Biomes & 3-Room Side Areas:** Scout an illustrated parchment DAG map with Fog of War, animated stepping-stone trails, 5 multi-layer parallax biomes (*Ochre Badlands*, *Ashen Crypt*, *Gilded Vault*, *Abyssal Vault*, *Void Vault*), flickering wall torches, 9 Mystery `?` events, and hidden 3-room Side Area Vaults.
+- **Ascension Heat, Challenge Mutators & Daily Runs:** Stack **Heat 0..5** (`+25%` Shards per Heat) with **Challenge Mutators** (*All Elites +40%*, *Glass Cannon +35%*, *Vampire Reels +30%*, *Burned Drums +45%*), or compete on UTC-seeded **Daily Runs** with rotating House Rules and a persistent Daily Streak.
+- **23-Entry Bestiary & Discovery Bounties:** Track 23 Normal, Elite, and Boss enemies (including high-floor horrors *Dread Harvester*, *Abyssal Juggernaut*, and *The Slotbound Sovereign*) with first-kill Shard bounties (`+5/+10/+20`), first-time Event/Side-Vault discovery bounties (`+10`), and Flawless Boss bounties (`+15`).
+- **Dark-Fantasy 9-Slice RPG UI & Unified Silkscreen Typography:** Custom pixel-art obsidian-gold frames, chiseled stone/gold/arcane buttons, wax-notched parchment headers, antique wood/brass slot cabinet, locked non-rescaling modals, and 100% unified **Silkscreen** pixel typography.
+- **Separated Crash-Safe Save System:** `SaveManager` stores permanent meta progression (`meta_profile.json`) separately from active runs (`active_run.json`, including enchants, perks, curses, map fog, and mid-combat state) with atomic writes, `.bak` recovery, and `SB1:...` backup codes.
 
 ---
 
 ## Controls & Accessibility
 
-- **Touch / Mouse:** All interactive buttons meet mobile touch targets. Tap **Spin Reels**, **Pull**, **Hold 1..3**, **Reroll**, **ULT**, reel symbols, **Sanctuary**, **Guide**, **Settings**, **Bag**, or bottom gear & potion slots.
-- **Keyboard:** `Tab` / `Shift+Tab` to navigate focus (highlighted with a high-contrast `#F5B942` gold border), `Enter` or `Space` to activate, and `Esc` to close overlays or dismiss the tutorial.
-- **Android Hardware Back:** Closes the topmost modal (or tutorial) or opens the **Settings & Pause Menu** during battle.
-- **Standalone Settings Modal (`Main Menu -> Settings` or top-right `Set` gear icon):**
-  - `Music: On / Off`, `SFX: On / Off`, `Master Vol`, and `Vibe: On / Off` (Android haptics)
-  - `Speed: 1x / 1.5x / 2x` (animation speed scaling)
-  - `Damage Numbers: On / Off` and `Shake: On / Reduced` (accessibility)
-  - Two-tap confirmed `Clear Active Run Save`
+- **Touch / Mouse:** All interactive buttons meet `>=44x44` mobile touch targets. Tap **Spin Reels**, **Pull**, any reel column to **Hold**, **Reroll**, **Nudge**, **Bet 10G**, **ULT**, **Menu** (Guide/Settings/Sanctuary), **Map**, or bottom gear & quick-use potion slots.
+- **Keyboard:** `Tab` / `Shift+Tab` to navigate focus (`#F5B942` gold border), `Enter` or `Space` to activate, and `Esc` to close modals or dismiss the tutorial.
+- **Android Hardware Back:** Closes the topmost modal or opens **Pause & Settings** during battle.
+- **Settings Modal (`Main Menu -> Settings` or in-battle `Menu -> Settings`):**
+  - `Music`, `Sound Effects`, `Master Volume`, and `Vibration` (Android haptics)
+  - `Spin Speed` (`1x / 1.5x / 2x`), `Damage Numbers`, `Screen Shake`, `Reduced Motion`, `Large Text`, `One-Handed Lever Swap`, and `Colorblind Palette` (`Default` / `Deuteranopia` / `Protanopia`)
+  - Save Backup export/import (`SB1:...`), `Replay Tutorial`, and two-tap confirmed `Clear Active Run Save`
 
 ---
 
@@ -134,67 +133,71 @@ When launched interactively, SLOTBOUND opens directly on the **Main Menu** (`Con
 
 ```text
 .
-├── project.godot              # Godot 4.x config (360x640 portrait, Mobile/Compatibility renderer, v2.0.0)
-├── export_presets.cfg         # Android Debug APK and Google Play Release AAB presets
-├── DESIGN.md                  # Visual direction, verified WCAG AA palette, design rationale
-├── DEVLOG.md                  # Complete phase-by-phase engineering changelog
-├── RELEASE_CHECKLIST.md       # Android signing, export, and on-device QA guide
+├── project.godot              # Godot 4.7.2 config (360x640 portrait, Mobile renderer, Silkscreen font, v2.10.0)
+├── export_presets.cfg         # Android Debug APK and Google Play Release AAB presets (com.slotbound.roguelike)
+├── ASSETS.md                  # Asset provenance & licenses (SIL OFL 1.1 + MIT)
+├── DESIGN.md                  # Visual direction, WCAG AA palette, design rationale
+├── DEVLOG.md                  # Phase-by-phase engineering changelog
+├── RELEASE_CHECKLIST.md       # Android signing, 16 KB alignment, and on-device QA guide
 ├── assets/
-│   ├── audio/                 # Looping dungeon BGM and 16-bit PCM WAV combat/UI SFX
-│   ├── shaders/               # Frosted dim/blur tutorial shader (tutorial_blur_dim.gdshader) and combat FX shaders
-│   └── sprites/               # Pixel-art characters, enemies, bosses, events, arena, symbols, UI
+│   ├── audio/                 # Adaptive looping dungeon BGM and 16-bit PCM WAV combat/material SFX
+│   ├── fonts/                 # Unified Silkscreen pixel font (silkscreen.ttf, SIL OFL 1.1)
+│   ├── shaders/               # Tutorial frosted blur/dim shader and combatant FX shaders
+│   └── sprites/               # 192 pixel-art PNGs (heroes, 23 enemies/bosses, events, parallax biomes, 9-slice RPG UI)
 ├── resources/
 │   ├── combat/                # Player, Normal, Elite, and Boss CombatStatsData .tres files
 │   ├── economy/               # Configurable EconomyConfig pricing and reward table
-│   ├── items/                 # 36 Weapon, Armor, Accessory, and Consumable .tres files (Common to Legendary)
-│   ├── relics/                # 12 passive RelicData .tres files
+│   ├── items/                 # 39 Weapon, Armor, Accessory, and Consumable .tres files (Common to Legendary)
+│   ├── relics/                # 15 passive RelicData .tres files
 │   ├── slot/                  # Default SlotProbabilityConfig weighted table
 │   ├── symbols/               # 9 SlotSymbolData .tres definitions
-│   └── themes/                # Dark-fantasy pixel UI Theme resource
+│   └── themes/                # Dark-fantasy Silkscreen UI Theme resource
 ├── scenes/
 │   ├── battle/                # BattleScreen and BattleArena
-│   ├── effects/               # Reusable SwordSlash, LightningStrike, CriticalHit, Healing, Jackpot, DamageNumber
-│   ├── main/                  # Root Main host scene (BattleScreen + MainMenu + SettingsModal)
+│   ├── effects/               # SwordSlash, LightningStrike, CriticalHit, Healing, Jackpot, DamageNumber
+│   ├── main/                  # Root Main host scene (BattleScreen + MainMenu + SettingsModal + CharacterSelect)
 │   ├── slot_machine/          # Reusable mechanical L-bracket LeverAnimation
-│   └── ui/                    # TopHud, SlotMachinePanel, BottomEquipmentBar, InventoryModal, ShopModal, HubModal, MainMenu, SettingsModal
+│   └── ui/                    # TopHud, SlotMachinePanel, BottomEquipmentBar, Inventory/Shop/Hub/Map/Casino modals
 ├── scripts/
-│   ├── animation/             # Reusable combat VFX and mechanical lever controllers
-│   ├── audio/                 # BgmPlayer and pooled SfxHooks
+│   ├── animation/             # CombatantAnimator, VFX, and mechanical lever controllers
+│   ├── audio/                 # Adaptive BgmPlayer and pooled SfxHooks
 │   ├── autoload/              # UIPalette color constants and pixel StyleBox builders
 │   ├── battle/                # BattleScreen and BattleArena controllers
-│   ├── combat/                # Stats, statuses, EnemyBehaviorAI, resolver, battle controller
+│   ├── combat/                # CombatantState, HeroPerkCatalog, EnemyBehaviorAI, SlotCombatResolver, BattleCombatController
 │   ├── economy/               # EconomyConfig and ShopManager
 │   ├── inventory/             # ItemData, ItemCatalog, and InventoryManager
 │   ├── main/                  # Root MainGame lifecycle, menu, and Android Back controller
-│   ├── progression/           # EncounterNodeData, DungeonGenerator, RewardGenerator, RunProgressionController
+│   ├── progression/           # BiomeCatalog, DungeonMapManager, DungeonGenerator, RewardGenerator, RunProgressionController
 │   ├── relics/                # RelicData, RelicCatalog, and RelicManager
-│   ├── save/                  # Separated JSON SaveManager (meta_profile.json + active_run.json)
-│   ├── slot/                  # Symbols, probability config, ReelColumnController, combo evaluator
-│   └── ui/                    # HUD, cabinet, modals, SymbolGuide, and UIMotion
-└── test/                      # 26 headless Godot automated test suites (Phases 1-11 + UI/VFX + World Map + v1.5-v2.0)
+│   ├── save/                  # Crash-safe atomic JSON SaveManager (meta_profile.json + active_run.json)
+│   ├── slot/                  # Symbols, probability config, ReelColumnController, combo & grid evaluator
+│   └── ui/                    # UIDesignSystem, CodexData, HUD, cabinet, modals, and UIMotion
+├── tools/                     # run_tests.ps1, bump_version.ps1, art_lint.py, balance_sim.gd
+└── test/                      # 48 headless Godot automated test suites
 ```
 
 ---
 
 ## Running Automated Tests
 
-Run any individual headless test suite from the project root using `godot_console` (or `godot --headless`):
+Run all automated checks from the project root:
 
 ```powershell
-# Run all 35 headless automated test suites at once:
+# Run all 48 headless automated test suites:
 powershell -ExecutionPolicy Bypass -File tools/run_tests.ps1
+
+# Lint all 192 pixel-art PNG assets (dimensions, alpha, import sidecars):
+python tools/art_lint.py
 
 # Run headless 729-combination odds & 200-fight balance simulation:
 godot --headless --path . --script res://tools/balance_sim.gd
 ```
 
-Or run any individual suite directly with `godot --headless --path . --script res://test/<suite>.gd` (including `test_v220_features.gd`, `test_v230_guide_phase1_2.gd`, and `test_v230_expansion_phase3_4.gd`).
-
 ---
 
 ## Exporting for Android
 
-Android export presets are pre-configured in `export_presets.cfg` (`com.slotbound.roguelike`, `arm64-v8a` + `armeabi-v7a`, SDK 24-36, `permissions/vibrate=true`, portrait immersive mode, excluding `test/*`, `*.md`, and `docs/*`).
+Android export presets are pre-configured in `export_presets.cfg` (App ID `com.slotbound.roguelike` preserved for save compatibility, `arm64-v8a` + `armeabi-v7a`, SDK 24-36, `permissions/vibrate=true`, portrait immersive mode, excluding `test/*`, `*.md`, and `docs/*`).
 
 1. Open the project in **Godot Editor** and install the Android Export Templates (`Editor -> Manage Export Templates`).
 2. Configure your Android SDK and JDK paths in `Editor -> Editor Settings -> Export -> Android`.
@@ -204,31 +207,16 @@ Android export presets are pre-configured in `export_presets.cfg` (`com.slotboun
    godot --headless --path . --export-debug "Android Debug APK" build/android/slotbound-debug.apk
    adb install -r build/android/slotbound-debug.apk
    ```
-4. For Google Play release signing and full QA steps, follow [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md).
+4. For Google Play release signing and 16 KB page-alignment QA steps, follow [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md).
 
 ---
 
 ## Development Roadmap
 
-All 11 development phases are complete:
+All 11 core development phases and 10 post-launch expansion releases (`v1.5.0` through `v2.10.0`) are complete:
 
-- **Phase 1 (Completed):** Project foundation, `360x640` portrait mobile configuration, pixel-art rendering, and dark-fantasy UI theme.
-- **Phase 2 (Completed):** Three-reel slot machine, 9 symbols, weighted RNG, sequential stopping, combination evaluator, and SFX hooks.
-- **Phase 3 (Completed):** Turn-based RPG combat, damage, critical hits, healing, Block, Skull hazards, and Victory/Defeat flows.
-- **Phase 4 (Completed):** Randomized 8-stage dungeon progression (Normal, Elite, Treasure, Merchant, Rest, Boss) and reward selection.
-- **Phase 5 (Completed):** Inventory, 5 equipment slots, 12-slot backpack, 4 rarities, live stat/probability modifiers, and touch tooltips.
-- **Phase 6 (Completed):** 8 passive relics, symbol transmutation, Hold & free-action Reroll mechanics, Luck scaling, jackpots, and 4 synergies.
-- **Phase 7 (Completed):** 10 enemy/boss archetypes, distinct AI rotations, two-phase bosses, 6 status effects, animations, and loot tables.
-- **Phase 8 (Completed):** Configurable `EconomyConfig`, randomized `ShopModal` (Buy, Sell, Restock, Upgrades), and balanced Gold rewards.
-- **Phase 9 (Completed):** Separated JSON save/load (`meta_profile.json` + `active_run.json`), permanent upgrades, vault unlocks, run history, and Sanctuary Hub.
-- **Phase 10 (Completed):** Upgraded hero/enemy/canyon pixel art, grounded shadows, looping dungeon BGM, expanded SFX, and 5-stage UI/combat VFX polish.
-- **Phase 11 (Completed):** Mobile Main Menu, Settings & Pause modal, Android Back & lifecycle auto-save, display-cutout safe areas, `export_presets.cfg`, and `RELEASE_CHECKLIST.md`.
-
-### Post-Launch Expansions (`v1.5.0` - `v2.3.0`)
-- **`v1.5.0`:** Refined Top HUD navigation (`Sanctuary` primary hub, `Guide`, standalone `Settings`), dedicated Hero Stats view, Legendary item tier, 20 Smith unlocks, 10 Altar blessings, and Crowned Skull adaptive app icon.
-- **`v1.6.0`:** One-tap Quick-Use potion modal with multi-turn buff timers, Active Buffs Pill Bar, Slot Symbol Upgrades (`Lv1 -> Lv3`), Starting Keepsakes, Mystery (`?`) events, Bestiary, dynamic pixel-art dungeon backgrounds, and Illustrated Interactive 2D Dungeon Map.
-- **`v1.7.0`:** Boss Intro splash banners, live Relic & Synergy trigger callouts, Per-Class Mastery & All-Time Personal Records, 3-step first-run guided tutorial, and 4 new retro 16-bit WAV SFX cues.
-- **`v2.0.0`:** 5 signature **Class Ultimate Skills** with standout pulsing `★ ULT READY!` button & charge pips, Daily Run Modifiers ("House Rules") & Daily Streak, 5 unlockable Slot Cabinet Skins, Floor 4+ Abyssal Vault biome & secret endgame boss (*The Arch-Croupier*), and frosted **dimmed/blurred in-game tutorial overlay**.
-- **`v2.1.0`:** Crash-safe atomic JSON saves with versioned migrations, UTC deterministic Daily Runs, static non-rescaling battle HUD, Hot Hand streak & status combos, Floor Biome Modifiers, 2-piece Set Bonuses, Relic Awakening (`+`), Sanctuary Bounty Board, One-Handed Lever Swap, RPG Dungeon Map polish, integer-scaled `ModalBackdrop`, and `CombatLog` modal.
-- **`v2.2.0`:** Live Held `3x: N%` probability badge, enemy HP damage preview slice, gear stat delta comparison, reactive Enemy AI (*Desperate Enrage* / *Guard Shatter*), playable High-Low Casino Mini-Game, Sanctuary Training Dummy, 3 new crossfading BGM tracks (`menu`, `sanctuary`, `boss`), Save Backup (`SB1:...`) export/import, and Custom Seed (`SB-XXXXXX`) codes.
-- **`v2.3.0`:** Spin multiplier breakdown tokens, live exact 729-combination Combo Odds in Codex & `balance_sim.gd`, touch long-press tooltips, Floor Title Cards, deterministic Elite Affixes (`Bulwark`, `Brutal`, `Warded`, `Mending`), Boss Phase 2 HEX & Enemy Reel Locks (`LOCK(N)`), next-two enemy intents preview, 3 Reel-Modifier Relics (*Weighted Drum*, *Wild Seed*, *Echo Chamber* - 15 total), 3 new enemies (*Chain Jailer*, *Gilded Mimic*, *Void Croupier* - 15 total), 3 new items (*Loaded Gauntlets*, *Clover Signet*, *Chrono Elixir* - 39 total), 2 new Mystery Events (*Clockwork Smith*, *Cursed Vault Shrine* - 7 total), Win/Jackpot haptic patterns, Bestiary silhouette unlocks, and Colorblind Palette modes (`Default` / `Deuteranopia` / `Protanopia`) verified across **35** automated test suites.
+- **Phases 1-11 (Completed):** Portrait mobile architecture, 3-reel mechanical slot machine, turn-based RPG combat, branching dungeon progression, equipment & potions, relics & synergies, multi-phase bosses, merchant economy, crash-safe separated JSON saves, pixel art & chiptune audio, and Android export pipeline.
+- **`v1.5.0` - `v2.3.0`:** 5 Hero Classes & Ultimates, Quick-Use Potions, Symbol Upgrades, Daily Runs & House Rules, Cabinet Skins, 2D Illustrated Map, Casino High-Low Mini-Game, Save Backup & Custom Seeds, 729-combo live odds, Elite Affixes, Boss Reel Locks, and Colorblind Palettes.
+- **`v2.4.0` - `v2.6.0`:** 3x3 Grid Patterns & Cell Hazards (`Burn`/`Frost`/`Curse`), Fog of War, 5 Biomes + Floor 6+ Endless Modifiers, 3-Room Hidden Side Area Vaults, 9 Mystery Events, and expanded enemy roster.
+- **`v2.7.0` - `v2.8.0`:** Combatant FX shaders, enemy action sheets, parallax backdrops & wall torches, `art_lint.py`, Arcane Energy Tube Ultimate Meter, 3 high-floor Apex foes (*Dread Harvester*, *Abyssal Juggernaut*, *The Slotbound Sovereign*), Tap-to-Hold reels, calmer Top HUD, and locked non-rescaling modals.
+- **`v2.9.0` - `v2.10.0`:** Rebranded to **Devil's Gamble**, full 9-Slice Dark-Fantasy RPG UI revamp + torchlit dungeon-gate title screen, unified **Silkscreen** typography, custom Sanctuary icons & faceted rank gems, **Symbol Enchanting & Reel Smith**, **Devil's Boss Pacts & Curses**, **Trigger-Based Class Level-Up Perks**, **Combo Fever Overdrive**, **Challenge Mutators**, **Bestiary/Event/Flawless Bounties**, and **Material & Low-HP Heartbeat SFX** verified across **48** automated test suites.

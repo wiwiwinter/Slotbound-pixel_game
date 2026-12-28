@@ -1,7 +1,7 @@
 class_name CodexData
 extends RefCounted
 
-# Organized Help & Codex chapters for SLOTBOUND.
+# Organized Help & Codex chapters for Devil's Gamble.
 
 const CHAPTER_TITLES := [
 	"Odds",
@@ -42,39 +42,42 @@ static func get_chapter_text(chapter_idx: int, live_odds_summary: String = "") -
 	match chapter_idx:
 		1:
 			return (
-				"SYMBOLS & COMBOS:\n"
+				"SYMBOLS, ENCHANTS & HAZARDS:\n"
 				+ "- Sword: Physical attack. 3x = Cleave (+3 Bleed).\n"
 				+ "- Lightning: High-crit shock. 3x = Crit + 2 Vuln.\n"
 				+ "- Diamond: Heavy burst + Gold.\n"
 				+ "- Shield: Block absorbs enemy hits.\n"
 				+ "- Heart / Potion: Heal HP; Potion cleanses debuffs.\n"
 				+ "- Wild: Matches any non-Skull; 3x = Grand Jackpot!\n"
-				+ "- Skull: Self-curse (-5/-10 HP). Warlock turns Skulls into damage!"
+				+ "- Skull: Self-curse (-5/-10 HP). Warlock turns Skulls into damage!\n"
+				+ "- Reel Smith Enchants: Imbue symbols with Vampiric, Chain Lightning, Gilded, or Warded.\n"
+				+ "- Grid Hazards: Burn (+dmg/self-dmg), Frost (-power), Curse (+Skull risk)."
 			)
 		2:
 			return (
-				"HERO CLASSES:\n"
+				"HERO CLASSES, ULTIMATES & PERKS:\n"
 				+ "- Ironclad (Knight): 50 HP, balanced Steel/Shield vanguard.\n"
 				+ "- Stormcaller (Mage): 3 Rerolls, +Lightning, 25% Crit.\n"
 				+ "- Gilded Rogue (Rogue): +25G, 6 Luck, 3 Holds, +Gold/Diamond.\n"
 				+ "- Paladin: 54 HP, Holy Ward (+3 Block on Heal/Shield).\n"
-				+ "- Warlock: Blood Pact (Skull curses deal 7/14 dmg & drain +2 HP)."
+				+ "- Warlock: Blood Pact (Skull curses deal 7/14 dmg & drain +2 HP).\n"
+				+ "- Ultimates & Perks: Charge your class tube in 5 spins; pick Class Perks between floors!"
 			)
 		3:
 			return (
-				"COMBAT, STATUSES & BOSSES:\n"
+				"COMBAT, BOSS PACTS & MUTATORS:\n"
 				+ "- Statuses: BLD/PSN (DoT), WKN (-25% Atk), VLN (+30% Dmg Taken), RGN (Heal), HEX (+Skull Wt).\n"
-				+ "- Boss Phase 2: Bosses power up at <=50% HP with multi-hit & Hold drain.\n"
-				+ "- Wager (Bet 10G): 1.5x spin power. Tri-Line Prism adds Top & Bottom paylines.\n"
-				+ "- Heat 0..5: Difficulty setting (+%d%% enemy HP & Atk, +1 Skull wt, +25%% Soul Shards per Heat).\n" % roundi(RunProgressionController.HEAT_STAT_STEP * 100.0)
-				+ "- Daily Run: Everyone gets the exact same seeded dungeon for today's date."
+				+ "- Combo Fever: 3 winning spins in a row ignite Fever (+30% dmg & +1 Ult charge for 2t).\n"
+				+ "- Boss Phase 2 & Pacts: Bosses power up at <=50% HP; beating them offers 3 Boss Pacts.\n"
+				+ "- Heat 0..5 & Mutators: Stack Heat (+%d%% foes, +25%% Shards) with Menu Mutators for bonus Shards.\n" % roundi(RunProgressionController.HEAT_STAT_STEP * 100.0)
+				+ "- Bounties: First-time kills, Mystery/Side-Vault finds (+10), & Flawless Boss clears (+15) award Shards."
 			)
 		_:
 			var odds_block := live_odds_summary if not live_odds_summary.is_empty() else "Sword 18%, Shield 15%, Gold 14%, Heart 12%, Lightning 11%, Potion 10%, Skull 9%, Diamond 6%, Wild 5%"
 			return (
 				"HOW TO PLAY:\n"
 				+ "1. Tap Spin Reels or pull the Lever to roll 3 symbols.\n"
-				+ "2. Use Hold (lock reels), Reroll (free spin), or Bet 10G (1.5x power).\n"
-				+ "3. Tap any symbol on the reels while idle for live odds.\n\n"
+				+ "2. Tap any reel to Hold, Reroll (free spin), Nudge, or Bet 10G (1.5x power).\n"
+				+ "3. Land 3 winning spins in a row to ignite Fever Overdrive!\n\n"
 				+ "Live Odds: " + odds_block
 			)

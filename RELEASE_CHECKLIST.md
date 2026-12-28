@@ -1,4 +1,4 @@
-# SLOTBOUND Android Release Checklist (`v2.10.0`, Version Code `19`)
+# Devil's Gamble Android Release Checklist (`v2.10.0`, Version Code `19`)
 
 ## 1. Project & Export Configuration
 - **App ID:** `com.slotbound.roguelike`

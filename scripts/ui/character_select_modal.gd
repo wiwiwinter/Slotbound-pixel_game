@@ -2,6 +2,7 @@ extends Control
 class_name CharacterSelectModal
 
 signal hero_selected(class_id: String)
+signal next_step_requested(class_id: String)
 signal begin_run_requested(class_id: String)
 signal closed
 
@@ -53,7 +54,7 @@ func _ready() -> void:
 	begin_run_button.pressed.connect(func() -> void:
 		HapticsHelper.hit()
 		close_modal()
-		begin_run_requested.emit(selected_class_id)
+		next_step_requested.emit(selected_class_id)
 	)
 
 	select_class("ironclad", false)
@@ -63,7 +64,10 @@ func _apply_styles() -> void:
 	UIDesignSystem.style_card(select_card, UIPalette.FOCUS_GOLD, UIPalette.BG_HUD, 10, 8)
 	UIDesignSystem.style_recessed_box(details_panel, UIPalette.BORDER_IRON_DARK, 8, 6)
 	details_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	header_title.text = "NEW RUN 1/2: HERO"
 	header_title.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+	confirm_select_button.visible = false
+	begin_run_button.text = "NEXT: RUN RULES"
 	description_label.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
 	ability_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	reels_label.add_theme_color_override("font_color", UIPalette.TEXT_MANA)
@@ -124,7 +128,9 @@ func select_class(class_id: String, animate_pick: bool = true) -> void:
 	UIDesignSystem.style_card(preview_stage, accent, UIPalette.BG_CABINET_RECESSED, 8, 6)
 	UIDesignSystem.style_badge(difficulty_badge, difficulty_label, accent)
 	class_title_label.add_theme_color_override("font_color", accent)
-	class_title_label.text = "%s (%s)" % [String(cdef["title"]), String(cdef.get("archetype", "Hero"))]
+	var ctitle := String(cdef["title"])
+	var carchetype := String(cdef.get("archetype", "Hero"))
+	class_title_label.text = ctitle if carchetype.to_lower() == ctitle.to_lower() else "%s (%s)" % [ctitle, carchetype]
 	var diff_txt := String(cdef.get("difficulty", "Balanced"))
 	if _save_manager != null:
 		var cm := _save_manager.get_class_mastery(selected_class_id)

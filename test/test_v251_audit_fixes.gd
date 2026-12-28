@@ -210,9 +210,9 @@ func _test_wired_v220_features_ui() -> void:
 	# #8b: SettingsModal has Copy Save & Load Save backup buttons
 	_check(main_node.settings_modal.export_backup_btn != null and main_node.settings_modal.import_backup_btn != null, "Audit #8b: SettingsModal exposes Copy Save / Load Save backup buttons")
 
-	# #8c: MainMenu has Seed button parsing SB-XXXXXX codes
-	_check(main_node.main_menu.seed_button != null, "Audit #8c: MainMenu exposes custom Seed button")
-	_check(main_node.main_menu.set_custom_seed_code("SB-1A2B3C") and main_node.main_menu.custom_seed_value == 0x1A2B3C, "Audit #8c: MainMenu parses and stores SB-1A2B3C seed")
+	# #8c: RunSetupModal has Seed paste button parsing SB-XXXXXX codes
+	_check(main_node.run_setup_modal != null and main_node.run_setup_modal.seed_paste_btn != null, "Audit #8c: RunSetupModal exposes custom Seed paste button")
+	_check(main_node.run_setup_modal.set_custom_seed_code("SB-1A2B3C") and main_node.run_setup_modal.custom_seed_value == 0x1A2B3C, "Audit #8c: RunSetupModal parses and stores SB-1A2B3C seed")
 
 	main_node.queue_free()
 	await process_frame

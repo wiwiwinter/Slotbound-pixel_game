@@ -57,10 +57,14 @@ func _run_all_tests() -> void:
 	_assert_cond(main_node.main_menu.play_button.size.y >= 44.0 and main_node.main_menu.settings_button.size.y >= 44.0, "MainMenu buttons must meet >=44px mobile touch height")
 	evidence.append("Main Menu -> verified 360x640 portrait bounds, >=44px touch buttons, and conditional Continue Run state")
 
-	# 2. Play New Run from Main Menu -> verify battle starts and lifecycle pause auto-saves
+	# 2. Play New Run from Main Menu (2-step Hero -> Run Rules flow) -> verify battle starts and lifecycle pause auto-saves
 	main_node.main_menu.play_button.pressed.emit()
 	await process_frame
-	_assert_cond(not main_node.main_menu.visible, "Play New Run must close MainMenu and enter BattleScreen")
+	main_node.character_select_modal.begin_run_button.pressed.emit()
+	await process_frame
+	main_node.run_setup_modal.start_run_button.pressed.emit()
+	await process_frame
+	_assert_cond(not main_node.main_menu.visible and not main_node.run_setup_modal.visible, "Play New Run 2-step flow must close setup and enter BattleScreen")
 
 	bs.progression_controller.floor_number = 2
 	bs.progression_controller.stage_index = 3

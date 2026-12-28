@@ -92,7 +92,7 @@ func _ready() -> void:
 		boss_animator.set_sprite_sheet(boss_sheet, 4)
 
 	_apply_styles()
-	_build_seed_button()
+	_rebuild_clean_menu_layout()
 	# M7: Hide Exit button on mobile builds where OS handles app switching
 	if OS.has_feature("mobile"):
 		quit_button.visible = false
@@ -129,69 +129,95 @@ func _sync_ember_bounds() -> void:
 	ember_particles.emitting = not UIMotion.reduced_motion
 
 
-func _build_seed_button() -> void:
-	if version_label == null or version_label.get_parent() == null:
+func _rebuild_clean_menu_layout() -> void:
+	# Phase 2 clean Main Menu: Continue -> New Run -> Daily Challenge -> Sanctuary/Codex -> Settings/Exit -> Meta footer.
+	if class_cycle_button != null:
+		class_cycle_button.visible = false
+	if heat_cycle_button != null:
+		heat_cycle_button.visible = false
+	if class_summary_label != null:
+		class_summary_label.visible = false
+	if select_hero_button != null:
+		select_hero_button.visible = false
+
+	var menu_vbox := play_button.get_parent() as VBoxContainer
+	if menu_vbox == null:
 		return
-	var parent_vbox := version_label.get_parent()
+
+	# Move DailyRunButton + ModeCaptionLabel into a clean Daily block right below PlayButton.
+	var daily_box := VBoxContainer.new()
+	daily_box.name = "DailyBlock"
+	daily_box.add_theme_constant_override("separation", 3)
+	if daily_run_button != null:
+		daily_run_button.get_parent().remove_child(daily_run_button)
+		daily_run_button.custom_minimum_size = Vector2(0, 44)
+		daily_run_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		daily_box.add_child(daily_run_button)
+	if mode_caption_label != null:
+		mode_caption_label.get_parent().remove_child(mode_caption_label)
+		mode_caption_label.custom_minimum_size = Vector2(0, 20)
+		daily_box.add_child(mode_caption_label)
+
+	# Row 1: [ Sanctuary ] [ Codex ]
+	var nav_row := HBoxContainer.new()
+	nav_row.name = "NavRow"
+	nav_row.add_theme_constant_override("separation", 8)
+	if hub_button != null:
+		hub_button.get_parent().remove_child(hub_button)
+		hub_button.custom_minimum_size = Vector2(0, 44)
+		hub_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nav_row.add_child(hub_button)
+	if how_to_play_button != null:
+		how_to_play_button.get_parent().remove_child(how_to_play_button)
+		how_to_play_button.custom_minimum_size = Vector2(0, 44)
+		how_to_play_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nav_row.add_child(how_to_play_button)
+
+	# Row 2: [ Settings ] [ Exit ]
 	var util_row := HBoxContainer.new()
-	util_row.name = "SeedMutatorRow"
-	util_row.add_theme_constant_override("separation", 6)
+	util_row.name = "UtilRow"
+	util_row.add_theme_constant_override("separation", 8)
+	if settings_button != null:
+		settings_button.get_parent().remove_child(settings_button)
+		settings_button.custom_minimum_size = Vector2(0, 44)
+		settings_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		util_row.add_child(settings_button)
+	if quit_button != null:
+		quit_button.get_parent().remove_child(quit_button)
+		quit_button.custom_minimum_size = Vector2(0, 44)
+		quit_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		util_row.add_child(quit_button)
 
-	mutator_button = Button.new()
-	mutator_button.name = "MutatorButton"
-	mutator_button.custom_minimum_size = Vector2(0, 44)
-	mutator_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	mutator_button.clip_text = true
-	mutator_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	UIDesignSystem.apply_number_font(mutator_button, 10)
-	mutator_button.text = "Mod: None"
-	UIDesignSystem.style_button(mutator_button, &"stone")
-	UIDesignSystem.attach_press_feedback(mutator_button)
-	mutator_button.pressed.connect(func() -> void: mutator_cycle_requested.emit())
-	util_row.add_child(mutator_button)
+	# Hide now-empty legacy rows
+	for legacy_name in ["FeatureRow", "SecondaryRow"]:
+		var leg := menu_vbox.get_node_or_null(legacy_name)
+		if leg != null:
+			leg.visible = false
 
-	seed_button = Button.new()
-	seed_button.name = "SeedButton"
-	seed_button.custom_minimum_size = Vector2(0, 44)
-	seed_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	seed_button.clip_text = true
-	seed_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	UIDesignSystem.apply_number_font(seed_button, 10)
-	seed_button.text = "Seed: Random"
-	UIDesignSystem.style_button(seed_button, &"stone")
-	UIDesignSystem.attach_press_feedback(seed_button)
-	seed_button.pressed.connect(_on_seed_button_pressed)
-	util_row.add_child(seed_button)
+	# Reorder cleanly inside MenuVBox:
+	# HeroBanner (0), ContinueButton (1), PlayButton (2), DailyBlock (3), NavRow (4), UtilRow (5), MetaSummaryPanel (6), VersionLabel (7)
+	menu_vbox.add_child(daily_box)
+	menu_vbox.add_child(nav_row)
+	menu_vbox.add_child(util_row)
 
-	parent_vbox.add_child(util_row)
-	parent_vbox.move_child(util_row, version_label.get_index())
+	menu_vbox.move_child(continue_button, 1)
+	menu_vbox.move_child(play_button, 2)
+	menu_vbox.move_child(daily_box, 3)
+	menu_vbox.move_child(nav_row, 4)
+	menu_vbox.move_child(util_row, 5)
+	menu_vbox.move_child(meta_summary_panel, 6)
+	menu_vbox.move_child(version_label, 7)
+
+	# Hide the old ClassModeRow inside MetaSummaryPanel so only MetaSummaryLabel remains in the footer box.
+	var old_cmr := meta_summary_panel.get_node_or_null("ModeVBox/ClassModeRow")
+	if old_cmr != null:
+		old_cmr.visible = false
 
 
 func set_custom_seed_code(code: String) -> bool:
 	var parsed := RunProgressionController.parse_seed_code(code)
-	if parsed != 0:
-		custom_seed_value = parsed
-		if seed_button != null:
-			seed_button.text = "Seed: %s" % RunProgressionController.format_seed_code(parsed)
-			seed_button.tooltip_text = "Custom seed active (tap to clear)"
-			UIDesignSystem.style_button(seed_button, &"selected")
-		return true
-	custom_seed_value = 0
-	if seed_button != null:
-		seed_button.text = "Seed: Random"
-		seed_button.tooltip_text = "Tap to paste SB-XXXXXX seed from clipboard"
-		UIDesignSystem.style_button(seed_button, &"stone")
-	return false
-
-
-func _on_seed_button_pressed() -> void:
-	if custom_seed_value != 0:
-		set_custom_seed_code("")
-		return
-	var clip := DisplayServer.clipboard_get() if DisplayServer.get_name() != "headless" else ""
-	if not set_custom_seed_code(clip):
-		if seed_button != null:
-			seed_button.text = "No SB- Seed"
+	custom_seed_value = parsed
+	return parsed != 0
 
 
 func _on_play_button_pressed() -> void:
@@ -311,17 +337,13 @@ func refresh_from_save(save_manager: SaveManager) -> void:
 		UIDesignSystem.style_button(mutator_button, &"selected" if mbonus > 0 else &"stone")
 	daily_run_button.tooltip_text = "Today's UTC fixed-seed dungeon challenge (same dungeon for everyone)"
 
-	# M2: Visible touch caption explaining Heat and Daily Run status
 	var utc_d := Time.get_date_dict_from_system(true)
+	var daily_seed := int(utc_d.get("year", 2026)) * 10000 + int(utc_d.get("month", 1)) * 100 + int(utc_d.get("day", 1))
 	var today_key := "%04d-%02d-%02d" % [int(utc_d.get("year", 2026)), int(utc_d.get("month", 1)), int(utc_d.get("day", 1))]
+	var today_mod := SaveManager.get_daily_modifier_for_seed(daily_seed)
 	var daily_done := save_manager.last_daily_date == today_key
-	if daily_done:
-		daily_run_button.text = ("OK #%d" % save_manager.daily_streak) if save_manager.daily_streak > 0 else "OK"
-	else:
-		daily_run_button.text = "Daily"
-	var heat_desc := "Standard foes" if heat == 0 else "+%d%% foes, +%d%% Shards" % [heat * 12, heat * 25]
-	var daily_desc := "Done (Streak %d)" % save_manager.daily_streak if daily_done else "Available"
-	mode_caption_label.text = "Heat %d: %s  |  Daily: %s" % [heat, heat_desc, daily_desc]
+	daily_run_button.text = ("DAILY CHALLENGE (DONE #%d)" % save_manager.daily_streak) if (daily_done and save_manager.daily_streak > 0) else ("DAILY CHALLENGE (DONE)" if daily_done else "DAILY CHALLENGE")
+	mode_caption_label.text = "Today: %s | Streak: %d" % [String(today_mod.get("title", "Standard")), save_manager.daily_streak]
 
 	# M4 & M9: Continue primary vs NEW RUN secondary with overwrite guard, plus dynamic stage total
 	_has_active_save = save_manager.has_saved_run()
@@ -350,12 +372,14 @@ func refresh_from_save(save_manager: SaveManager) -> void:
 		play_button.text = "NEW RUN"
 		UIDesignSystem.style_button(play_button, &"primary")
 
-	# M9: Stable stats line regardless of profile age
 	var best_floor := int(save_manager.personal_records.get("best_floor", 0))
 	for h in save_manager.run_history:
 		best_floor = maxi(best_floor, int(h.get("floor", 0)))
-	meta_summary_label.text = "Shards: %d | Best: F%d | Runs: %d" % [
-		save_manager.soul_shards,
-		best_floor,
-		save_manager.run_history.size(),
-	]
+	if save_manager.run_history.is_empty() and best_floor == 0:
+		meta_summary_label.text = "Shards: %d | No runs yet" % save_manager.soul_shards
+	else:
+		meta_summary_label.text = "Shards: %d | Best: F%d | Runs: %d" % [
+			save_manager.soul_shards,
+			best_floor,
+			save_manager.run_history.size(),
+		]

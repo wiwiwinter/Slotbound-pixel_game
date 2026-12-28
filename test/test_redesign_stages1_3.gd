@@ -63,13 +63,13 @@ func _test_stage1_and_stage2_classes_and_select_modal() -> void:
 	await process_frame
 	var m_rect := main_node.main_menu.menu_card.get_global_rect()
 	_assert_cond(m_rect.end.x <= 360.5 and m_rect.end.y <= 640.5, "Redesigned MainMenu must fit inside 360x640")
-	_assert_cond(main_node.main_menu.select_hero_button.get_global_rect().size.y >= 44.0, "Choose Hero button must be >=44px tall")
+	_assert_cond(main_node.main_menu.play_button.get_global_rect().size.y >= 44.0, "New Run button must be >=44px tall")
 	_assert_cond(main_node.main_menu.hero_animator.is_playing and main_node.main_menu.boss_animator.is_playing, "MainMenu banner hero & boss previews must animate")
 
-	# Open CharacterSelectModal, browse Paladin & Warlock, and launch a Warlock run
-	main_node.main_menu.select_hero_button.pressed.emit()
+	# Open Step 1 (CharacterSelectModal) via New Run, browse Paladin & Warlock, advance to Step 2 (RunSetupModal), and launch Warlock
+	main_node.main_menu.play_button.pressed.emit()
 	await process_frame
-	_assert_cond(main_node.character_select_modal.visible, "Choose Hero must open CharacterSelectModal")
+	_assert_cond(main_node.character_select_modal.visible, "New Run must open Step 1 CharacterSelectModal")
 	var cs_rect := main_node.character_select_modal.select_card.get_global_rect()
 	_assert_cond(cs_rect.end.x <= 360.5 and cs_rect.end.y <= 640.5, "CharacterSelectModal must fit inside 360x640")
 
@@ -80,7 +80,12 @@ func _test_stage1_and_stage2_classes_and_select_modal() -> void:
 
 	main_node.character_select_modal.begin_run_button.pressed.emit()
 	await process_frame
-	_assert_cond(bs.combat_controller.player_state.hero_class_id == "warlock", "Begin Run from CharacterSelectModal must start run as Warlock")
+	_assert_cond(main_node.run_setup_modal.visible, "Next from CharacterSelectModal must open Step 2 RunSetupModal")
+	var rs_rect := main_node.run_setup_modal.card_panel.get_global_rect()
+	_assert_cond(rs_rect.end.x <= 360.5 and rs_rect.end.y <= 640.5, "RunSetupModal must fit inside 360x640")
+	main_node.run_setup_modal.start_run_button.pressed.emit()
+	await process_frame
+	_assert_cond(bs.combat_controller.player_state.hero_class_id == "warlock", "Start Run from RunSetupModal must start run as Warlock")
 	_assert_cond(bs.combat_controller.player_state.display_name == "Warlock", "Warlock name must bind to player state")
 
 	bs.slot_machine_panel.probability_config.reset_runtime_modifiers()

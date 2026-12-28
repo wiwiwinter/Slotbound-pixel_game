@@ -10,6 +10,7 @@ class_name MainGame
 var _settings_opened_from_menu: bool = false
 var _transition_curtain: ColorRect = null
 var _transition_tween: Tween = null
+var run_setup_modal: RunSetupModal = null
 var confirm_dialog: ConfirmDialog = null
 
 
@@ -17,6 +18,9 @@ func _ready() -> void:
 	assert(screen_host != null, "ScreenHost container must exist in main.tscn")
 	assert(battle_screen != null, "BattleScreen must exist in main.tscn")
 	_build_transition_curtain()
+	run_setup_modal = RunSetupModal.new()
+	run_setup_modal.name = "RunSetupModal"
+	add_child(run_setup_modal)
 	confirm_dialog = ConfirmDialog.new()
 	confirm_dialog.name = "ConfirmDialog"
 	add_child(confirm_dialog)
@@ -63,8 +67,12 @@ func _connect_menu_and_settings() -> void:
 	settings_modal.closed.connect(_on_settings_closed)
 
 	character_select_modal.hero_selected.connect(_on_character_selected)
+	character_select_modal.next_step_requested.connect(_on_character_next_step)
 	character_select_modal.begin_run_requested.connect(_on_character_begin_run)
 	character_select_modal.closed.connect(func() -> void: open_main_menu())
+
+	run_setup_modal.back_requested.connect(func() -> void: open_character_select())
+	run_setup_modal.start_run_requested.connect(_on_run_setup_start_requested)
 
 
 func _build_transition_curtain() -> void:
@@ -90,6 +98,8 @@ func open_main_menu() -> void:
 	play_screen_transition()
 	settings_modal.visible = false
 	character_select_modal.visible = false
+	if run_setup_modal != null:
+		run_setup_modal.visible = false
 	if battle_screen != null:
 		battle_screen.hide_tutorial_overlay()
 		if battle_screen.bgm_player != null:
@@ -99,12 +109,47 @@ func open_main_menu() -> void:
 
 func open_character_select() -> void:
 	main_menu.close_menu()
+	if run_setup_modal != null:
+		run_setup_modal.visible = false
 	character_select_modal.open_modal(battle_screen.save_manager.selected_class_id, battle_screen.save_manager)
 	if battle_screen.modal_stack != null:
 		battle_screen.modal_stack.push(character_select_modal, func() -> void:
 			character_select_modal.close_modal()
 			open_main_menu()
 		)
+
+
+func open_run_setup(class_id: String) -> void:
+	var sm := battle_screen.save_manager
+	sm.selected_class_id = class_id
+	if sm.auto_save_enabled:
+		sm.save_meta_profile()
+	character_select_modal.visible = false
+	main_menu.close_menu()
+	run_setup_modal.open_modal(class_id, sm.selected_heat_level, sm.selected_mutator_id)
+	if battle_screen.modal_stack != null:
+		battle_screen.modal_stack.push(run_setup_modal, func() -> void:
+			run_setup_modal.close_modal()
+			open_character_select()
+		)
+
+
+func _on_character_next_step(class_id: String) -> void:
+	open_run_setup(class_id)
+
+
+func _on_run_setup_start_requested(class_id: String, heat: int, mutator_id: String, cseed: int) -> void:
+	_start_guarded(func() -> void:
+		var sm := battle_screen.save_manager
+		sm.selected_class_id = class_id
+		sm.selected_heat_level = clampi(heat, 0, 5)
+		sm.selected_mutator_id = mutator_id
+		if sm.auto_save_enabled:
+			sm.save_meta_profile()
+		if run_setup_modal != null:
+			run_setup_modal.close_modal()
+		_start_new_run_with_seed(cseed)
+	)
 
 
 func _on_choose_hero_requested() -> void:
@@ -240,23 +285,32 @@ func _start_daily_run_now() -> void:
 
 
 func _on_play_new_run() -> void:
-	_start_guarded(_start_new_run_now)
+	# Phase 2: New Run opens Step 1/2 (Choose Hero -> Run Rules).
+	open_character_select()
+
+
+func _apply_run_seed(seed_val: int) -> void:
+	if seed_val != 0:
+		battle_screen.progression_controller.set_rng_seed(seed_val)
+		battle_screen.combat_controller.set_rng_seed(RunProgressionController.derive_subseed(seed_val, "combat"))
+		battle_screen.slot_machine_panel.set_rng_seed(RunProgressionController.derive_subseed(seed_val, "slot"))
+		battle_screen.shop_manager.set_rng_seed(RunProgressionController.derive_subseed(seed_val, "shop"))
+		RewardGenerator.set_event_rng_seed(RunProgressionController.derive_subseed(seed_val, "events"))
+	else:
+		battle_screen.progression_controller.run_seed = 0
 
 
 func _start_new_run_now() -> void:
+	var cseed := main_menu.custom_seed_value if main_menu != null else 0
+	_start_new_run_with_seed(cseed)
+
+
+func _start_new_run_with_seed(cseed: int) -> void:
 	play_screen_transition()
 	battle_screen.progression_controller.is_daily_run = false
 	battle_screen.progression_controller.daily_date_key = ""
 	battle_screen.progression_controller.daily_streak_credited = false
-	var cseed := main_menu.custom_seed_value if main_menu != null else 0
-	if cseed != 0:
-		battle_screen.progression_controller.set_rng_seed(cseed)
-		battle_screen.combat_controller.set_rng_seed(RunProgressionController.derive_subseed(cseed, "combat"))
-		battle_screen.slot_machine_panel.set_rng_seed(RunProgressionController.derive_subseed(cseed, "slot"))
-		battle_screen.shop_manager.set_rng_seed(RunProgressionController.derive_subseed(cseed, "shop"))
-		RewardGenerator.set_event_rng_seed(RunProgressionController.derive_subseed(cseed, "events"))
-	else:
-		battle_screen.progression_controller.run_seed = 0
+	_apply_run_seed(cseed)
 	main_menu.close_menu()
 	battle_screen.progression_controller.start_new_run(
 		battle_screen.combat_controller.player_state,
@@ -457,6 +511,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		if confirm_dialog != null and confirm_dialog.visible:
 			confirm_dialog.close_dialog()
+			get_viewport().set_input_as_handled()
+		elif run_setup_modal != null and run_setup_modal.visible:
+			run_setup_modal.close_modal()
+			open_character_select()
 			get_viewport().set_input_as_handled()
 		elif settings_modal.visible:
 			settings_modal.close_modal()

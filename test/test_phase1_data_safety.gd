@@ -51,13 +51,26 @@ func _run() -> void:
 	inst.open_main_menu()
 	await process_frame
 
-	# Entry 1: Play New Run
+	# Entry 1: New Run -> Hero -> Run Rules -> Start Run
 	inst.main_menu.play_new_run_requested.emit()
+	await process_frame
+	if not inst.character_select_modal.visible:
+		printerr("FAIL: Play New Run did not open Step 1 (CharacterSelectModal)")
+		quit(1)
+		return
+	inst.character_select_modal.begin_run_button.pressed.emit()
+	await process_frame
+	if not inst.run_setup_modal.visible:
+		printerr("FAIL: Next from CharacterSelectModal did not open Step 2 (RunSetupModal)")
+		quit(1)
+		return
+	inst.run_setup_modal.start_run_button.pressed.emit()
 	if not inst.confirm_dialog.visible:
-		printerr("FAIL: Play New Run did not trigger ConfirmDialog when saved run exists")
+		printerr("FAIL: Start Run from RunSetupModal did not trigger ConfirmDialog when saved run exists")
 		quit(1)
 		return
 	inst.confirm_dialog.close_dialog()
+	inst.run_setup_modal.close_modal()
 	if not sm.has_saved_run():
 		printerr("FAIL: cancelling Play New Run deleted saved run")
 		quit(1)

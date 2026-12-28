@@ -352,6 +352,7 @@ func _rebuild_visuals() -> void:
 	if map_scroll != null:
 		map_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO if current_map.is_radial else ScrollContainer.SCROLL_MODE_DISABLED
 	map_canvas.custom_minimum_size = canvas_sz
+	map_canvas.size = canvas_sz
 	_path_layer.custom_minimum_size = canvas_sz
 
 	var revealed_map: Dictionary = {}
@@ -528,30 +529,64 @@ class _MapPathCanvas extends Control:
 
 		draw_rect(Rect2(Vector2.ZERO, size), bg_col, true)
 		draw_rect(Rect2(Vector2(6, 6), size - Vector2(12, 12)), inner_col, true)
-		# Subtle horizontal parchment/flagstone grain bands
-		var band_y := 24.0
-		while band_y < size.y - 12.0:
-			draw_line(Vector2(10, band_y), Vector2(size.x - 10, band_y), Color(1, 1, 1, 0.03), 1.0)
-			band_y += 28.0
 
-		# Decorative pixel landmarks (radial 360-degree cartography rings + landmarks on circular maps)
+		# Pixelated stone/parchment tile grid + weathered speckles (zero smooth stripes)
+		var tile_col := Color(frame_col.r, frame_col.g, frame_col.b, 0.08)
+		var mortar_dark := Color(0.02, 0.02, 0.04, 0.14)
+		var ty := 12.0
+		var row_parity := 0
+		while ty < size.y - 14.0:
+			var tx := 12.0 + (16.0 if (row_parity % 2 == 1) else 0.0)
+			while tx < size.x - 18.0:
+				draw_rect(Rect2(Vector2(tx, ty), Vector2(30, 2)), mortar_dark, true)
+				draw_rect(Rect2(Vector2(tx, ty + 2.0), Vector2(2, 26)), mortar_dark, true)
+				draw_rect(Rect2(Vector2(tx + 2.0, ty + 2.0), Vector2(4, 2)), tile_col, true)
+				tx += 32.0
+			ty += 28.0
+			row_parity += 1
+
+		# Decorative pixel landmarks (radial 360-degree pixel cartography anchored to actual Ring 0 node!)
 		_landmark_rng.seed = 9001 + (_map.floor_number if _map != null else 1) * 77
 		if _map != null and _map.is_radial:
-			var center := Vector2(320.0, 320.0)
+			var center := size * 0.5
+			if not _map.rows.is_empty() and not (_map.rows[0] as Array).is_empty():
+				var root_id := String((_map.rows[0] as Array)[0])
+				if _centers.has(root_id):
+					center = _centers[root_id]
 			var ring_cnt := maxi(1, _map.rows.size() - 1)
+			# Pixelated cardinal crosshairs radiating from starting shrine
+			var max_r_px := DungeonMapManager.RADIAL_BASE_RADIUS + float(ring_cnt - 1) * DungeonMapManager.RADIAL_RING_STEP
+			var axis_col := Color(frame_col.r, frame_col.g, frame_col.b, 0.14)
+			var ax_step := 44.0
+			while ax_step <= max_r_px + 12.0:
+				draw_rect(Rect2(Vector2(floorf(center.x - 1.0), floorf(center.y - ax_step)), Vector2(2, 4)), axis_col, true)
+				draw_rect(Rect2(Vector2(floorf(center.x - 1.0), floorf(center.y + ax_step)), Vector2(2, 4)), axis_col, true)
+				draw_rect(Rect2(Vector2(floorf(center.x - ax_step), floorf(center.y - 1.0)), Vector2(4, 2)), axis_col, true)
+				draw_rect(Rect2(Vector2(floorf(center.x + ax_step), floorf(center.y - 1.0)), Vector2(4, 2)), axis_col, true)
+				ax_step += 12.0
+			# Stepped pixel-art concentric ring tracks + cardinal rune pips
 			for r_i in range(ring_cnt):
 				var r_px := DungeonMapManager.RADIAL_BASE_RADIUS + float(r_i) * DungeonMapManager.RADIAL_RING_STEP
-				draw_arc(center, r_px, 0.0, TAU, 64, Color(frame_col.r, frame_col.g, frame_col.b, 0.22), 2.0, false)
-			var max_lrad := DungeonMapManager.RADIAL_BASE_RADIUS + float(ring_cnt - 1) * DungeonMapManager.RADIAL_RING_STEP + 24.0
-			for _k in range(18 + ring_cnt * 6):
+				var ring_alpha := 0.28 if (r_i % 2 == 0) else 0.19
+				_draw_pixel_ring(center, r_px, Color(frame_col.r, frame_col.g, frame_col.b, ring_alpha), 2.0, 2)
+				# Cardinal pixel studs on each ring
+				for card_i in range(8):
+					var cang := float(card_i) * (TAU / 8.0)
+					var cp := Vector2(floorf(center.x + cos(cang) * r_px), floorf(center.y + sin(cang) * r_px))
+					draw_rect(Rect2(cp - Vector2(2, 2), Vector2(4, 4)), Color(landmark_hi.r, landmark_hi.g, landmark_hi.b, 0.38), true)
+			# Scattered handcrafted pixel-art biome landmarks (placed away from center shrine)
+			var max_lrad := max_r_px + 28.0
+			for _k in range(26 + ring_cnt * 8):
 				var lang := _landmark_rng.randf() * TAU
-				var lrad := _landmark_rng.randf_range(58.0, max_lrad)
-				_draw_biome_landmark(center + Vector2(cos(lang), sin(lang)) * lrad, floor_idx, landmark_col, landmark_hi)
+				var lrad := _landmark_rng.randf_range(54.0, max_lrad)
+				var lpos := Vector2(floorf(center.x + cos(lang) * lrad), floorf(center.y + sin(lang) * lrad))
+				if lpos.x > 20.0 and lpos.x < size.x - 20.0 and lpos.y > 20.0 and lpos.y < size.y - 20.0:
+					_draw_biome_landmark(lpos, floor_idx, landmark_col, landmark_hi, _landmark_rng.randi_range(0, 2))
 		else:
 			var ly := 64.0
 			while ly < size.y - 54.0:
 				var side_x := 22.0 if _landmark_rng.randf() < 0.5 else (size.x - 26.0)
-				_draw_biome_landmark(Vector2(side_x, ly), floor_idx, landmark_col, landmark_hi)
+				_draw_biome_landmark(Vector2(side_x, ly), floor_idx, landmark_col, landmark_hi, _landmark_rng.randi_range(0, 2))
 				ly += 54.0
 
 		# R5: Five inset dark-parchment vignette bands toward map edges
@@ -561,7 +596,7 @@ class _MapPathCanvas extends Control:
 			if band_alpha > 0.0 and size.x > inset * 2.0 and size.y > inset * 2.0:
 				draw_rect(Rect2(Vector2(inset, inset), size - Vector2(inset * 2.0, inset * 2.0)), Color(0.04, 0.03, 0.07, band_alpha), false, 4.0)
 
-		# Ornate double map border + corner gold rivets
+		# Ornate double pixel map border + corner gold rivets
 		draw_rect(Rect2(Vector2(3, 3), size - Vector2(6, 6)), frame_col, false, 2.0)
 		draw_rect(Rect2(Vector2(7, 7), size - Vector2(14, 14)), Color(frame_col, 0.45), false, 1.0)
 		for corner in [Vector2(7, 7), Vector2(size.x - 7, 7), Vector2(7, size.y - 7), Vector2(size.x - 7, size.y - 7)]:
@@ -573,26 +608,25 @@ class _MapPathCanvas extends Control:
 		if _map == null:
 			return
 
-		# 2. Boss Summit Crimson-Gold Rune Halo behind the Boss node (ONLY when revealed - never spoil hidden Boss!)
+		# 2. Boss Summit Crimson-Gold Pixel Rune Halo behind the Boss node (ONLY when revealed - never spoil hidden Boss!)
 		for nid_boss in _map.nodes.keys():
 			var bnode: DungeonMapNode = _map.nodes[nid_boss]
 			if bnode != null and bnode.encounter_type == EncounterNodeData.EncounterType.BOSS:
 				var boss_id := String(nid_boss)
 				if bool(_revealed.get(boss_id, false)) and _centers.has(boss_id):
 					var bc: Vector2 = _centers[boss_id]
-					var pulse := 0.8 + 0.2 * sin(_anim_phase * TAU)
-					draw_arc(bc, 36.0, 0.0, TAU, 24, Color(0.86, 0.24, 0.28, 0.45 * pulse), 2.0)
-					draw_arc(bc, 42.0, 0.0, TAU, 24, Color(0.96, 0.72, 0.26, 0.28 * pulse), 1.5)
+					var pulse := 0.78 + 0.22 * sin(_anim_phase * TAU)
+					_draw_pixel_ring(bc, 36.0, Color(0.88, 0.24, 0.28, 0.55 * pulse), 3.0, 2)
+					_draw_pixel_orbit_sparks(bc, 42.0, 8, _anim_phase, Color(0.98, 0.74, 0.28, 0.75 * pulse), 3.0)
 				break
 
-		# 2b. Soft golden glow behind current hero node for instant readability.
+		# 2b. Pixelated golden rune ring behind current hero node for instant readability.
 		if not _map.current_node_id.is_empty() and _centers.has(_map.current_node_id):
 			var hc: Vector2 = _centers[_map.current_node_id]
-			var hpulse := 0.80 + 0.20 * sin(_anim_phase * TAU)
-			draw_circle(hc + Vector2(0.0, -24.0), 20.0, Color(0.98, 0.80, 0.34, 0.16 * hpulse))
-			draw_arc(hc + Vector2(0.0, -24.0), 18.0, 0.0, TAU, 18, Color(1.0, 0.88, 0.48, 0.40 * hpulse), 1.5)
+			var hpulse := 0.75 + 0.25 * sin(_anim_phase * TAU)
+			_draw_pixel_orbit_sparks(hc + Vector2(0.0, -22.0), 19.0, 6, _anim_phase, Color(1.0, 0.88, 0.46, 0.65 * hpulse), 2.0)
 
-		# 3. Curved stepping-stone trails + animated marching gold light pulses (Fog-aware)
+		# 3. Pixel stepping-stone trails + animated marching gold light pulses (Fog-aware)
 		for nid in _map.nodes.keys():
 			var parent_node: DungeonMapNode = _map.nodes[nid]
 			if not _centers.has(nid):
@@ -611,32 +645,29 @@ class _MapPathCanvas extends Control:
 				var is_available_edge: bool = (String(nid) == _map.current_node_id) and child_node != null and child_node.is_selectable()
 				var is_selected_edge: bool = (String(child_id) == _selected_id) or (String(nid) == _selected_id)
 
-				var col := Color("#4A3D58", 0.55)
+				var col := Color("#5A4B6B", 0.55)
 				var dot_sz := 2.0
 				if is_visited_edge:
 					col = Color("#FFCE6B")
-					dot_sz = 3.5
+					dot_sz = 4.0
 				elif is_available_edge:
 					col = Color("#FFE27A")
-					dot_sz = 3.5
+					dot_sz = 4.0
 				elif is_selected_edge:
-					# R2: Selected trails glow gold instead of blue
 					col = Color("#FFD98A")
 					dot_sz = 3.0
 
 				var partial_fog := not (parent_rev and child_rev)
 				if partial_fog:
-					col.a *= 0.35
+					col.a *= 0.38
 				_draw_curved_pixel_trail(p0, p1, col, dot_sz, is_available_edge and not partial_fog)
 
-		# 4. Fog-of-War shroud (radial maps use localized mist clouds so center stays crisp; linear maps use row bands)
+		# 4. Pixelated Fog-of-War shroud (dithered pixel mist clouds on radial maps; row bands on linear maps)
 		if not _floor_revealed:
 			if _map.is_radial:
 				for nid_mist in _map.nodes.keys():
 					if not bool(_revealed.get(String(nid_mist), true)) and _centers.has(nid_mist):
-						var mc: Vector2 = _centers[nid_mist]
-						draw_circle(mc, 38.0, Color(0.04, 0.03, 0.08, 0.30))
-						draw_circle(mc, 24.0, Color(0.04, 0.03, 0.08, 0.22))
+						_draw_pixel_fog_cloud(_centers[nid_mist])
 			else:
 				var lowest_hidden_y := -1.0
 				var highest_hidden_y := 99999.0
@@ -649,96 +680,194 @@ class _MapPathCanvas extends Control:
 					var top_y := maxf(6.0, highest_hidden_y - 32.0)
 					var bot_y := minf(size.y - 6.0, lowest_hidden_y + 28.0)
 					if bot_y > top_y:
-						# Main fog shroud
 						draw_rect(Rect2(Vector2(6, top_y), Vector2(size.x - 12, bot_y - top_y)), Color(0.05, 0.04, 0.09, 0.44), true)
-						# Soft feathered bottom edge fading toward hero visibility
 						for f_i in range(3):
 							var strip_y := bot_y + float(f_i) * 10.0
 							var strip_a := 0.28 - float(f_i) * 0.09
 							if strip_y + 10.0 < size.y - 6.0 and strip_a > 0.0:
 								draw_rect(Rect2(Vector2(6, strip_y), Vector2(size.x - 12, 10.0)), Color(0.05, 0.04, 0.09, strip_a), true)
-						# Soft feathered top edge before the visible Boss summit
 						for t_i in range(2):
 							var t_y := top_y - float(t_i + 1) * 10.0
 							var t_a := 0.24 - float(t_i) * 0.10
 							if t_y > 6.0 and t_a > 0.0:
 								draw_rect(Rect2(Vector2(6, t_y), Vector2(size.x - 12, 10.0)), Color(0.05, 0.04, 0.09, t_a), true)
-						# Soft dark mist rings around hidden nodes for atmosphere
 						for nid_mist in _map.nodes.keys():
 							if not bool(_revealed.get(String(nid_mist), true)) and _centers.has(nid_mist):
-								var mc: Vector2 = _centers[nid_mist]
-								draw_circle(mc, 34.0, Color(0.04, 0.03, 0.08, 0.22))
-								draw_circle(mc, 22.0, Color(0.04, 0.03, 0.08, 0.18))
+								_draw_pixel_fog_cloud(_centers[nid_mist])
 
-		# R1: Selected node golden corner brackets (pulse gently, static under Reduced motion; larger frame ONLY for revealed Boss tiles)
+		# 5. Lively ambient biome pixel motes drifting gently across the parchment
+		_draw_ambient_pixel_motes(floor_idx)
+
+		# R1: Selected node golden pixel corner brackets (larger frame ONLY for revealed Boss tiles)
 		if not _selected_id.is_empty() and _centers.has(_selected_id):
 			var sc: Vector2 = _centers[_selected_id]
 			var sel_node := _map.get_node(_selected_id)
 			var is_boss_sel := sel_node != null and sel_node.encounter_type == EncounterNodeData.EncounterType.BOSS and bool(_revealed.get(_selected_id, false))
-			var expand := 0.0 if UIMotion.reduced_motion else (2.0 * sin(_anim_phase * TAU))
+			var expand := 0.0 if UIMotion.reduced_motion else floorf(2.0 * sin(_anim_phase * TAU))
 			var rx := (34.0 if is_boss_sel else 29.0) + expand
 			var ry := (32.0 if is_boss_sel else 28.0) + expand
 			_draw_corner_brackets(sc, rx, ry, 10.0 if is_boss_sel else 9.0, Color("#FFD98A", 0.95))
 
-	func _draw_corner_brackets(c: Vector2, rx: float, ry: float, arm: float, bcol: Color) -> void:
-		draw_line(c + Vector2(-rx, -ry), c + Vector2(-rx + arm, -ry), bcol, 2.5)
-		draw_line(c + Vector2(-rx, -ry), c + Vector2(-rx, -ry + arm), bcol, 2.5)
-		draw_line(c + Vector2(rx, -ry), c + Vector2(rx - arm, -ry), bcol, 2.5)
-		draw_line(c + Vector2(rx, -ry), c + Vector2(rx, -ry + arm), bcol, 2.5)
-		draw_line(c + Vector2(-rx, ry), c + Vector2(-rx + arm, ry), bcol, 2.5)
-		draw_line(c + Vector2(-rx, ry), c + Vector2(-rx, ry - arm), bcol, 2.5)
-		draw_line(c + Vector2(rx, ry), c + Vector2(rx - arm, ry), bcol, 2.5)
-		draw_line(c + Vector2(rx, ry), c + Vector2(rx, ry - arm), bcol, 2.5)
+	func _draw_pixel_ring(center: Vector2, radius: float, col: Color, px_sz: float, dash_mod: int = 2) -> void:
+		var circ := TAU * radius
+		var count := maxi(24, int(circ / (px_sz * 3.0)))
+		for i in range(count):
+			if dash_mod > 1 and (i % dash_mod) != 0:
+				continue
+			var ang := TAU * float(i) / float(count)
+			var x := floorf((center.x + cos(ang) * radius) / px_sz) * px_sz
+			var y := floorf((center.y + sin(ang) * radius) / px_sz) * px_sz
+			draw_rect(Rect2(Vector2(x, y), Vector2(px_sz, px_sz)), col, true)
 
-	func _draw_biome_landmark(pos: Vector2, floor_idx: int, col: Color, hi: Color) -> void:
-		if floor_idx == 0:
-			# Desert rocky mesa / mountain silhouette
-			draw_colored_polygon(PackedVector2Array([
-				pos + Vector2(-12, 8), pos + Vector2(-4, -6), pos + Vector2(6, -6), pos + Vector2(14, 8)
-			]), col)
-			draw_line(pos + Vector2(-4, -6), pos + Vector2(6, -6), hi, 2.0)
-		elif floor_idx == 1:
-			# Ancient crypt obelisk & rune
-			draw_rect(Rect2(pos + Vector2(-5, -10), Vector2(10, 18)), col, true)
-			draw_rect(Rect2(pos + Vector2(-2, -6), Vector2(4, 4)), Color("#9B72E8", 0.55), true)
+	func _draw_pixel_orbit_sparks(center: Vector2, radius: float, spark_count: int, phase: float, col: Color, px_sz: float) -> void:
+		for i in range(spark_count):
+			var ang := phase * TAU + TAU * float(i) / float(spark_count)
+			var sx := floorf((center.x + cos(ang) * radius) / 2.0) * 2.0
+			var sy := floorf((center.y + sin(ang) * radius) / 2.0) * 2.0
+			draw_rect(Rect2(Vector2(sx, sy), Vector2(px_sz, px_sz)), col, true)
+
+	func _draw_pixel_fog_cloud(c: Vector2) -> void:
+		var cx := floorf(c.x / 4.0) * 4.0
+		var cy := floorf(c.y / 4.0) * 4.0
+		var outer_col := Color(0.05, 0.04, 0.10, 0.34)
+		var inner_col := Color(0.04, 0.03, 0.08, 0.28)
+		# Stepped pixel-art octagonal mist silhouette (no smooth vector circles)
+		draw_rect(Rect2(Vector2(cx - 24, cy - 32), Vector2(48, 64)), outer_col, true)
+		draw_rect(Rect2(Vector2(cx - 32, cy - 24), Vector2(64, 48)), outer_col, true)
+		draw_rect(Rect2(Vector2(cx - 16, cy - 36), Vector2(32, 72)), inner_col, true)
+		draw_rect(Rect2(Vector2(cx - 36, cy - 16), Vector2(72, 32)), inner_col, true)
+		# Dithered corner pixel wisps
+		for off in [Vector2(-32, -32), Vector2(28, -32), Vector2(-32, 28), Vector2(28, 28)]:
+			draw_rect(Rect2(Vector2(cx, cy) + off, Vector2(4, 4)), Color(0.06, 0.05, 0.12, 0.36), true)
+
+	func _draw_ambient_pixel_motes(floor_idx: int) -> void:
+		var mote_col := Color("#F7C86A", 0.38)
+		if floor_idx == 1:
+			mote_col = Color("#B78CFF", 0.40)
 		elif floor_idx == 2:
-			# Frozen vault crystal spire
-			draw_colored_polygon(PackedVector2Array([
-				pos + Vector2(0, -11), pos + Vector2(7, 2), pos + Vector2(3, 10), pos + Vector2(-3, 10), pos + Vector2(-7, 2)
-			]), col)
-			draw_line(pos + Vector2(0, -11), pos + Vector2(0, 8), Color("#84E0FF", 0.55), 1.5)
+			mote_col = Color("#A8ECFF", 0.42)
 		elif floor_idx == 3:
-			# Gilded crypt diamond banner
-			draw_colored_polygon(PackedVector2Array([
-				pos + Vector2(0, -10), pos + Vector2(8, 0), pos + Vector2(0, 10), pos + Vector2(-8, 0)
-			]), col)
-			draw_rect(Rect2(pos - Vector2(2, 2), Vector2(4, 4)), Color("#F5B942", 0.55), true)
+			mote_col = Color("#FFE082", 0.44)
+		elif floor_idx >= 4:
+			mote_col = Color("#E09EFF", 0.44)
+		var mote_rng := RandomNumberGenerator.new()
+		mote_rng.seed = 4242 + floor_idx * 91
+		var count := 22 if (_map != null and _map.is_radial) else 10
+		for i in range(count):
+			var bx := mote_rng.randf_range(16.0, maxf(24.0, size.x - 16.0))
+			var by := mote_rng.randf_range(16.0, maxf(24.0, size.y - 16.0))
+			var phase_off := mote_rng.randf()
+			var drift := 0.0 if UIMotion.reduced_motion else floorf(sin((_anim_phase + phase_off) * TAU) * 5.0)
+			var rise := 0.0 if UIMotion.reduced_motion else floorf(fmod(_anim_phase + phase_off, 1.0) * 14.0)
+			var mx := floorf((bx + drift) / 2.0) * 2.0
+			var my := floorf((by - rise) / 2.0) * 2.0
+			var a := mote_col.a * (0.45 + 0.55 * sin((_anim_phase + phase_off) * TAU))
+			draw_rect(Rect2(Vector2(mx, my), Vector2(2, 2)), Color(mote_col.r, mote_col.g, mote_col.b, maxf(0.10, a)), true)
+
+	func _draw_corner_brackets(c: Vector2, rx: float, ry: float, arm: float, bcol: Color) -> void:
+		var cx := floorf(c.x)
+		var cy := floorf(c.y)
+		var rxi := floorf(rx)
+		var ryi := floorf(ry)
+		var ai := floorf(arm)
+		draw_rect(Rect2(Vector2(cx - rxi, cy - ryi), Vector2(ai, 2)), bcol, true)
+		draw_rect(Rect2(Vector2(cx - rxi, cy - ryi), Vector2(2, ai)), bcol, true)
+		draw_rect(Rect2(Vector2(cx + rxi - ai, cy - ryi), Vector2(ai, 2)), bcol, true)
+		draw_rect(Rect2(Vector2(cx + rxi - 2, cy - ryi), Vector2(2, ai)), bcol, true)
+		draw_rect(Rect2(Vector2(cx - rxi, cy + ryi - 2), Vector2(ai, 2)), bcol, true)
+		draw_rect(Rect2(Vector2(cx - rxi, cy + ryi - ai), Vector2(2, ai)), bcol, true)
+		draw_rect(Rect2(Vector2(cx + rxi - ai, cy + ryi - 2), Vector2(ai, 2)), bcol, true)
+		draw_rect(Rect2(Vector2(cx + rxi - 2, cy + ryi - ai), Vector2(2, ai)), bcol, true)
+
+	func _draw_biome_landmark(pos: Vector2, floor_idx: int, col: Color, hi: Color, variant: int = 0) -> void:
+		var p := Vector2(floorf(pos.x / 2.0) * 2.0, floorf(pos.y / 2.0) * 2.0)
+		var sh := Color(0.04, 0.03, 0.06, 0.35)
+		if floor_idx == 0:
+			if variant == 0:
+				# Pixel sandstone mesa (stepped layers + sunlit crest)
+				draw_rect(Rect2(p + Vector2(-12, 6), Vector2(24, 4)), sh, true)
+				draw_rect(Rect2(p + Vector2(-10, 2), Vector2(20, 6)), col, true)
+				draw_rect(Rect2(p + Vector2(-8, -2), Vector2(16, 4)), col, true)
+				draw_rect(Rect2(p + Vector2(-6, -6), Vector2(12, 4)), col.lightened(0.08), true)
+				draw_rect(Rect2(p + Vector2(-6, -6), Vector2(12, 2)), hi, true)
+			elif variant == 1:
+				# Tiny pixel desert cactus
+				var c_col := Color("#4C784A", 0.85)
+				var c_hi := Color("#74A868", 0.85)
+				draw_rect(Rect2(p + Vector2(-4, 6), Vector2(8, 2)), sh, true)
+				draw_rect(Rect2(p + Vector2(-2, -6), Vector2(4, 12)), c_col, true)
+				draw_rect(Rect2(p + Vector2(-6, -2), Vector2(4, 2)), c_col, true)
+				draw_rect(Rect2(p + Vector2(-6, -4), Vector2(2, 2)), c_hi, true)
+				draw_rect(Rect2(p + Vector2(2, 0), Vector2(4, 2)), c_col, true)
+				draw_rect(Rect2(p + Vector2(4, -2), Vector2(2, 2)), c_hi, true)
+				draw_rect(Rect2(p + Vector2(-2, -6), Vector2(2, 6)), c_hi, true)
+			else:
+				# Scattered canyon rocks & warm ember pebble
+				draw_rect(Rect2(p + Vector2(-8, 2), Vector2(8, 4)), col, true)
+				draw_rect(Rect2(p + Vector2(-6, 0), Vector2(4, 2)), hi, true)
+				draw_rect(Rect2(p + Vector2(2, 4), Vector2(6, 2)), col, true)
+				draw_rect(Rect2(p + Vector2(4, 2), Vector2(2, 2)), Color("#F5B942", 0.55), true)
+		elif floor_idx == 1:
+			if variant == 0:
+				# Pixel arched crypt gravestone
+				draw_rect(Rect2(p + Vector2(-6, 6), Vector2(12, 4)), sh, true)
+				draw_rect(Rect2(p + Vector2(-6, -4), Vector2(12, 12)), col, true)
+				draw_rect(Rect2(p + Vector2(-4, -8), Vector2(8, 4)), col, true)
+				draw_rect(Rect2(p + Vector2(-4, -8), Vector2(8, 2)), hi, true)
+				draw_rect(Rect2(p + Vector2(-2, -2), Vector2(4, 2)), Color("#9B72E8", 0.72), true)
+			else:
+				# Cracked pixel crypt pillar + violet rune spark
+				draw_rect(Rect2(p + Vector2(-4, -8), Vector2(8, 16)), col, true)
+				draw_rect(Rect2(p + Vector2(-6, -10), Vector2(12, 2)), hi, true)
+				draw_rect(Rect2(p + Vector2(-6, 6), Vector2(12, 2)), sh, true)
+				draw_rect(Rect2(p + Vector2(-2, -4), Vector2(2, 4)), Color("#B88CFF", 0.65), true)
+		elif floor_idx == 2:
+			# Stepped pixel frost crystal spire
+			draw_rect(Rect2(p + Vector2(-6, 6), Vector2(12, 4)), sh, true)
+			draw_rect(Rect2(p + Vector2(-6, 0), Vector2(12, 6)), col, true)
+			draw_rect(Rect2(p + Vector2(-4, -6), Vector2(8, 6)), col.lightened(0.12), true)
+			draw_rect(Rect2(p + Vector2(-2, -10), Vector2(4, 4)), hi, true)
+			draw_rect(Rect2(p + Vector2(-2, -8), Vector2(2, 10)), Color("#B8F4FF", 0.75), true)
+		elif floor_idx == 3:
+			# Pixel gilded reliquary pillar & gold glint
+			draw_rect(Rect2(p + Vector2(-6, 6), Vector2(12, 4)), sh, true)
+			draw_rect(Rect2(p + Vector2(-4, -6), Vector2(8, 12)), col, true)
+			draw_rect(Rect2(p + Vector2(-6, -8), Vector2(12, 2)), Color("#F5B942", 0.80), true)
+			draw_rect(Rect2(p + Vector2(-6, 4), Vector2(12, 2)), Color("#F5B942", 0.65), true)
+			draw_rect(Rect2(p + Vector2(-2, -4), Vector2(2, 6)), hi, true)
 		else:
-			# Void floor obsidian monolith & violet rift eye
-			draw_rect(Rect2(pos + Vector2(-6, -10), Vector2(12, 20)), col, true)
-			draw_arc(pos, 5.0, 0.0, TAU, 12, Color("#D8A6FF", 0.65), 1.5)
-			draw_rect(Rect2(pos - Vector2(1.5, 1.5), Vector2(3, 3)), Color("#F5B942", 0.75), true)
+			# Pixel void obsidian monolith + floating violet/gold eye
+			draw_rect(Rect2(p + Vector2(-6, 8), Vector2(12, 4)), sh, true)
+			draw_rect(Rect2(p + Vector2(-6, -8), Vector2(12, 16)), col, true)
+			draw_rect(Rect2(p + Vector2(-4, -10), Vector2(8, 2)), hi, true)
+			draw_rect(Rect2(p + Vector2(-4, -2), Vector2(8, 4)), Color("#B87CFF", 0.65), true)
+			draw_rect(Rect2(p + Vector2(-2, -2), Vector2(4, 2)), Color("#F5B942", 0.85), true)
 
 	func _draw_compass_rose(c: Vector2, col: Color) -> void:
-		draw_arc(c, 12.0, 0.0, TAU, 16, Color(col, 0.55), 1.5)
-		draw_line(c + Vector2(0, -14), c + Vector2(0, 14), Color(col, 0.7), 1.5)
-		draw_line(c + Vector2(-14, 0), c + Vector2(14, 0), Color(col, 0.7), 1.5)
-		draw_colored_polygon(PackedVector2Array([
-			c + Vector2(0, -14), c + Vector2(3, -3), c + Vector2(-3, -3)
-		]), Color("#F5B942", 0.85))
+		var cx := floorf(c.x)
+		var cy := floorf(c.y)
+		_draw_pixel_ring(Vector2(cx, cy), 12.0, Color(col, 0.55), 2.0, 1)
+		draw_rect(Rect2(Vector2(cx - 1, cy - 14), Vector2(2, 28)), Color(col, 0.75), true)
+		draw_rect(Rect2(Vector2(cx - 14, cy - 1), Vector2(28, 2)), Color(col, 0.75), true)
+		# Stepped pixel north arrow
+		draw_rect(Rect2(Vector2(cx - 1, cy - 16), Vector2(2, 4)), Color("#F5B942", 0.92), true)
+		draw_rect(Rect2(Vector2(cx - 3, cy - 12), Vector2(6, 4)), Color("#F5B942", 0.92), true)
 
 	func _draw_curved_pixel_trail(a: Vector2, b: Vector2, col: Color, dot_sz: float, animate_flow: bool) -> void:
 		var mid := (a + b) * 0.5 + Vector2((b.x - a.x) * 0.12, 0.0)
 		var steps := 11
+		var sz := floorf(maxf(2.0, dot_sz))
 		for i in range(1, steps):
 			var t := float(i) / float(steps)
 			var omt := 1.0 - t
 			var pt := omt * omt * a + 2.0 * omt * t * mid + t * t * b
-			var snap := Vector2(floorf(pt.x), floorf(pt.y))
-			draw_rect(Rect2(snap - Vector2(dot_sz * 0.5, dot_sz * 0.5), Vector2(dot_sz, dot_sz)), col, true)
+			var snap := Vector2(floorf(pt.x / 2.0) * 2.0, floorf(pt.y / 2.0) * 2.0)
+			draw_rect(Rect2(snap - Vector2(sz * 0.5, sz * 0.5) + Vector2(1, 1), Vector2(sz, sz)), Color(0.03, 0.02, 0.05, col.a * 0.65), true)
+			draw_rect(Rect2(snap - Vector2(sz * 0.5, sz * 0.5), Vector2(sz, sz)), col, true)
 		if animate_flow:
-			# Marching bright gold spark traveling from current node toward available destination
+			# Marching bright gold pixel spark traveling from current node toward available destination
 			var ft := _anim_phase
 			var om := 1.0 - ft
 			var spark := om * om * a + 2.0 * om * ft * mid + ft * ft * b
-			draw_rect(Rect2(spark - Vector2(3.0, 3.0), Vector2(6.0, 6.0)), Color("#FFF4B8"), true)
+			var sp := Vector2(floorf(spark.x / 2.0) * 2.0, floorf(spark.y / 2.0) * 2.0)
+			draw_rect(Rect2(sp - Vector2(3.0, 3.0), Vector2(6.0, 6.0)), Color("#FFF4B8"), true)

@@ -29,7 +29,7 @@ def make_carved_frame(
     inner_sh: str,
     pressed: bool = False,
 ) -> Image.Image:
-    im = Image.new("RGBA", (24, 24), (0, 0, 0, 0))
+    im = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
     px = im.load()
 
     c_bg = hex_rgba(bg)
@@ -42,60 +42,61 @@ def make_carved_frame(
     c_ish = hex_rgba(inner_sh)
 
     # 1. Outer 1px dark-plum ink border
-    rect(px, 0, 0, 24, 24, INK)
+    rect(px, 0, 0, 32, 32, INK)
 
-    # 2. 2px carved metallic/brass outer rim (top/left highlight, bottom/right shadow)
-    rect(px, 1, 1, 22, 22, c_bmid)
+    # 2. Bold 4px carved antique-brass / forged-iron outer frame
+    rect(px, 1, 1, 30, 30, c_bmid)
     if pressed:
-        rect(px, 1, 1, 22, 2, c_bsh)
-        rect(px, 1, 1, 2, 22, c_bsh)
-        rect(px, 1, 22, 22, 1, c_bhi)
-        rect(px, 22, 1, 1, 22, c_bhi)
+        rect(px, 1, 1, 30, 2, c_bsh)
+        rect(px, 1, 1, 2, 30, c_bsh)
+        rect(px, 1, 30, 30, 1, c_bhi)
+        rect(px, 30, 1, 1, 30, c_bhi)
     else:
-        rect(px, 1, 1, 22, 1, c_bhi)
-        rect(px, 1, 1, 1, 22, c_bhi)
-        rect(px, 1, 21, 22, 2, c_bsh)
-        rect(px, 21, 1, 2, 22, c_bsh)
+        rect(px, 1, 1, 30, 2, c_bhi)
+        rect(px, 1, 1, 2, 30, c_bhi)
+        rect(px, 1, 29, 30, 2, c_bsh)
+        rect(px, 29, 1, 2, 30, c_bsh)
 
     # 3. 1px dark recessed groove separating rim from body
-    rect(px, 3, 3, 18, 18, INK)
+    rect(px, 5, 5, 22, 22, INK)
 
-    # 4. Inner body fill + subtle 1px bevel
-    rect(px, 4, 4, 16, 16, c_bg)
+    # 4. Inner body fill + carved bevel
+    rect(px, 6, 6, 20, 20, c_bg)
     if pressed:
-        rect(px, 4, 4, 16, 2, c_ish)
-        rect(px, 4, 4, 1, 16, c_ish)
+        rect(px, 6, 6, 20, 2, c_ish)
+        rect(px, 6, 6, 2, 20, c_ish)
     else:
-        rect(px, 4, 4, 16, 1, c_ihi)
-        rect(px, 4, 4, 1, 16, c_ihi)
-        rect(px, 4, 18, 16, 2, c_ish)
-        rect(px, 19, 4, 1, 16, c_ish)
+        rect(px, 6, 6, 20, 2, c_ihi)
+        rect(px, 6, 6, 1, 20, c_ihi)
+        rect(px, 6, 24, 20, 2, c_ish)
+        rect(px, 25, 6, 1, 20, c_ish)
 
-    # 5. Ornate 4x4 stepped brass/iron corner rivet plates
-    for cx, cy in [(1, 1), (19, 1), (1, 19), (19, 19)]:
-        rect(px, cx, cy, 4, 4, c_rsh)
-        rect(px, cx, cy, 3, 3, c_bmid)
+    # 5. Bold 6x6 ornate stepped brass corner rivet plates
+    for cx, cy in [(1, 1), (25, 1), (1, 25), (25, 25)]:
+        rect(px, cx, cy, 6, 6, c_rsh)
+        rect(px, cx, cy, 5, 5, c_bmid)
+        rect(px, cx + 1, cy + 1, 3, 3, c_bhi)
         px[cx + 1, cy + 1] = c_rhi
-        px[cx + 2, cy + 2] = c_rsh
+        px[cx + 3, cy + 3] = c_rsh
 
     return im
 
 
 def make_recessed_well(bg: str, rim_hi: str, rim_sh: str, well_sh: str) -> Image.Image:
-    im = Image.new("RGBA", (24, 24), (0, 0, 0, 0))
+    im = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
     px = im.load()
-    rect(px, 0, 0, 24, 24, INK)
-    rect(px, 1, 1, 22, 22, hex_rgba(rim_sh))
-    rect(px, 1, 22, 22, 1, hex_rgba(rim_hi))
-    rect(px, 22, 1, 1, 22, hex_rgba(rim_hi))
-    rect(px, 2, 2, 20, 20, INK)
-    rect(px, 3, 3, 18, 18, hex_rgba(bg))
+    rect(px, 0, 0, 32, 32, INK)
+    rect(px, 1, 1, 30, 30, hex_rgba(rim_sh))
+    rect(px, 1, 29, 30, 2, hex_rgba(rim_hi))
+    rect(px, 29, 1, 2, 30, hex_rgba(rim_hi))
+    rect(px, 3, 3, 26, 26, INK)
+    rect(px, 4, 4, 24, 24, hex_rgba(bg))
     # Deep inner top/left shadow
-    rect(px, 3, 3, 18, 2, hex_rgba(well_sh))
-    rect(px, 3, 3, 2, 18, hex_rgba(well_sh))
-    # Corner brass studs
-    for cx, cy in [(1, 1), (21, 1), (1, 21), (21, 21)]:
-        rect(px, cx, cy, 2, 2, hex_rgba(rim_hi))
+    rect(px, 4, 4, 24, 2, hex_rgba(well_sh))
+    rect(px, 4, 4, 2, 24, hex_rgba(well_sh))
+    # Ornate corner brass studs
+    for cx, cy in [(1, 1), (28, 1), (1, 28), (28, 28)]:
+        rect(px, cx, cy, 3, 3, hex_rgba(rim_hi))
     return im
 
 

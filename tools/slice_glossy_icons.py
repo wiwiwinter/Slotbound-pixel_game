@@ -17,6 +17,42 @@ def split_grid_2x5(rgba: Image.Image) -> list[Image.Image]:
     return split_row_sprites(top, 5) + split_row_sprites(bot, 5)
 
 
+def split_grid_2x6(rgba: Image.Image) -> list[Image.Image]:
+    w, h = rgba.size
+    top = rgba.crop((0, 0, w, h // 2))
+    bot = rgba.crop((0, h // 2, w, h))
+    return split_row_sprites(top, 6) + split_row_sprites(bot, 6)
+
+
+def hue_shift_rgba(img: Image.Image, shift_deg: float) -> Image.Image:
+    # Preserve dark-plum ink outline (#140F1C), shift interior hues for distinct glossy potion/relic variants
+    rgba = img.convert("RGBA")
+    hsv = rgba.convert("RGB").convert("HSV")
+    h_px = hsv.load()
+    r_px = rgba.load()
+    w, h = rgba.size
+    delta = int(round(shift_deg / 360.0 * 255.0))
+    for y in range(h):
+        for x in range(w):
+            r, g, b, a = r_px[x, y]
+            if a <= 24 or (r, g, b) == (20, 15, 28):
+                continue
+            hh, ss, vv = h_px[x, y]
+            if ss > 45:
+                h_px[x, y] = ((hh + delta) % 256, ss, vv)
+    shifted = hsv.convert("RGB")
+    s_px = shifted.load()
+    out = rgba.copy()
+    o_px = out.load()
+    for y in range(h):
+        for x in range(w):
+            r, g, b, a = r_px[x, y]
+            if a > 24 and (r, g, b) != (20, 15, 28):
+                sr, sg, sb = s_px[x, y]
+                o_px[x, y] = (sr, sg, sb, a)
+    return out
+
+
 def save_icon(crop: Image.Image, rel_paths: list[str], size: tuple[int, int], max_colors: int = 16) -> None:
     pix = pixelize_sprite(crop, size[0], size[1], max_colors=max_colors)
     for rel in rel_paths:
@@ -96,6 +132,77 @@ def main() -> None:
             if existing:
                 save_icon(crop, existing, (24, 24))
         print("Sliced 10 Potion, Accessory, Relic & Map icons.")
+
+    # 4. 10 Remaining Weapons & Accessories (2x5 grid: Stormblade Rapier, Grimoire, Axe, Mace, Twin Fangs, etc.)
+    wa_files = sorted(BRAIN.glob("rpg_weapon_accessory_icons*.jpg"))
+    if wa_files:
+        crops = split_grid_2x5(remove_magenta_bg(Image.open(wa_files[-1])))
+        targets = [
+            ["items/wpn_stormblade.png"],
+            ["items/wpn_cursed_grimoire.png"],
+            ["items/wpn_reaver_axe.png"],
+            ["items/wpn_sunforged_mace.png"],
+            ["items/wpn_twin_fangs.png"],
+            ["items/acc_coin_charm.png"],
+            ["items/acc_diamond_loupe.png"],
+            ["items/acc_loaded_gauntlets.png"],
+            ["items/acc_lucky_horseshoe.png"],
+            ["items/con_loaded_token.png"],
+        ]
+        for crop, paths in zip(crops, targets):
+            save_icon(crop, paths, (24, 24))
+        print("Sliced 10 Remaining Weapons, Accessories & Loaded Token.")
+
+    # 5. 12 Relics & Map/UI Icons (2x6 grid)
+    rm_files = sorted(BRAIN.glob("rpg_relic_map_icons_sheet*.jpg"))
+    if rm_files:
+        crops = split_grid_2x6(remove_magenta_bg(Image.open(rm_files[-1])))
+        targets = [
+            ["relics/relic_greed_idol.png"],
+            ["relics/relic_thunder_coil.png"],
+            ["relics/relic_weighted_drum.png"],
+            ["relics/relic_wild_seed.png"],
+            ["ui/icons/icon_normal_combat.png", "ui/icon_swords.png"],
+            ["ui/icons/icon_elite_combat.png"],
+            ["ui/icons/icon_boss_combat.png"],
+            ["ui/icons/icon_merchant.png"],
+            ["ui/icons/icon_blood_altar.png"],
+            ["ui/icons/icon_forge.png"],
+            ["ui/icons/icon_prism.png"],
+            ["ui/icons/icon_upgrade.png"],
+        ]
+        for crop, paths in zip(crops, targets):
+            save_icon(crop, paths, (24, 24))
+        print("Sliced 12 Relics & Map/UI icons.")
+
+    # 6. Derive glossy hue-shifted variants for remaining 6 consumables & 6 relics so 100% match!
+    crimson_vial = Image.open(SPRITES / "ui/gear_potion.png").convert("RGBA")
+    blue_tonic = Image.open(SPRITES / "items/con_iron_tonic.png").convert("RGBA")
+    gold_chalice = Image.open(SPRITES / "items/con_elixir_of_destiny.png").convert("RGBA")
+    green_pot = Image.open(SPRITES / "symbols/sym_potion.png").convert("RGBA")
+    blood_fang = Image.open(SPRITES / "relics/relic_blood_fang.png").convert("RGBA")
+    boss_skull = Image.open(SPRITES / "ui/icons/icon_boss_combat.png").convert("RGBA")
+    horseshoe = Image.open(SPRITES / "items/acc_lucky_horseshoe.png").convert("RGBA")
+    loaded_tok = Image.open(SPRITES / "items/con_loaded_token.png").convert("RGBA")
+    wild_seed = Image.open(SPRITES / "relics/relic_wild_seed.png").convert("RGBA")
+    hourglass = Image.open(SPRITES / "relics/relic_hourglass.png").convert("RGBA")
+
+    hue_shift_rgba(crimson_vial, 28).save(SPRITES / "items/con_berserker_draught.png", "PNG")
+    green_pot.save(SPRITES / "items/con_emerald_regen_tonic.png", "PNG")
+    hue_shift_rgba(crimson_vial, 55).save(SPRITES / "items/con_gamblers_brew.png", "PNG")
+    wild_seed.save(SPRITES / "items/con_purifying_herbs.png", "PNG")
+    hue_shift_rgba(blue_tonic, -15).save(SPRITES / "items/con_storm_vial.png", "PNG")
+    hue_shift_rgba(crimson_vial, -42).save(SPRITES / "items/con_void_blood_nectar.png", "PNG")
+
+    green_pot.save(SPRITES / "relics/relic_alembic.png", "PNG")
+    pixelize_sprite(boss_skull, 24, 24, 16).save(SPRITES / "relics/relic_bone_totem.png", "PNG")
+    hue_shift_rgba(horseshoe, -40).save(SPRITES / "relics/relic_croupier_magnet.png", "PNG")
+    loaded_tok.save(SPRITES / "relics/relic_double_down.png", "PNG")
+    hue_shift_rgba(hourglass, 110).save(SPRITES / "relics/relic_echo_chamber.png", "PNG")
+    gold_chalice.save(SPRITES / "relics/relic_fever_chalice.png", "PNG")
+    blood_fang.save(SPRITES / "relics/relic_vampire_fang.png", "PNG")
+    green_pot.resize((16, 16), Image.Resampling.NEAREST).save(SPRITES / "ui/icons/icon_heal.png", "PNG")
+    print("Derived glossy variants for all remaining consumables & relics (100% coverage).")
 
 
 if __name__ == "__main__":

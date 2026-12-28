@@ -330,8 +330,8 @@ class _UltimateMeterDisplay extends Control:
 		var pal := _get_palette()
 		var bright_c: Color = pal["bright"]
 		var spark_c: Color = pal["spark"]
-		# Draw glowing class emblem on left side of ready bar
-		_draw_class_emblem(Vector2(18.0, floorf(h * 0.5)), Color("#140F1C"), Color("#FFF8D6"))
+		# Draw glowing class emblem on left side of ready bar with high-contrast cream/gold fill
+		_draw_class_emblem(Vector2(18.0, floorf(h * 0.5)), Color("#FFE082"), Color("#FFFFFF"))
 		# Periodic diagonal pixel glint sweep in the hero's class color.
 		var cycle := fmod(_anim_t * 1.15, 1.8)
 		if cycle < 0.75:

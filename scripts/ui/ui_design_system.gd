@@ -168,7 +168,7 @@ static func style_card(
 	if tex != null and border_color == UIPalette.FOCUS_GOLD:
 		panel.add_theme_stylebox_override(
 			"panel",
-			make_9slice_box("res://assets/sprites/ui/frames/panel_ornate_card.png", 6.0, pad_h, pad_v)
+			make_9slice_box("res://assets/sprites/ui/frames/panel_ornate_card.png", 8.0, pad_h, pad_v)
 		)
 		return
 	var box := make_3d_pixel_box(bg_color, border_color, pad_h, pad_v, false)
@@ -188,7 +188,7 @@ static func style_recessed_box(
 	if border_color == UIPalette.BORDER_IRON_DARK and _get_frame_tex("res://assets/sprites/ui/frames/panel_recessed_well.png") != null:
 		panel.add_theme_stylebox_override(
 			"panel",
-			make_9slice_box("res://assets/sprites/ui/frames/panel_recessed_well.png", 6.0, pad_h, pad_v)
+			make_9slice_box("res://assets/sprites/ui/frames/panel_recessed_well.png", 8.0, pad_h, pad_v)
 		)
 		return
 	var box := UIPalette.make_pixel_box(UIPalette.BG_CABINET_RECESSED, border_color, 2, 2, pad_h, pad_v)
@@ -223,11 +223,11 @@ static func style_button(btn: Button, variant: StringName = &"stone") -> void:
 		_:
 			pass
 
-	var norm := make_9slice_box(base_tex, 6.0, 8, 5)
-	var hov := make_9slice_box(hov_tex, 6.0, 8, 5, Color(1.08, 1.08, 1.08, 1.0))
-	var prs := make_9slice_box(prs_tex, 6.0, 8, 6)
-	var dis := make_9slice_box("res://assets/sprites/ui/frames/panel_recessed_well.png", 6.0, 8, 5, Color(0.85, 0.85, 0.90, 0.90))
-	var foc := make_9slice_box(hov_tex, 6.0, 8, 5, Color(1.12, 1.08, 0.96, 1.0))
+	var norm := make_9slice_box(base_tex, 8.0, 8, 5)
+	var hov := make_9slice_box(hov_tex, 8.0, 8, 5, Color(1.08, 1.08, 1.08, 1.0))
+	var prs := make_9slice_box(prs_tex, 8.0, 8, 6)
+	var dis := make_9slice_box("res://assets/sprites/ui/frames/panel_recessed_well.png", 8.0, 8, 5, Color(0.85, 0.85, 0.90, 0.90))
+	var foc := make_9slice_box(hov_tex, 8.0, 8, 5, Color(1.12, 1.08, 0.96, 1.0))
 
 	btn.add_theme_stylebox_override("normal", norm)
 	btn.add_theme_stylebox_override("hover", hov)

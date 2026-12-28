@@ -27,7 +27,7 @@ offset_top = 2.0
 offset_right = 9.0
 offset_bottom = 18.0
 mouse_filter = 2
-color = Color(0.329412, 0.27451, 0.368627, 1)
+color = Color(0.62, 0.44, 0.2, 1)
 
 [node name="MountShine" type="ColorRect" parent="MountOutline"]
 layout_mode = 0
@@ -36,7 +36,7 @@ offset_top = 3.0
 offset_right = 7.0
 offset_bottom = 6.0
 mouse_filter = 2
-color = Color(0.62, 0.56, 0.68, 1)
+color = Color(0.95, 0.78, 0.36, 1)
 
 [node name="BracketOutline" type="ColorRect" parent="."]
 layout_mode = 0
@@ -54,7 +54,7 @@ offset_top = 2.0
 offset_right = 21.0
 offset_bottom = 6.0
 mouse_filter = 2
-color = Color(0.76, 0.78, 0.82, 1)
+color = Color(0.84, 0.62, 0.24, 1)
 
 [node name="BracketHighlight" type="ColorRect" parent="BracketOutline"]
 layout_mode = 0
@@ -63,7 +63,7 @@ offset_top = 2.0
 offset_right = 20.0
 offset_bottom = 3.0
 mouse_filter = 2
-color = Color(0.96, 0.97, 0.99, 1)
+color = Color(1.0, 0.92, 0.62, 1)
 
 [node name="StemOutline" type="ColorRect" parent="."]
 unique_name_in_owner = true
@@ -87,7 +87,7 @@ offset_bottom = -2.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-color = Color(0.76, 0.78, 0.82, 1)
+color = Color(0.84, 0.62, 0.24, 1)
 
 [node name="StemShine" type="ColorRect" parent="StemOutline"]
 layout_mode = 1
@@ -98,6 +98,8 @@ offset_top = 2.0
 offset_right = 4.0
 offset_bottom = -2.0
 grow_vertical = 2
+mouse_filter = 2
+color = Color(1.0, 0.92, 0.62, 1)
 mouse_filter = 2
 color = Color(0.96, 0.97, 0.99, 1)
 

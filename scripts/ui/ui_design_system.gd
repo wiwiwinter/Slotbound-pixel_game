@@ -54,10 +54,26 @@ static func style_parchment_panel(panel: PanelContainer, pad_h: int = 4, pad_v: 
 	panel.add_theme_stylebox_override("panel", make_9slice_box("res://assets/sprites/ui/frames/panel_parchment_scroll.png", 12.0, pad_h, pad_v))
 
 
-static func style_cabinet_panel(panel: PanelContainer, pad_h: int = 6, pad_v: int = 4) -> void:
+static func style_cabinet_panel(panel: PanelContainer, pad_h: int = 10, pad_v: int = 8) -> void:
 	if panel == null:
 		return
-	panel.add_theme_stylebox_override("panel", make_9slice_box("res://assets/sprites/ui/frames/panel_cabinet_wood.png", 12.0, pad_h, pad_v))
+	var chassis_tex := get_kit_tex("slot_cabinet_chassis.png")
+	if chassis_tex != null:
+		var csb := StyleBoxTexture.new()
+		csb.texture = chassis_tex
+		csb.texture_margin_left = 10.0
+		csb.texture_margin_right = 10.0
+		csb.texture_margin_top = 10.0
+		csb.texture_margin_bottom = 10.0
+		csb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+		csb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+		csb.content_margin_left = float(pad_h)
+		csb.content_margin_right = float(pad_h)
+		csb.content_margin_top = float(pad_v)
+		csb.content_margin_bottom = float(pad_v)
+		panel.add_theme_stylebox_override("panel", csb)
+	else:
+		panel.add_theme_stylebox_override("panel", make_9slice_box("res://assets/sprites/ui/frames/panel_cabinet_wood.png", 12.0, pad_h, pad_v))
 
 
 static func make_socket_box(pad_h: int = 4, pad_v: int = 4, modulate_col: Color = Color.WHITE) -> StyleBox:
@@ -103,14 +119,16 @@ static func get_number_font() -> Font:
 	return _number_font
 
 
-static func style_modal_card(panel: PanelContainer, title_label: Label = null, pad_h: int = 10, pad_v: int = 10) -> void:
+static func style_modal_card(panel: PanelContainer, title_label: Label = null, pad_h: int = 12, pad_v: int = 10) -> void:
 	if panel != null:
 		style_cabinet_panel(panel, pad_h, pad_v)
 	if title_label != null:
-		title_label.add_theme_stylebox_override("normal", make_crimson_ribbon_box(16, 4))
+		title_label.custom_minimum_size = Vector2(0, 30)
+		title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		title_label.add_theme_stylebox_override("normal", make_crimson_ribbon_box(16, 7))
 		title_label.add_theme_color_override("font_color", Color("#FFF3D6"))
-		title_label.add_theme_color_override("font_outline_color", Color("#140F1C"))
-		title_label.add_theme_constant_override("outline_size", 2)
+		title_label.add_theme_color_override("font_outline_color", Color("#3A0A12"))
+		title_label.add_theme_constant_override("outline_size", 3)
 		title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 

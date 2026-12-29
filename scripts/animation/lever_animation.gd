@@ -33,7 +33,7 @@ func _ready() -> void:
 	var handle_tex := UIDesignSystem.get_kit_tex("lever_handle_painted.png")
 	if mount_tex != null and handle_tex != null:
 		for child in get_children():
-			if child is CanvasItem and child != impact_flash:
+			if child is CanvasItem:
 				(child as CanvasItem).visible = false
 		_mount_rect = TextureRect.new()
 		_mount_rect.name = "PaintedLeverMount"
@@ -147,13 +147,11 @@ func _apply_lever_pose(knob_y: float, angle_deg: float, knob_scale: Vector2) -> 
 
 func _trigger_impact_flash() -> void:
 	pull_impacted.emit()
-	if impact_flash == null or not is_inside_tree():
-		return
-	impact_flash.visible = true
-	impact_flash.modulate = Color(1.0, 0.92, 0.62, 0.95)
-	var flash_tw := create_tween()
-	flash_tw.tween_property(impact_flash, "modulate", Color(1.0, 0.92, 0.62, 0.0), 0.12)
-	flash_tw.tween_callback(func() -> void: impact_flash.visible = false)
+	# Subtle warm brass glint on the painted lever handle itself (no blocky yellow ColorRect box!)
+	if _handle_rect != null and is_inside_tree() and not UIMotion.reduced_motion:
+		_handle_rect.modulate = Color(1.22, 1.15, 0.96, 1.0)
+		var glint_tw := create_tween()
+		glint_tw.tween_property(_handle_rect, "modulate", Color.WHITE, 0.14)
 
 
 func _on_pull_complete() -> void:

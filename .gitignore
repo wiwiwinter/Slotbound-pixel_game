@@ -1,5 +1,7 @@
 # Local agent skills (kept out of git)
 .agents/
+__pycache__/
+*.pyc
 
 # Local build & signing artifacts
 build/

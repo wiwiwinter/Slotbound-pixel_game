@@ -107,30 +107,53 @@ def draw_brass_plate_frame(W: int, H: int, corner: int = 8, inner_bg=IRON_MID, t
     return im
 
 
-def draw_button_plate(W: int, H: int, out_c, hi_c, mid_c, dark_c, spec_c) -> Image.Image:
-    """Clean 9-slice sculpted beveled button plate (zero baked-in text)."""
+def draw_button_plate(W: int, H: int, out_c, hi_c, mid_c, dark_c, spec_c, pad_y: int = 0) -> Image.Image:
+    """Clean 9-slice sculpted beveled arcade button plate with optional transparent vertical
+    hitbox padding (Balatro-style sleek 26-32px visual key inside a 44px mobile touch target!)."""
     im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     px = im.load()
-    px_rect(px, W, H, 1, 0, W - 1, H, INK)
-    px_rect(px, W, H, 0, 1, W, H - 1, INK)
+    y0 = pad_y
+    y1 = H - pad_y
+    px_rect(px, W, H, 1, y0, W - 1, y1, INK)
+    px_rect(px, W, H, 0, y0 + 1, W, y1 - 1, INK)
     # Outer metallic rim
-    px_rect(px, W, H, 1, 1, W - 1, H - 1, out_c)
+    px_rect(px, W, H, 1, y0 + 1, W - 1, y1 - 1, out_c)
     # Lower 3D thickness lip (3px)
-    px_rect(px, W, H, 2, 2, W - 2, H - 2, dark_c)
+    px_rect(px, W, H, 2, y0 + 2, W - 2, y1 - 2, dark_c)
     # Main face
-    px_rect(px, W, H, 2, 2, W - 2, H - 4, mid_c)
+    px_rect(px, W, H, 2, y0 + 2, W - 2, y1 - 4, mid_c)
     # Top bevel highlight + specular center glint
-    px_rect(px, W, H, 2, 2, W - 2, 4, hi_c)
-    px_rect(px, W, H, 4, 2, W - 4, 3, spec_c)
+    px_rect(px, W, H, 2, y0 + 2, W - 2, y0 + 4, hi_c)
+    px_rect(px, W, H, 4, y0 + 2, W - 4, y0 + 3, spec_c)
     # Side bevel highlights/shadows
-    px_rect(px, W, H, 2, 3, 3, H - 4, hi_c)
-    px_rect(px, W, H, W - 3, 3, W - 2, H - 4, dark_c)
+    px_rect(px, W, H, 2, y0 + 3, 3, y1 - 4, hi_c)
+    px_rect(px, W, H, W - 3, y0 + 3, W - 2, y1 - 4, dark_c)
     # Inner bottom edge crisp shadow
-    px_rect(px, W, H, 2, H - 5, W - 2, H - 4, dark_c)
+    px_rect(px, W, H, 2, y1 - 5, W - 2, y1 - 4, dark_c)
     # Corner rivets
-    for rx, ry in [(3, 3), (W - 5, 3)]:
+    for rx, ry in [(3, y0 + 3), (W - 5, y0 + 3)]:
         px_rect(px, W, H, rx, ry, rx + 2, ry + 2, spec_c)
-    px[0, 0] = px[W - 1, 0] = px[0, H - 1] = px[W - 1, H - 1] = (0, 0, 0, 0)
+    px[0, y0] = px[W - 1, y0] = px[0, y1 - 1] = px[W - 1, y1 - 1] = (0, 0, 0, 0)
+    return im
+
+
+def draw_hold_padlock() -> Image.Image:
+    """Crisp 14x14 antique-brass pixel padlock for held reels (replaces wide orange banner!)."""
+    W, H = 14, 14
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    px = im.load()
+    # Shackle (top arch)
+    px_rect(px, W, H, 4, 1, 10, 6, INK)
+    px_rect(px, W, H, 5, 2, 9, 6, BRASS_HI)
+    px_rect(px, W, H, 6, 3, 8, 6, (0, 0, 0, 0))
+    # Lock body
+    px_rect(px, W, H, 2, 5, 12, 13, INK)
+    px_rect(px, W, H, 3, 6, 11, 12, GOLD_MID)
+    px_rect(px, W, H, 3, 6, 11, 7, GOLD_HI)
+    px_rect(px, W, H, 3, 11, 11, 12, GOLD_DARK)
+    # Keyhole
+    px_rect(px, W, H, 6, 8, 8, 11, INK)
+    px[4, 7] = GOLD_SPEC
     return im
 
 
@@ -221,16 +244,21 @@ def build_all() -> None:
         KIT_DIR / "equip_dock_bar.png", "PNG"
     )
 
-    # 6. Clean blank 9-slice Beveled Control-Deck Buttons (36x32 each, zero baked-in text!)
-    draw_button_plate(36, 32, BRASS_OUT, GOLD_HI, GOLD_MID, GOLD_DARK, GOLD_SPEC).save(
+    # 6. Sleek Arcade Control-Deck Keys (32px brass Spin + 26px dark-iron Bet/Reroll/Nudge inside 44px transparent hitboxes!)
+    draw_button_plate(44, 44, BRASS_OUT, GOLD_HI, GOLD_MID, GOLD_DARK, GOLD_SPEC, pad_y=6).save(
         KIT_DIR / "btn_deck_spin.png", "PNG"
     )
-    iron_btn = draw_button_plate(36, 32, BRASS_DARK, (108, 100, 114, 255), (72, 66, 78, 255), (42, 37, 48, 255), (156, 148, 162, 255))
+    iron_btn = draw_button_plate(
+        44, 44, BRASS_DARK, (108, 100, 114, 255), (72, 66, 78, 255), (42, 37, 48, 255), (156, 148, 162, 255), pad_y=9
+    )
     iron_btn.save(KIT_DIR / "btn_deck_bet.png", "PNG")
     iron_btn.save(KIT_DIR / "btn_deck_reroll.png", "PNG")
     iron_btn.save(KIT_DIR / "btn_deck_nudge.png", "PNG")
 
-    # 7. Clean octagonal Hero Class Medallions (transparent corners)
+    # 7. Crisp 14x14 antique-brass Hold padlock icon
+    draw_hold_padlock().save(KIT_DIR / "icon_hold_lock.png", "PNG")
+
+    # 8. Clean octagonal Hero Class Medallions (transparent corners)
     clean_medallion_corners()
 
     print("Built 100% clean blank modular 9-slice UI kit (zero black boxes, zero mockup ghosts).")

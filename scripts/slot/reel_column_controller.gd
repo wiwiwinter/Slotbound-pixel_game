@@ -31,6 +31,7 @@ var _spin_streak_overlay: Control
 var _drum_top_shade: ColorRect
 var _drum_bottom_shade: ColorRect
 var _hold_badge: Label = null
+var _hold_lock_icon: TextureRect = null
 var _buffer_symbols: Array[SlotSymbolData] = []
 
 var _scroll_offset: float = 0.0
@@ -182,6 +183,16 @@ func _build_reel_strip_nodes() -> void:
 	_hold_badge.visible = false
 	UIDesignSystem.apply_number_font(_hold_badge, 10)
 	_clip_box.add_child(_hold_badge)
+	_hold_lock_icon = TextureRect.new()
+	_hold_lock_icon.name = "HoldLockIcon"
+	_hold_lock_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hold_lock_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_hold_lock_icon.texture = UIDesignSystem.get_kit_tex("icon_hold_lock.png")
+	_hold_lock_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_hold_lock_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_hold_lock_icon.size = Vector2(14.0, 14.0)
+	_hold_lock_icon.visible = false
+	_clip_box.add_child(_hold_lock_icon)
 	_layout_cells()
 
 
@@ -190,7 +201,18 @@ func set_hold_badge(badge_text: String, is_enemy_lock: bool = false) -> void:
 		return
 	if badge_text.is_empty():
 		_hold_badge.visible = false
+		if _hold_lock_icon != null:
+			_hold_lock_icon.visible = false
 		return
+	var cw := maxf(48.0, _clip_box.size.x)
+	if not is_enemy_lock and _hold_lock_icon != null and _hold_lock_icon.texture != null:
+		# Crisp top-right antique-brass padlock badge (keeps top reel symbol 100% readable!)
+		_hold_badge.visible = false
+		_hold_lock_icon.visible = true
+		_hold_lock_icon.position = Vector2(cw - 17.0, 3.0)
+		return
+	if _hold_lock_icon != null:
+		_hold_lock_icon.visible = false
 	_hold_badge.text = badge_text
 	_hold_badge.visible = true
 	var bg := Color("#8A1C28") if is_enemy_lock else Color("#E8A628")
@@ -198,9 +220,8 @@ func set_hold_badge(badge_text: String, is_enemy_lock: bool = false) -> void:
 	var brd := Color("#FF6B7A") if is_enemy_lock else Color("#FFF0A8")
 	_hold_badge.add_theme_color_override("font_color", fg)
 	_hold_badge.add_theme_stylebox_override("normal", UIPalette.make_pixel_box(bg, brd, 1, 1, 4, 1))
-	var w := maxf(44.0, _clip_box.size.x - 6.0)
-	_hold_badge.position = Vector2(3.0, 2.0)
-	_hold_badge.size = Vector2(w, 16.0)
+	_hold_badge.position = Vector2(cw - 44.0, 2.0)
+	_hold_badge.size = Vector2(42.0, 15.0)
 
 
 func setup_initial_window(

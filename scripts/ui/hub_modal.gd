@@ -113,15 +113,19 @@ func _ready() -> void:
 
 
 func _apply_styles() -> void:
-	UIDesignSystem.style_card(card_panel, UIPalette.FOCUS_GOLD, UIPalette.BG_HUD, 10, 8)
-	hub_title_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+	UIDesignSystem.style_cabinet_panel(card_panel, 10, 8)
+	hub_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hub_title_label.add_theme_color_override("font_color", Color("#FFF4D2"))
+	hub_title_label.add_theme_color_override("font_outline_color", Color("#3A0A12"))
+	hub_title_label.add_theme_constant_override("outline_size", 3)
+	hub_title_label.add_theme_stylebox_override("normal", UIDesignSystem.make_crimson_ribbon_box(24, 5))
 	shards_label.add_theme_color_override("font_color", UIPalette.TEXT_MANA)
 	UIDesignSystem.apply_number_font(shards_label, 12)
 	facility_hint_label.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
 	feedback_label.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
 	UIDesignSystem.style_button(save_run_button, &"stone")
 	UIDesignSystem.style_button(resume_run_button, &"amber")
-	UIDesignSystem.style_button(close_hub_button, &"stone")
+	UIDesignSystem.style_button(close_hub_button, &"danger")
 	for btn in [upgrades_tab_button, unlocks_tab_button, shrine_tab_button, history_tab_button, save_run_button, resume_run_button, close_hub_button]:
 		UIDesignSystem.attach_press_feedback(btn)
 
@@ -362,10 +366,12 @@ func _rebuild_list() -> void:
 			LongPressHint.attach(btn, Callable())
 			btn.disabled = (not unlocked) and _save_manager.soul_shards < cost
 			var is_legendary := item_res != null and item_res.rarity == ItemData.Rarity.LEGENDARY
-			UIDesignSystem.style_button(btn, &"amber" if is_keepsake else (&"selected" if unlocked else (&"amber" if is_legendary and not btn.disabled else &"stone")))
+			# Keep dark-iron background behind Legendary gold text for crisp >8:1 contrast (no yellow-on-gold!)
+			UIDesignSystem.style_button(btn, &"amber" if is_keepsake else (&"selected" if unlocked else &"stone"))
 			if is_legendary and not unlocked:
-				btn.add_theme_color_override("font_color", Color("#FFAE38"))
-				btn.add_theme_color_override("font_disabled_color", Color("#B5844A"))
+				btn.add_theme_color_override("font_color", Color("#FFD86B"))
+				btn.add_theme_color_override("font_hover_color", Color("#FFF0A8"))
+				btn.add_theme_color_override("font_disabled_color", Color("#B59862"))
 			btn.pressed.connect(func() -> void: _on_smith_item_pressed(iid))
 			content_list.add_child(btn)
 			_item_buttons.append(btn)

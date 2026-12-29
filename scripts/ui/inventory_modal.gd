@@ -140,7 +140,7 @@ func set_category_filter(category_id: int) -> void:
 
 
 func _apply_styles() -> void:
-	UIDesignSystem.style_card(card_panel, UIPalette.FOCUS_GOLD, UIPalette.BG_HUD, 10, 8)
+	UIDesignSystem.style_cabinet_panel(card_panel, 10, 8)
 	UIDesignSystem.style_recessed_box(tooltip_panel, UIPalette.BORDER_IRON_DARK, 8, 6)
 	bag_count_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	UIDesignSystem.apply_number_font(bag_count_label, 11)
@@ -153,7 +153,7 @@ func _apply_styles() -> void:
 	UIDesignSystem.style_button(toggle_relics_button, &"selected")
 	UIDesignSystem.style_button(primary_button, &"primary")
 	UIDesignSystem.style_button(secondary_button, &"amber")
-	UIDesignSystem.style_button(close_button, &"stone")
+	UIDesignSystem.style_button(close_button, &"danger")
 	for btn in [toggle_stats_button, toggle_relics_button, primary_button, secondary_button, close_button]:
 		if btn != null:
 			UIDesignSystem.attach_press_feedback(btn)
@@ -602,26 +602,18 @@ func _format_comparison_delta(item: ItemData) -> String:
 
 func _style_slot_button(btn: Button, item: ItemData, is_selected: bool) -> void:
 	if is_selected:
-		var box := UIPalette.make_pixel_box(UIPalette.TAB_AMBER_ACTIVE, UIPalette.BORDER_IRON_DARK, 2, 2, 4, 4)
+		var box := UIDesignSystem.make_active_gold_socket_box(4, 4)
 		btn.add_theme_stylebox_override("normal", box)
 		btn.add_theme_stylebox_override("hover", box)
-		btn.add_theme_color_override("font_color", UIPalette.TAB_AMBER_INK)
+		btn.add_theme_color_override("font_color", Color("#1C1018"))
 	elif item != null:
 		var border := item.get_rarity_color() if item.rarity > ItemData.Rarity.COMMON else UIPalette.BORDER_IRON_DARK
-		btn.add_theme_stylebox_override(
-			"normal",
-			UIPalette.make_pixel_box(UIPalette.TAB_STONE_IDLE, border, 2, 2, 4, 4)
-		)
-		btn.add_theme_stylebox_override(
-			"hover",
-			UIPalette.make_pixel_box(UIPalette.TAB_STONE_HOVER, UIPalette.FOCUS_GOLD, 2, 2, 4, 4)
-		)
+		var tint := border.lerp(Color.WHITE, 0.50) if border != UIPalette.BORDER_IRON_DARK else Color.WHITE
+		btn.add_theme_stylebox_override("normal", UIDesignSystem.make_socket_box(4, 4, tint))
+		btn.add_theme_stylebox_override("hover", UIDesignSystem.make_socket_box(4, 4, Color(1.16, 1.12, 1.02, 1.0)))
 		btn.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
 	else:
-		btn.add_theme_stylebox_override(
-			"normal",
-			UIPalette.make_pixel_box(UIPalette.BG_CABINET_RECESSED, UIPalette.TAB_STONE_BORDER, 1, 2, 4, 4)
-		)
+		btn.add_theme_stylebox_override("normal", UIDesignSystem.make_socket_box(4, 4, Color(0.86, 0.86, 0.92, 1.0)))
 		btn.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
 
 

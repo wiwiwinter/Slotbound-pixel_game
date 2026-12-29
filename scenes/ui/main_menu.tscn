@@ -2,7 +2,6 @@
 
 [ext_resource type="Script" path="res://scripts/ui/main_menu.gd" id="1_script"]
 [ext_resource type="Texture2D" path="res://assets/sprites/environment/main_menu_banner_bg.png" id="2_bg"]
-[ext_resource type="Texture2D" path="res://assets/sprites/ui/skull_crest.png" id="3_skull"]
 [ext_resource type="Texture2D" path="res://assets/sprites/characters/player_knight.png" id="4_hero"]
 [ext_resource type="Texture2D" path="res://assets/sprites/characters/enemy_warden_boss.png" id="5_boss"]
 
@@ -71,16 +70,16 @@ size_flags_vertical = 3
 
 [node name="MenuCard" type="PanelContainer" parent="MenuScroll/Center"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(334, 0)
+custom_minimum_size = Vector2(246, 0)
 layout_mode = 2
 
 [node name="MenuVBox" type="VBoxContainer" parent="MenuScroll/Center/MenuCard"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 5
 
 [node name="HeroBanner" type="PanelContainer" parent="MenuScroll/Center/MenuCard/MenuVBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 128)
+custom_minimum_size = Vector2(0, 118)
 clip_contents = true
 layout_mode = 2
 
@@ -122,15 +121,6 @@ texture = ExtResource("4_hero")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="SkullPreview" type="TextureRect" parent="MenuScroll/Center/MenuCard/MenuVBox/HeroBanner/BannerVBox/CrestRow"]
-custom_minimum_size = Vector2(44, 20)
-layout_mode = 2
-size_flags_vertical = 4
-texture_filter = 1
-texture = ExtResource("3_skull")
-expand_mode = 1
-stretch_mode = 5
-
 [node name="BossPreview" type="TextureRect" parent="MenuScroll/Center/MenuCard/MenuVBox/HeroBanner/BannerVBox/CrestRow"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(46, 40)
@@ -148,10 +138,10 @@ layout_mode = 2
 [node name="ContinueButton" type="Button" parent="MenuScroll/Center/MenuCard/MenuVBox"]
 unique_name_in_owner = true
 visible = false
-custom_minimum_size = Vector2(280, 48)
+custom_minimum_size = Vector2(226, 44)
 layout_mode = 2
 focus_mode = 2
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 11
 text = "Continue Run"
 
 [node name="MetaSummaryPanel" type="PanelContainer" parent="MenuScroll/Center/MenuCard/MenuVBox"]
@@ -220,10 +210,10 @@ autowrap_mode = 2
 
 [node name="PlayButton" type="Button" parent="MenuScroll/Center/MenuCard/MenuVBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(280, 48)
+custom_minimum_size = Vector2(226, 44)
 layout_mode = 2
 focus_mode = 2
-theme_override_font_sizes/font_size = 15
+theme_override_font_sizes/font_size = 13
 text = "NEW RUN"
 
 [node name="FeatureRow" type="HBoxContainer" parent="MenuScroll/Center/MenuCard/MenuVBox"]

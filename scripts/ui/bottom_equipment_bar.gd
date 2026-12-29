@@ -67,8 +67,19 @@ func _on_inventory_changed() -> void:
 
 
 func _apply_styles() -> void:
-	UIDesignSystem.style_cabinet_panel(self, 5, 5)
-	UIDesignSystem.style_recessed_box(inspector_panel, UIPalette.BORDER_IRON_DARK, 6, 2)
+	# Unified riveted bronze-and-iron Equipment Dock rail (matches Battle UI Mockup!)
+	var dock_tex := UIDesignSystem.get_kit_tex("equip_dock_bar.png")
+	if dock_tex != null:
+		var dsb := StyleBoxTexture.new()
+		dsb.texture = dock_tex
+		dsb.content_margin_left = 8.0
+		dsb.content_margin_right = 8.0
+		dsb.content_margin_top = 6.0
+		dsb.content_margin_bottom = 4.0
+		add_theme_stylebox_override("panel", dsb)
+	else:
+		UIDesignSystem.style_cabinet_panel(self, 5, 5)
+	inspector_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	capacity_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	relic_count_label.add_theme_color_override("font_color", UIPalette.TEXT_MANA)
 	detail_label.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
@@ -210,31 +221,20 @@ func _refresh_tab_styles() -> void:
 			occupied = _inventory != null and not _inventory.backpack.is_empty()
 
 		if is_active:
-			var active_box := UIPalette.make_pixel_box(
-				UIPalette.TAB_AMBER_ACTIVE, UIPalette.BORDER_IRON_DARK, 2, 2, 4, 4
-			)
+			var active_box := UIDesignSystem.make_active_gold_socket_box(4, 4)
 			btn.add_theme_stylebox_override("normal", active_box)
 			btn.add_theme_stylebox_override("hover", active_box)
 			btn.add_theme_color_override("font_color", UIPalette.TAB_AMBER_INK)
 		elif occupied:
-			btn.add_theme_stylebox_override(
-				"normal",
-				UIPalette.make_pixel_box(UIPalette.TAB_STONE_IDLE, rarity_border, 2, 2, 4, 4)
-			)
-			btn.add_theme_stylebox_override(
-				"hover",
-				UIPalette.make_pixel_box(UIPalette.TAB_STONE_HOVER, UIPalette.TAB_STONE_BORDER, 2, 2, 4, 4)
-			)
+			var tint := Color(1.0, 1.0, 1.0, 1.0)
+			if rarity_border != UIPalette.BORDER_IRON_DARK:
+				tint = rarity_border.lerp(Color.WHITE, 0.45)
+			btn.add_theme_stylebox_override("normal", UIDesignSystem.make_socket_box(4, 4, tint))
+			btn.add_theme_stylebox_override("hover", UIDesignSystem.make_socket_box(4, 4, Color(1.15, 1.12, 1.02, 1.0)))
 			btn.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
 		else:
-			btn.add_theme_stylebox_override(
-				"normal",
-				UIPalette.make_pixel_box(UIPalette.BG_CABINET_RECESSED, UIPalette.TAB_STONE_BORDER, 1, 2, 4, 4)
-			)
-			btn.add_theme_stylebox_override(
-				"hover",
-				UIPalette.make_pixel_box(UIPalette.BG_HUD, UIPalette.FOCUS_GOLD, 1, 2, 4, 4)
-			)
+			btn.add_theme_stylebox_override("normal", UIDesignSystem.make_socket_box(4, 4, Color(0.86, 0.86, 0.92, 1.0)))
+			btn.add_theme_stylebox_override("hover", UIDesignSystem.make_socket_box(4, 4, Color(1.08, 1.05, 0.95, 1.0)))
 			btn.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
 
 

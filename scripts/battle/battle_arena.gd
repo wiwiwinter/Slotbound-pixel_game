@@ -413,21 +413,36 @@ func bind_combatants(player: CombatantState, enemy: CombatantState, affix_id: St
 			else:
 				player_sprite.texture = player.stats.sprite
 		var p_accent := UIDesignSystem.get_class_accent(player.hero_class_id)
+		player_hud_card.visible = false
 		player_hud_card.add_theme_stylebox_override(
 			"panel",
 			UIPalette.make_pixel_box(UIPalette.BG_HUD, p_accent, 2, 0, 5, 1)
 		)
+	if crest_panel != null:
+		crest_panel.visible = false
+	if enemy_hud_card != null:
+		enemy_hud_card.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	if enemy_name_label != null:
+		enemy_name_label.visible = false
+	if enemy_hp_text != null:
+		enemy_hp_text.visible = false
+	if enemy_intent_panel != null:
+		enemy_intent_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+		if enemy_intent_label != null:
+			enemy_intent_label.add_theme_color_override("font_outline_color", Color("#140F1C"))
+			enemy_intent_label.add_theme_constant_override("outline_size", 3)
 	if enemy != null:
 		active_enemy_behavior_id = enemy.stats.behavior_id if enemy.stats != null else &"dune_raider"
 		enemy_name_label.text = enemy.display_name
 		var is_boss := enemy.stats != null and enemy.stats.is_boss
 		var is_elite := not is_boss and (not affix_id.is_empty() or (enemy.stats != null and enemy.stats.relic_drop_chance >= 0.99))
 		if parchment_frame != null:
-			var frame_border := Color("#C93848") if is_boss else (Color("#8B5CE6") if is_elite else UIPalette.BORDER_IRON_DARK)
-			parchment_frame.add_theme_stylebox_override(
-				"panel",
-				UIPalette.make_pixel_box(UIPalette.PARCHMENT_LIGHT, frame_border, 2, 0, 2, 2)
-			)
+			if is_boss:
+				parchment_frame.add_theme_stylebox_override("panel", UIPalette.make_pixel_box(Color("#1A1320"), Color("#D93848"), 3, 0, 3, 3))
+			elif is_elite:
+				parchment_frame.add_theme_stylebox_override("panel", UIPalette.make_pixel_box(Color("#1A1320"), Color("#9E62F0"), 3, 0, 3, 3))
+			else:
+				UIDesignSystem.style_card(parchment_frame, UIPalette.FOCUS_GOLD, UIPalette.BG_HUD, 4, 4)
 		if enemy.stats != null and enemy.stats.sprite != null:
 			var e_sheet := CombatantAnimator.get_enemy_idle_sheet(enemy.stats.sprite)
 			if e_sheet != null and enemy_animator != null:
@@ -439,6 +454,7 @@ func bind_combatants(player: CombatantState, enemy: CombatantState, affix_id: St
 				enemy_animator.set_static_texture(enemy.stats.sprite)
 			else:
 				enemy_sprite.texture = enemy.stats.sprite
+	player_sprite.flip_h = false
 	enemy_sprite.flip_h = false
 	if enemy_animator != null and enemy != null:
 		enemy_animator.set_boss_phase2_tint(enemy.boss_phase >= 2)
@@ -470,6 +486,7 @@ func bind_non_combat_event(encounter: EncounterNodeData, player: CombatantState)
 				enemy_animator.set_static_texture(encounter.event_sprite)
 			else:
 				enemy_sprite.texture = encounter.event_sprite
+		player_sprite.flip_h = false
 		enemy_sprite.flip_h = false
 		_fit_sprite(enemy_sprite, enemy_sprite_slot)
 		encounter_label.text = "Stage %d/%d: %s" % [

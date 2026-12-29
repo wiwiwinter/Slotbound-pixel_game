@@ -117,12 +117,17 @@ func _ready() -> void:
 	choice_buttons.clear()
 	if outcome_title_label != null:
 		UIDesignSystem.apply_number_font(outcome_title_label, 12)
+		outcome_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		outcome_title_label.add_theme_color_override("font_color", Color("#FFF4D2"))
+		outcome_title_label.add_theme_color_override("font_outline_color", Color("#3A0A12"))
+		outcome_title_label.add_theme_constant_override("outline_size", 3)
+		outcome_title_label.add_theme_stylebox_override("normal", UIDesignSystem.make_crimson_ribbon_box(22, 6))
 	if outcome_body_label != null:
 		UIDesignSystem.apply_number_font(outcome_body_label, 10)
 		outcome_body_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		outcome_body_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	if outcome_card != null:
-		UIDesignSystem.style_card(outcome_card, UIPalette.FOCUS_GOLD, UIPalette.BG_HUD, 10, 10)
+		UIDesignSystem.style_cabinet_panel(outcome_card, 12, 10)
 	for idx in range(choice_buttons_box.get_child_count()):
 		var btn := choice_buttons_box.get_child(idx) as Button
 		UIDesignSystem.apply_number_font(btn, 10)
@@ -946,9 +951,9 @@ func _on_modal_choices_ready(
 	button_entries: Array
 ) -> void:
 	_sync_hud_only()
-	UIDesignSystem.style_card(outcome_card, UIPalette.FOCUS_GOLD, UIPalette.BG_HUD, 10, 10)
+	UIDesignSystem.style_cabinet_panel(outcome_card, 12, 10)
 	outcome_title_label.text = title
-	outcome_title_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+	outcome_title_label.add_theme_color_override("font_color", Color("#FFF4D2"))
 	outcome_body_label.text = body
 
 	restart_battle_button.visible = false
@@ -1023,22 +1028,20 @@ func _resolve_progression_choice_icon(label_text: String) -> Texture2D:
 func _apply_reward_rarity_border(btn: Button, label_text: String) -> void:
 	if btn == null:
 		return
+	if label_text.contains("[Uncommon]") or label_text.contains("Reel Upgrade") or label_text.contains("Study the Reels"):
+		UIDesignSystem.style_button(btn, &"emerald")
+		return
 	var accent: Color = Color.TRANSPARENT
 	if label_text.contains("[Legendary]"):
-		accent = Color("#FFAE38")
+		accent = Color("#FFD86B")
 	elif label_text.contains("[Epic]"):
-		accent = Color("#C278FF")
+		accent = Color("#D294FF")
 	elif label_text.contains("[Rare]") or label_text.contains("Relic:"):
 		accent = UIPalette.TEXT_MANA
-	elif label_text.contains("[Uncommon]") or label_text.contains("Reel Upgrade") or label_text.contains("Study the Reels"):
-		accent = Color("#4CC970")
 	if accent == Color.TRANSPARENT:
 		return
-	var norm := UIDesignSystem.make_3d_pixel_box(UIPalette.TAB_STONE_IDLE, accent, 8, 5, false)
-	var hov := UIDesignSystem.make_3d_pixel_box(UIPalette.TAB_STONE_HOVER, accent.lightened(0.18), 8, 5, false)
-	btn.add_theme_stylebox_override("normal", norm)
-	btn.add_theme_stylebox_override("hover", hov)
-	btn.add_theme_color_override("font_color", accent.lightened(0.25))
+	btn.add_theme_color_override("font_color", accent)
+	btn.add_theme_color_override("font_hover_color", Color.WHITE)
 
 
 func _sync_map_fog_state() -> void:

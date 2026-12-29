@@ -15,11 +15,19 @@ var _run_seed: int = 0
 
 func _ready() -> void:
 	UIDesignSystem.apply_number_font(floor_tag, 10)
-	# Carved dark-oak & antique-brass exploration ribbon bar
-	add_theme_stylebox_override(
-		"panel",
-		UIPalette.make_pixel_box(Color("#2E2019"), Color("#B88636"), 2, 0, 8, 3)
-	)
+	# Carved dark-oak curled scroll ribbon bar (matches Battle UI Mockup!)
+	var wood_tex := UIDesignSystem.get_kit_tex("wood_ribbon_bar.png")
+	if wood_tex != null:
+		var wsb := StyleBoxTexture.new()
+		wsb.texture = wood_tex
+		wsb.content_margin_left = 14.0
+		wsb.content_margin_right = 14.0
+		wsb.content_margin_top = 3.0
+		wsb.content_margin_bottom = 3.0
+		add_theme_stylebox_override("panel", wsb)
+	else:
+		add_theme_stylebox_override("panel", UIPalette.make_pixel_box(Color("#2E2019"), Color("#B88636"), 2, 0, 8, 3))
+	floor_tag.visible = false
 	floor_tag.add_theme_color_override("font_color", Color("#FFD966"))
 	# Gold brass [MAP] pill badge on the right edge
 	if expand_hint != null:

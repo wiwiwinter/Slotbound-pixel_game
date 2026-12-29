@@ -56,61 +56,41 @@ func bind_node(node: DungeonMapNode, allow_selection: bool = true, revealed: boo
 	var can_click := allow_selection and node.is_selectable()
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if (can_click or node.state != DungeonMapNode.NodeState.COMPLETED) else Control.CURSOR_ARROW
 
+	var empty_sb := StyleBoxEmpty.new()
+	add_theme_stylebox_override("normal", empty_sb)
+	add_theme_stylebox_override("hover", empty_sb)
+	add_theme_stylebox_override("pressed", empty_sb)
+	add_theme_stylebox_override("disabled", empty_sb)
+
 	if not revealed:
-		icon = UIDesignSystem.get_ui_icon(&"prism")
+		icon = _medallion_for_type(EncounterNodeData.EncounterType.MYSTERY, true)
 		text = ""
 		tooltip_text = "Unknown\nAdvance closer to scout this location."
-		var fog_bg := Color("#231D2D") if can_click else Color("#181320")
-		var fog_border := Color("#8B7D9E") if can_click else Color("#433952")
-		var fog_box := UIPalette.make_pixel_box(fog_bg, fog_border, 2 if can_click else 1, 2, 4, 4)
-		var fog_hov := UIPalette.make_pixel_box(fog_bg.lightened(0.12), Color("#A696BA"), 2, 2, 4, 4)
-		add_theme_stylebox_override("normal", fog_box)
-		add_theme_stylebox_override("hover", fog_hov)
-		add_theme_stylebox_override("disabled", fog_box)
-		modulate = Color(0.68, 0.66, 0.76, 0.88) if can_click else Color(0.56, 0.54, 0.64, 0.78)
-		_set_tag("NEXT" if can_click else "?", Color("#B6A8CC") if can_click else UIPalette.TEXT_MUTED)
+		modulate = Color(0.92, 0.88, 0.82, 0.96) if can_click else Color(0.76, 0.72, 0.66, 0.86)
+		_set_tag("NEXT" if can_click else "", Color("#FFE28A") if can_click else UIPalette.TEXT_MUTED)
 		return
 
-	icon = _icon_for_type(node.encounter_type)
+	icon = _medallion_for_type(node.encounter_type, false)
 	text = ""
 	tooltip_text = "%s (%s)\n%s" % [node.title, _type_name(node.encounter_type), node.subtitle]
 
 	match node.state:
 		DungeonMapNode.NodeState.COMPLETED:
-			var box := UIPalette.make_pixel_box(Color("#2D2534"), Color("#8C7654"), 2, 3, 4, 4)
-			add_theme_stylebox_override("normal", box)
-			add_theme_stylebox_override("disabled", box)
-			modulate = Color(0.80, 0.78, 0.72, 0.85)
-			_set_tag("OK", Color("#C9B48C"))
+			modulate = Color(0.72, 0.68, 0.62, 0.82)
+			_set_tag("OK", Color("#7A5C38"))
 		DungeonMapNode.NodeState.CURRENT:
-			var cur_box := UIDesignSystem.make_3d_pixel_box(Color("#4E3524"), UIPalette.FOCUS_GOLD, 4, 4, false)
-			add_theme_stylebox_override("normal", cur_box)
-			add_theme_stylebox_override("hover", cur_box)
-			add_theme_stylebox_override("disabled", cur_box)
-			_set_tag("YOU", UIPalette.TEXT_GOLD)
-			_start_pulse(Color(1.22, 1.16, 0.92, 1.0))
+			modulate = Color(1.12, 1.08, 0.96, 1.0)
+			_set_tag("YOU", Color("#FFE28A"))
+			_start_pulse(Color(1.24, 1.18, 0.94, 1.0))
 		DungeonMapNode.NodeState.AVAILABLE:
-			var avail_bg := Color("#6E2428") if is_boss else Color("#3D3248")
 			var type_border := _accent_for_type(node.encounter_type)
-			var avail_box := UIDesignSystem.make_3d_pixel_box(avail_bg, type_border, 4, 4, false)
-			add_theme_stylebox_override("normal", avail_box)
-			add_theme_stylebox_override("hover", UIDesignSystem.make_3d_pixel_box(avail_bg.lightened(0.15), UIPalette.TEXT_GOLD, 4, 4, false))
-			add_theme_stylebox_override("pressed", UIDesignSystem.make_3d_pixel_box(avail_bg.darkened(0.15), UIPalette.BORDER_IRON_DARK, 4, 4, true))
 			_set_tag("BOSS" if is_boss else "NEXT", type_border)
-			_start_pulse(Color(1.15, 1.12, 0.95, 1.0))
+			_start_pulse(Color(1.18, 1.14, 0.96, 1.0))
 		DungeonMapNode.NodeState.SPECIAL:
-			var sp_box := UIDesignSystem.make_3d_pixel_box(Color("#41245A"), Color("#C278FF"), 4, 4, false)
-			add_theme_stylebox_override("normal", sp_box)
-			add_theme_stylebox_override("hover", UIDesignSystem.make_3d_pixel_box(Color("#543074"), UIPalette.FOCUS_GOLD, 4, 4, false))
 			_set_tag("?", Color("#E0B8FF"))
 			_start_pulse(Color(1.18, 0.96, 1.25, 1.0))
 		_:
-			var lock_box := UIPalette.make_pixel_box(Color("#1F1926"), Color("#4A3F58"), 1, 2, 4, 4)
-			var lock_hov := UIPalette.make_pixel_box(Color("#2D2538"), Color("#8A7B9E"), 1, 2, 4, 4)
-			add_theme_stylebox_override("normal", lock_box)
-			add_theme_stylebox_override("hover", lock_hov)
-			add_theme_stylebox_override("disabled", lock_box)
-			modulate = Color(0.72, 0.70, 0.78, 0.86)
+			modulate = Color(0.84, 0.80, 0.74, 0.90)
 			_set_tag("BOSS" if is_boss else "", UIPalette.TEXT_MUTED)
 
 
@@ -151,6 +131,23 @@ func _accent_for_type(et: EncounterNodeData.EncounterType) -> Color:
 			return Color("#C278FF")
 		_:
 			return UIPalette.FOCUS_GOLD
+
+
+func _medallion_for_type(et: EncounterNodeData.EncounterType, fogged: bool = false) -> Texture2D:
+	if fogged:
+		var myst_m := UIDesignSystem.get_kit_tex("map_medallion_mystery.png")
+		return myst_m if myst_m != null else UIDesignSystem.get_ui_icon(&"prism")
+	var key := "normal"
+	match et:
+		EncounterNodeData.EncounterType.NORMAL: key = "normal"
+		EncounterNodeData.EncounterType.ELITE: key = "elite"
+		EncounterNodeData.EncounterType.BOSS: key = "boss"
+		EncounterNodeData.EncounterType.TREASURE: key = "treasure"
+		EncounterNodeData.EncounterType.MERCHANT: key = "merchant"
+		EncounterNodeData.EncounterType.REST: key = "rest"
+		EncounterNodeData.EncounterType.MYSTERY: key = "mystery"
+	var med := UIDesignSystem.get_kit_tex("map_medallion_%s.png" % key)
+	return med if med != null else _icon_for_type(et)
 
 
 func _icon_for_type(et: EncounterNodeData.EncounterType) -> Texture2D:

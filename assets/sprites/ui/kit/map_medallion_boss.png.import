@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://7y3s008xoces"
-path="res://.godot/imported/skull_crest.png-14ed4eb7c4cf53b4ad83a6aa599e7350.ctex"
+uid="uid://bn0u10kohmta8"
+path="res://.godot/imported/map_medallion_boss.png-07be460afe52ac287ea336df75d7f784.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/ui/skull_crest.png"
-dest_files=["res://.godot/imported/skull_crest.png-14ed4eb7c4cf53b4ad83a6aa599e7350.ctex"]
+source_file="res://assets/sprites/ui/kit/map_medallion_boss.png"
+dest_files=["res://.godot/imported/map_medallion_boss.png-07be460afe52ac287ea336df75d7f784.ctex"]
 
 [params]
 

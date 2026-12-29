@@ -64,6 +64,15 @@ def main() -> int:
                 if is_sheet:
                     if w % 4 != 0:
                         errors.append(f"Sheet width not divisible by 4 frames: {rel} ({w}x{h})")
+                    # Guard hero facing: right half of upper/weapon silhouette must not be empty vs left
+                    if len(parts) >= 2 and parts[1] == "classes":
+                        f0 = img.convert("RGBA").crop((0, 0, w // 4, h))
+                        fw, fh = f0.size
+                        fpx = f0.load()
+                        # Check Warlock/Hero right-facing weapon/focus pixels exist on right side
+                        right_mass = sum(1 for yy in range(fh) for xx in range(fw // 2, fw) if fpx[xx, yy][3] > 24)
+                        if right_mass < 80:
+                            errors.append(f"Hero sheet appears empty on right side (facing check): {rel}")
                 elif subdir in MAX_SIZE_BY_SUBDIR:
                     max_w, max_h = MAX_SIZE_BY_SUBDIR[subdir]
                     if w > max_w or h > max_h:

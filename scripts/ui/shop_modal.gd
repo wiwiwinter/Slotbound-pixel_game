@@ -33,6 +33,7 @@ var _prob_config: SlotProbabilityConfig = null
 var mode: ShopMode = ShopMode.BUY
 var selected_index: int = 0
 var _entry_buttons: Array[Button] = []
+var _stock_grid: GridContainer = null
 var _last_action_note: String = "Visited the Wandering Broker."
 
 
@@ -61,27 +62,22 @@ func _ready() -> void:
 
 
 func _apply_styles() -> void:
-	# Carved warm dark-oak & riveted antique-brass merchant frame (matches UI Art Direction Sheet)
+	# Carved warm dark-oak & riveted antique-brass merchant frame (matches UI Art Direction Sheet 1 Right)
 	UIDesignSystem.style_cabinet_panel(card_panel, 10, 8)
-	tooltip_panel.add_theme_stylebox_override(
-		"panel",
-		UIPalette.make_pixel_box(Color("#241814"), Color("#8C6226"), 2, 0, 8, 5)
-	)
-	# Crimson & gold pixel ribbon banner behind WANDERING BROKER title
+	UIDesignSystem.style_recessed_box(tooltip_panel, UIPalette.BORDER_IRON_DARK, 8, 5)
+	# Painted royal crimson & gold forked ribbon banner behind WANDERING BROKER title
 	if title_label != null:
 		title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		title_label.add_theme_color_override("font_color", Color("#FFF4D2"))
 		title_label.add_theme_color_override("font_outline_color", Color("#3A0A12"))
 		title_label.add_theme_constant_override("outline_size", 3)
-		var ribbon := UIPalette.make_pixel_box(Color("#8F1D2C"), Color("#E6A832"), 2, 0, 8, 4)
-		ribbon.border_width_bottom = 3
-		title_label.add_theme_stylebox_override("normal", ribbon)
+		title_label.add_theme_stylebox_override("normal", UIDesignSystem.make_crimson_ribbon_box(26, 6))
 	# Recessed dark-iron brass coin pill for Gold display
 	gold_label.add_theme_color_override("font_color", Color("#FFD966"))
 	UIDesignSystem.apply_number_font(gold_label, 11)
 	gold_label.add_theme_stylebox_override(
 		"normal",
-		UIPalette.make_pixel_box(Color("#1C1310"), Color("#C9943A"), 2, 0, 7, 3)
+		UIDesignSystem.make_9slice_box("res://assets/sprites/ui/frames/panel_recessed_well.png", 12.0, 8, 4)
 	)
 	discount_label.add_theme_color_override("font_color", Color("#9BE3A8"))
 	UIDesignSystem.apply_number_font(discount_label, 10)
@@ -168,7 +164,7 @@ func refresh_view() -> void:
 
 
 func _style_mode_tab(btn: Button, is_active: bool) -> void:
-	UIDesignSystem.style_button(btn, &"amber" if is_active else &"stone")
+	UIDesignSystem.style_button(btn, &"selected" if is_active else &"stone")
 
 
 func _rebuild_entry_buttons() -> void:
@@ -176,6 +172,15 @@ func _rebuild_entry_buttons() -> void:
 		stock_list.remove_child(child)
 		child.queue_free()
 	_entry_buttons.clear()
+
+	# 3-column grid of sculpted dark-iron item cards (icon on top, gold price underneath; full details in tooltip strip)
+	_stock_grid = GridContainer.new()
+	_stock_grid.name = "StockGrid3Col"
+	_stock_grid.columns = 3
+	_stock_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_stock_grid.add_theme_constant_override("h_separation", 6)
+	_stock_grid.add_theme_constant_override("v_separation", 6)
+	stock_list.add_child(_stock_grid)
 
 	if mode == ShopMode.BUY:
 		var entries := _shop_manager.stock_entries if _shop_manager != null else []
@@ -186,18 +191,18 @@ func _rebuild_entry_buttons() -> void:
 			var is_sold := bool(entry.get("sold", false))
 			var price := int(entry.get("price", 0))
 			var btn := Button.new()
-			btn.custom_minimum_size = Vector2(0, 44)
+			btn.custom_minimum_size = Vector2(84, 70)
 			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			btn.focus_mode = Control.FOCUS_ALL
 			btn.mouse_filter = Control.MOUSE_FILTER_PASS
-			btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
+			btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			btn.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+			btn.expand_icon = true
 			btn.icon = _resolve_shop_entry_icon(entry)
 			UIDesignSystem.apply_number_font(btn, 10)
-			btn.text = "%s  -  %s" % [
-				String(entry.get("title", "Item")),
-				"SOLD" if is_sold else ("%dG" % price),
-			]
+			btn.text = "SOLD" if is_sold else ("%dG" % price)
+			btn.clip_text = true
 			var e_item := entry.get("item") as ItemData
 			var e_rel := entry.get("relic") as RelicData
 			if e_item != null:
@@ -209,7 +214,7 @@ func _rebuild_entry_buttons() -> void:
 			LongPressHint.attach(btn, Callable())
 			var capture_idx := idx
 			btn.pressed.connect(func() -> void: select_entry(capture_idx))
-			stock_list.add_child(btn)
+			_stock_grid.add_child(btn)
 			_entry_buttons.append(btn)
 	else:
 		var bag := _inventory.backpack if _inventory != null else []
@@ -223,20 +228,23 @@ func _rebuild_entry_buttons() -> void:
 				else maxi(4, item.gold_value / 2)
 			)
 			var btn := Button.new()
-			btn.custom_minimum_size = Vector2(0, 44)
+			btn.custom_minimum_size = Vector2(84, 70)
 			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			btn.focus_mode = Control.FOCUS_ALL
 			btn.mouse_filter = Control.MOUSE_FILTER_PASS
-			btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
+			btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			btn.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+			btn.expand_icon = true
 			btn.icon = item.icon
 			UIDesignSystem.apply_number_font(btn, 10)
-			btn.text = "[%s] %s  (+%dG)" % [item.get_rarity_name(), item.display_name, sell_val]
+			btn.text = "+%dG" % sell_val
+			btn.clip_text = true
 			btn.tooltip_text = item.format_full_tooltip()
 			LongPressHint.attach(btn, Callable())
 			var capture_idx := idx
 			btn.pressed.connect(func() -> void: select_entry(capture_idx))
-			stock_list.add_child(btn)
+			_stock_grid.add_child(btn)
 			_entry_buttons.append(btn)
 
 	if _entry_buttons.is_empty():
@@ -283,44 +291,37 @@ func _refresh_selection_visuals() -> void:
 			and bool(_shop_manager.stock_entries[idx].get("sold", false))
 		)
 		if is_sel:
-			var sel_box := UIPalette.make_pixel_box(UIPalette.TAB_AMBER_ACTIVE, UIPalette.BORDER_IRON_DARK, 2, 2, 6, 4)
+			var sel_box := UIDesignSystem.make_active_gold_socket_box(6, 5)
 			btn.add_theme_stylebox_override("normal", sel_box)
 			btn.add_theme_stylebox_override("hover", sel_box)
-			btn.add_theme_color_override("font_color", UIPalette.TAB_AMBER_INK)
-			btn.add_theme_color_override("font_focus_color", UIPalette.TAB_AMBER_INK)
+			btn.add_theme_color_override("font_color", Color("#1C1018"))
+			btn.add_theme_color_override("font_focus_color", Color("#1C1018"))
 		elif is_sold:
-			btn.add_theme_stylebox_override(
-				"normal",
-				UIPalette.make_pixel_box(UIPalette.BG_CABINET_RECESSED, UIPalette.BORDER_IRON_DARK, 1, 2, 6, 4)
-			)
+			var sold_box := UIDesignSystem.make_9slice_box("res://assets/sprites/ui/frames/panel_recessed_well.png", 12.0, 6, 5)
+			btn.add_theme_stylebox_override("normal", sold_box)
 			btn.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
 			btn.add_theme_color_override("font_focus_color", UIPalette.TEXT_MUTED)
 		else:
 			var rarity_border := UIPalette.BORDER_IRON_DARK
-			var font_col := UIPalette.TEXT_PRIMARY
+			var font_col := Color("#FFE28A")
 			if mode == ShopMode.BUY and _shop_manager != null and idx < _shop_manager.stock_entries.size():
 				var ent: Dictionary = _shop_manager.stock_entries[idx]
 				var it := ent.get("item") as ItemData
 				var rel := ent.get("relic") as RelicData
 				if it != null and it.rarity >= ItemData.Rarity.UNCOMMON:
 					rarity_border = it.get_rarity_color()
-					font_col = it.get_rarity_color().lightened(0.20)
+					font_col = it.get_rarity_color().lightened(0.25)
 				elif rel != null:
 					rarity_border = rel.get_rarity_color()
-					font_col = rel.get_rarity_color().lightened(0.20)
+					font_col = rel.get_rarity_color().lightened(0.25)
 			elif mode == ShopMode.SELL and _inventory != null and idx < _inventory.backpack.size():
 				var b_it := _inventory.backpack[idx]
 				if b_it != null and b_it.rarity >= ItemData.Rarity.UNCOMMON:
 					rarity_border = b_it.get_rarity_color()
-					font_col = b_it.get_rarity_color().lightened(0.20)
-			btn.add_theme_stylebox_override(
-				"normal",
-				UIPalette.make_pixel_box(UIPalette.TAB_STONE_IDLE, rarity_border, 2, 2, 6, 4)
-			)
-			btn.add_theme_stylebox_override(
-				"hover",
-				UIPalette.make_pixel_box(UIPalette.TAB_STONE_HOVER, UIPalette.FOCUS_GOLD, 2, 2, 6, 4)
-			)
+					font_col = b_it.get_rarity_color().lightened(0.25)
+			var tint := rarity_border.lerp(Color.WHITE, 0.55) if rarity_border != UIPalette.BORDER_IRON_DARK else Color.WHITE
+			btn.add_theme_stylebox_override("normal", UIDesignSystem.make_socket_box(6, 5, tint))
+			btn.add_theme_stylebox_override("hover", UIDesignSystem.make_socket_box(6, 5, Color(1.16, 1.12, 1.02, 1.0)))
 			btn.add_theme_color_override("font_color", font_col)
 			btn.add_theme_color_override("font_focus_color", font_col)
 

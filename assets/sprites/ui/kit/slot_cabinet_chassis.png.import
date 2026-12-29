@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://gq7cegsys2je"
-path="res://.godot/imported/title_gate_bg.png-bf7a1bb67940f1dc76721a27e19592a3.ctex"
+uid="uid://tdtec1iwi8qa"
+path="res://.godot/imported/slot_cabinet_chassis.png-15ecdaf4efa895557b3d7ef02d709d67.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/ui/frames/title_gate_bg.png"
-dest_files=["res://.godot/imported/title_gate_bg.png-bf7a1bb67940f1dc76721a27e19592a3.ctex"]
+source_file="res://assets/sprites/ui/kit/slot_cabinet_chassis.png"
+dest_files=["res://.godot/imported/slot_cabinet_chassis.png-15ecdaf4efa895557b3d7ef02d709d67.ctex"]
 
 [params]
 

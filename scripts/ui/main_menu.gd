@@ -69,13 +69,13 @@ class _TitleTorchFlicker extends Control:
 		if w < 120.0 or h < 60.0:
 			return
 		var flick := 0.78 + 0.22 * sin(_t * 9.5) * cos(_t * 4.3)
-		var ly := floorf(h * 0.42)
-		for tx: float in [13.0, w - 13.0]:
+		var ly := floorf(h * 0.46)
+		for tx: float in [32.0, w - 34.0]:
 			var cx := floorf(tx)
-			var r_out := floorf(18.0 * flick)
-			var r_in := floorf(9.0 * flick)
-			var outer_c := Color(1.0, 0.56, 0.16, 0.14 * flick)
-			var inner_c := Color(1.0, 0.80, 0.30, 0.22 * flick)
+			var r_out := floorf(22.0 * flick)
+			var r_in := floorf(11.0 * flick)
+			var outer_c := Color(1.0, 0.56, 0.16, 0.16 * flick)
+			var inner_c := Color(1.0, 0.80, 0.30, 0.26 * flick)
 			# Stepped pixel-art torch glow (zero smooth draw_circle)
 			draw_rect(Rect2(cx - r_out, ly - r_out * 0.65, r_out * 2.0, r_out * 1.3), outer_c, true)
 			draw_rect(Rect2(cx - r_out * 0.65, ly - r_out, r_out * 1.3, r_out * 2.0), outer_c, true)
@@ -138,7 +138,8 @@ func _sync_ember_bounds() -> void:
 
 
 func _rebuild_clean_menu_layout() -> void:
-	# Phase 2 clean Main Menu: Continue -> New Run -> Daily Challenge -> Sanctuary/Codex -> Settings/Exit -> Meta footer.
+	# Single-column carved plaque stack matching UI Art Direction Sheet 1 Left:
+	# Logo -> Continue -> New Run -> Daily Challenge -> Sanctuary -> Codex -> Settings -> (Exit) -> Meta footer.
 	if class_cycle_button != null:
 		class_cycle_button.visible = false
 	if heat_cycle_button != null:
@@ -147,54 +148,30 @@ func _rebuild_clean_menu_layout() -> void:
 		class_summary_label.visible = false
 	if select_hero_button != null:
 		select_hero_button.visible = false
+	if mode_caption_label != null:
+		mode_caption_label.visible = false
 
 	var menu_vbox := play_button.get_parent() as VBoxContainer
 	if menu_vbox == null:
 		return
 
-	# Move DailyRunButton + ModeCaptionLabel into a clean Daily block right below PlayButton.
-	var daily_box := VBoxContainer.new()
-	daily_box.name = "DailyBlock"
-	daily_box.add_theme_constant_override("separation", 3)
-	if daily_run_button != null:
-		daily_run_button.get_parent().remove_child(daily_run_button)
-		daily_run_button.custom_minimum_size = Vector2(0, 44)
-		daily_run_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		daily_box.add_child(daily_run_button)
-	if mode_caption_label != null:
-		mode_caption_label.get_parent().remove_child(mode_caption_label)
-		mode_caption_label.custom_minimum_size = Vector2(0, 20)
-		daily_box.add_child(mode_caption_label)
+	for btn: Button in [continue_button, play_button, daily_run_button, hub_button, how_to_play_button, settings_button, quit_button]:
+		if btn == null:
+			continue
+		if btn.get_parent() != menu_vbox:
+			btn.get_parent().remove_child(btn)
+			menu_vbox.add_child(btn)
+		btn.custom_minimum_size = Vector2(226, 44)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
-	# Row 1: [ Sanctuary ] [ Codex ]
-	var nav_row := HBoxContainer.new()
-	nav_row.name = "NavRow"
-	nav_row.add_theme_constant_override("separation", 8)
-	if hub_button != null:
-		hub_button.get_parent().remove_child(hub_button)
-		hub_button.custom_minimum_size = Vector2(0, 44)
-		hub_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		nav_row.add_child(hub_button)
 	if how_to_play_button != null:
-		how_to_play_button.get_parent().remove_child(how_to_play_button)
-		how_to_play_button.custom_minimum_size = Vector2(0, 44)
-		how_to_play_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		nav_row.add_child(how_to_play_button)
-
-	# Row 2: [ Settings ] [ Exit ]
-	var util_row := HBoxContainer.new()
-	util_row.name = "UtilRow"
-	util_row.add_theme_constant_override("separation", 8)
+		how_to_play_button.text = "CODEX"
+	if hub_button != null:
+		hub_button.text = "SANCTUARY"
 	if settings_button != null:
-		settings_button.get_parent().remove_child(settings_button)
-		settings_button.custom_minimum_size = Vector2(0, 44)
-		settings_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		util_row.add_child(settings_button)
+		settings_button.text = "SETTINGS"
 	if quit_button != null:
-		quit_button.get_parent().remove_child(quit_button)
-		quit_button.custom_minimum_size = Vector2(0, 44)
-		quit_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		util_row.add_child(quit_button)
+		quit_button.text = "EXIT"
 
 	# Hide now-empty legacy rows
 	for legacy_name in ["FeatureRow", "SecondaryRow"]:
@@ -202,21 +179,53 @@ func _rebuild_clean_menu_layout() -> void:
 		if leg != null:
 			leg.visible = false
 
-	# Reorder cleanly inside MenuVBox:
-	# HeroBanner (0), ContinueButton (1), PlayButton (2), DailyBlock (3), NavRow (4), UtilRow (5), MetaSummaryPanel (6), VersionLabel (7)
-	menu_vbox.add_child(daily_box)
-	menu_vbox.add_child(nav_row)
-	menu_vbox.add_child(util_row)
+	# Order single column cleanly inside MenuVBox with top/bottom gold filigree scroll crests!
+	var fil_top_tex := UIDesignSystem.get_kit_tex("menu_filigree_top.png")
+	var fil_top: TextureRect = null
+	if fil_top_tex != null and menu_vbox.get_node_or_null("MenuFiligreeTop") == null:
+		fil_top = TextureRect.new()
+		fil_top.name = "MenuFiligreeTop"
+		fil_top.texture = fil_top_tex
+		fil_top.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		fil_top.custom_minimum_size = Vector2(160, 14)
+		fil_top.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		fil_top.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		fil_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		menu_vbox.add_child(fil_top)
 
-	menu_vbox.move_child(continue_button, 1)
-	menu_vbox.move_child(play_button, 2)
-	menu_vbox.move_child(daily_box, 3)
-	menu_vbox.move_child(nav_row, 4)
-	menu_vbox.move_child(util_row, 5)
-	menu_vbox.move_child(meta_summary_panel, 6)
-	menu_vbox.move_child(version_label, 7)
+	var fil_bot_tex := UIDesignSystem.get_kit_tex("menu_filigree_bot.png")
+	var fil_bot: TextureRect = null
+	if fil_bot_tex != null and menu_vbox.get_node_or_null("MenuFiligreeBot") == null:
+		fil_bot = TextureRect.new()
+		fil_bot.name = "MenuFiligreeBot"
+		fil_bot.texture = fil_bot_tex
+		fil_bot.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		fil_bot.custom_minimum_size = Vector2(160, 14)
+		fil_bot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		fil_bot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		fil_bot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		menu_vbox.add_child(fil_bot)
 
-	# Hide the old ClassModeRow inside MetaSummaryPanel so only MetaSummaryLabel remains in the footer box.
+	var ordered: Array[Control] = [
+		hero_banner,
+		fil_top,
+		continue_button,
+		play_button,
+		daily_run_button,
+		hub_button,
+		how_to_play_button,
+		settings_button,
+		quit_button,
+		fil_bot,
+		meta_summary_panel,
+		version_label,
+	]
+	var slot_i := 0
+	for ctrl in ordered:
+		if ctrl != null and ctrl.get_parent() == menu_vbox:
+			menu_vbox.move_child(ctrl, slot_i)
+			slot_i += 1
+
 	var old_cmr := meta_summary_panel.get_node_or_null("ModeVBox/ClassModeRow")
 	if old_cmr != null:
 		old_cmr.visible = false
@@ -233,24 +242,38 @@ func _on_play_button_pressed() -> void:
 
 
 func _apply_styles() -> void:
-	# Full-bleed gothic stone archway behind floating title & carved brass-iron buttons.
+	# Full-bleed gothic stone archway behind sculpted golden logo & single-column carved plaques.
 	var empty_card := StyleBoxEmpty.new()
-	empty_card.content_margin_left = 14.0
-	empty_card.content_margin_right = 14.0
-	empty_card.content_margin_top = 8.0
-	empty_card.content_margin_bottom = 8.0
+	empty_card.content_margin_left = 8.0
+	empty_card.content_margin_right = 8.0
+	empty_card.content_margin_top = 4.0
+	empty_card.content_margin_bottom = 4.0
 	menu_card.add_theme_stylebox_override("panel", empty_card)
 	var empty_banner := StyleBoxEmpty.new()
-	empty_banner.content_margin_left = 4.0
-	empty_banner.content_margin_right = 4.0
-	empty_banner.content_margin_top = 12.0
-	empty_banner.content_margin_bottom = 6.0
+	empty_banner.content_margin_left = 0.0
+	empty_banner.content_margin_right = 0.0
+	empty_banner.content_margin_top = 2.0
+	empty_banner.content_margin_bottom = 2.0
 	hero_banner.add_theme_stylebox_override("panel", empty_banner)
-	if hero_banner != null and _torch_fx == null:
+	var logo_tex := UIDesignSystem.get_kit_tex("title_logo.png")
+	if logo_tex != null and hero_banner != null and hero_banner.get_node_or_null("PaintedTitleLogo") == null:
+		var logo_rect := TextureRect.new()
+		logo_rect.name = "PaintedTitleLogo"
+		logo_rect.texture = logo_tex
+		logo_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		logo_rect.custom_minimum_size = Vector2(232, 112)
+		logo_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		logo_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		logo_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hero_banner.add_child(logo_rect)
+		title_label.visible = false
+		subtitle_label.visible = false
+	if _torch_fx == null:
 		_torch_fx = _TitleTorchFlicker.new()
 		_torch_fx.name = "TitleTorchFlicker"
-		hero_banner.add_child(_torch_fx)
-	UIDesignSystem.style_recessed_box(meta_summary_panel, UIPalette.BORDER_IRON_DARK, 8, 5)
+		add_child(_torch_fx)
+		move_child(_torch_fx, 2)
+	UIDesignSystem.style_recessed_box(meta_summary_panel, UIPalette.BORDER_IRON_DARK, 8, 4)
 
 	title_label.add_theme_font_size_override("font_size", 24)
 	title_label.add_theme_color_override("font_color", Color("#FFD966"))
@@ -280,23 +303,24 @@ func _apply_styles() -> void:
 	# M8: Clean player-facing version string synced from project.godot
 	version_label.text = "v%s" % String(ProjectSettings.get_setting("application/config/version", "2.10.0"))
 
-	play_button.icon = UIDesignSystem.get_ui_icon(&"normal")
+	# Clean centered plaque labels matching UI Art Direction Sheet 1 Left (no cluttered side icons)
+	play_button.icon = null
 	select_hero_button.icon = UIDesignSystem.get_ui_icon(&"elite")
-	hub_button.icon = UIDesignSystem.get_ui_icon(&"upgrade")
-	daily_run_button.icon = UIDesignSystem.get_ui_icon(&"prism")
-	settings_button.icon = load("res://assets/sprites/ui/icons/icon_settings_gear.png") as Texture2D if ResourceLoader.exists("res://assets/sprites/ui/icons/icon_settings_gear.png") else null
-	how_to_play_button.icon = load("res://assets/sprites/ui/icons/icon_guide_book.png") as Texture2D if ResourceLoader.exists("res://assets/sprites/ui/icons/icon_guide_book.png") else null
+	hub_button.icon = null
+	daily_run_button.icon = null
+	settings_button.icon = null
+	how_to_play_button.icon = null
 
-	UIDesignSystem.style_button(play_button, &"primary")
+	UIDesignSystem.style_button(play_button, &"menu_plaque_gold")
 	UIDesignSystem.style_button(select_hero_button, &"stone")
-	UIDesignSystem.style_button(continue_button, &"primary")
-	UIDesignSystem.style_button(hub_button, &"stone")
+	UIDesignSystem.style_button(continue_button, &"menu_plaque_gold")
+	UIDesignSystem.style_button(hub_button, &"menu_plaque")
 	UIDesignSystem.style_button(class_cycle_button, &"stone")
 	UIDesignSystem.style_button(heat_cycle_button, &"stone")
-	UIDesignSystem.style_button(daily_run_button, &"stone")
-	UIDesignSystem.style_button(settings_button, &"stone")
-	UIDesignSystem.style_button(how_to_play_button, &"stone")
-	UIDesignSystem.style_button(quit_button, &"stone")
+	UIDesignSystem.style_button(daily_run_button, &"menu_plaque")
+	UIDesignSystem.style_button(settings_button, &"menu_plaque")
+	UIDesignSystem.style_button(how_to_play_button, &"menu_plaque")
+	UIDesignSystem.style_button(quit_button, &"menu_plaque")
 
 	for btn in [play_button, select_hero_button, continue_button, hub_button, class_cycle_button, heat_cycle_button, daily_run_button, settings_button, how_to_play_button, quit_button]:
 		UIDesignSystem.attach_press_feedback(btn)
@@ -381,12 +405,12 @@ func refresh_from_save(save_manager: SaveManager) -> void:
 			seed_part = " | %s" % RunProgressionController.format_seed_code(saved_seed)
 		continue_button.text = "Continue (Floor %d, Stage %d/%d)\n%s%s" % [fl, st, total_st, hero_name, seed_part]
 		continue_button.tooltip_text = "Resume saved run on Floor %d Stage %d/%d as %s%s" % [fl, st, total_st, hero_name, seed_part]
-		UIDesignSystem.style_button(continue_button, &"primary")
+		UIDesignSystem.style_button(continue_button, &"menu_plaque_gold")
 		play_button.text = "NEW RUN (Replaces Save)"
-		UIDesignSystem.style_button(play_button, &"stone")
+		UIDesignSystem.style_button(play_button, &"menu_plaque")
 	else:
 		play_button.text = "NEW RUN"
-		UIDesignSystem.style_button(play_button, &"primary")
+		UIDesignSystem.style_button(play_button, &"menu_plaque_gold")
 
 	var best_floor := int(save_manager.personal_records.get("best_floor", 0))
 	for h in save_manager.run_history:

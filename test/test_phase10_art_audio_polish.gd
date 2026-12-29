@@ -21,7 +21,7 @@ func _run_all_tests() -> void:
 	var bg_tex := load("res://assets/sprites/environment/canyon_arena_bg.png") as Texture2D
 	var bgm_wav := load("res://assets/audio/bgm/dungeon_slots_theme.wav") as AudioStream
 	_assert_cond(hero_tex != null and hero_tex.get_size() == Vector2(32, 32), "Upgraded hero sprite must load at 32x32")
-	_assert_cond(raider_tex != null and raider_tex.get_size() == Vector2(36, 36), "Upgraded raider sprite must load at 36x36")
+	_assert_cond(raider_tex != null and raider_tex.get_size() == Vector2(42, 42), "Upgraded chunky raider sprite must load at 42x42")
 	_assert_cond(bg_tex != null and bg_tex.get_size() == Vector2(320, 160), "Upgraded canyon backdrop must load at 320x160")
 	_assert_cond(bgm_wav != null, "Looping dungeon_slots_theme.wav must load as AudioStream")
 

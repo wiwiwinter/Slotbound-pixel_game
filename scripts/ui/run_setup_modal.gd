@@ -48,7 +48,7 @@ func _build_ui() -> void:
 	card_panel.name = "RunSetupCard"
 	card_panel.custom_minimum_size = Vector2(336, 496)
 	card_panel.clip_contents = true
-	UIDesignSystem.style_card(card_panel, UIPalette.FOCUS_GOLD, UIPalette.BG_HUD, 12, 10)
+	UIDesignSystem.style_cabinet_panel(card_panel, 12, 10)
 	center.add_child(card_panel)
 
 	var vbox := VBoxContainer.new()
@@ -78,7 +78,10 @@ func _build_ui() -> void:
 	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	title_label.add_theme_font_size_override("font_size", 11)
-	title_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+	title_label.add_theme_color_override("font_color", Color("#FFF4D2"))
+	title_label.add_theme_color_override("font_outline_color", Color("#3A0A12"))
+	title_label.add_theme_constant_override("outline_size", 3)
+	title_label.add_theme_stylebox_override("normal", UIDesignSystem.make_crimson_ribbon_box(14, 5))
 	title_label.text = "NEW RUN 2/2: RULES"
 	header.add_child(title_label)
 

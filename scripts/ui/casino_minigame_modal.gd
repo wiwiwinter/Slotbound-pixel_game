@@ -52,7 +52,10 @@ func _build_ui() -> void:
 	title.text = "BONE DEALER: HIGH-LOW"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", UIDesignSystem.FONT_BODY)
-	title.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+	title.add_theme_color_override("font_color", Color("#FFF4D2"))
+	title.add_theme_color_override("font_outline_color", Color("#3A0A12"))
+	title.add_theme_constant_override("outline_size", 3)
+	title.add_theme_stylebox_override("normal", UIDesignSystem.make_crimson_ribbon_box(14, 5))
 	vbox.add_child(title)
 
 	_card_panel = PanelContainer.new()
@@ -100,7 +103,7 @@ func _build_ui() -> void:
 	_cashout_btn = Button.new()
 	_cashout_btn.custom_minimum_size = Vector2(0, 44)
 	_cashout_btn.text = "Leave (0G)"
-	UIDesignSystem.style_button(_cashout_btn, &"stone")
+	UIDesignSystem.style_button(_cashout_btn, &"danger")
 	_cashout_btn.pressed.connect(cash_out)
 	vbox.add_child(_cashout_btn)
 

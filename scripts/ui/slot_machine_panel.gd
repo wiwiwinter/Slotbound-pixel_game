@@ -97,15 +97,21 @@ class _PaylineBarOverlay extends Control:
 		if w < 60.0 or h < 40.0:
 			return
 		var cy := floorf(h * 0.5)
-		var pulse := 0.85 + 0.15 * sin(_t * 4.2)
-		# Golden horizontal payline beam spanning across the 3 parchment drums
-		draw_rect(Rect2(10.0, cy - 2.0, w - 20.0, 5.0), Color(0.96, 0.72, 0.18, 0.24 * pulse), true)
-		draw_rect(Rect2(10.0, cy - 1.0, w - 20.0, 3.0), Color(0.95, 0.75, 0.26, 0.68 * pulse), true)
-		draw_rect(Rect2(12.0, cy, w - 24.0, 1.0), Color(1.0, 0.96, 0.72, 0.88 * pulse), true)
+		var pulse := 0.88 + 0.12 * sin(_t * 4.2)
+		# Golden horizontal payline beam spanning across the 3 curved parchment drums
+		draw_rect(Rect2(14.0, cy - 2.0, w - 28.0, 5.0), Color(0.96, 0.72, 0.18, 0.24 * pulse), true)
+		draw_rect(Rect2(14.0, cy - 1.0, w - 28.0, 3.0), Color(0.95, 0.75, 0.26, 0.78 * pulse), true)
+		draw_rect(Rect2(16.0, cy, w - 32.0, 1.0), Color(1.0, 0.96, 0.72, 0.95 * pulse), true)
 
-		# Sculpted pixel-art antique-brass diamond pointer arrowheads (left & right)
-		_draw_brass_diamond(Vector2(6.0, cy), true)
-		_draw_brass_diamond(Vector2(w - 6.0, cy), false)
+		# Painted antique-brass payline diamond arrowheads (left & right)
+		var arr_r := UIDesignSystem.get_kit_tex("payline_arrow_right.png")
+		var arr_l := UIDesignSystem.get_kit_tex("payline_arrow_left.png")
+		if arr_r != null and arr_l != null:
+			draw_texture_rect(arr_r, Rect2(-2.0, cy - 7.0, 24.0, 15.0), false)
+			draw_texture_rect(arr_l, Rect2(w - 22.0, cy - 7.0, 24.0, 15.0), false)
+		else:
+			_draw_brass_diamond(Vector2(6.0, cy), true)
+			_draw_brass_diamond(Vector2(w - 6.0, cy), false)
 
 	func _draw_brass_diamond(c: Vector2, points_right: bool) -> void:
 		var cx := floorf(c.x)
@@ -289,25 +295,47 @@ class _UltimateMeterDisplay extends Control:
 		var dark_c: Color = pal["dark"]
 		var spark_c: Color = pal["spark"]
 
+		# Always draw Sculpted Bronze Class Medallion + 5 Painted Cut-Gem Sockets (even when READY!)
+		var med_tex := UIDesignSystem.get_kit_tex("medallion_%s.png" % class_id)
+		if med_tex == null:
+			med_tex = UIDesignSystem.get_kit_tex("medallion_ironclad.png")
+		var med_x := 2.0
+		var med_y := floorf((h - 38.0) * 0.5)
 		if is_ready:
-			_draw_ready_fx(w, h)
+			# Pulsing golden-white halo behind medallion + glowing gem tray border (no giant orange rectangle!)
+			var pulse := 0.72 + 0.28 * sin(_anim_t * 7.5)
+			draw_rect(Rect2(med_x - 2.0, med_y - 2.0, 42.0, 42.0), Color(1.0, 0.88, 0.42, 0.45 * pulse), true)
+			draw_rect(Rect2(med_x + 44.0, 4.0, maxf(24.0, w - med_x - 46.0), h - 8.0), Color(1.0, 0.84, 0.30, 0.22 * pulse), true)
+			draw_rect(Rect2(med_x + 44.0, 4.0, maxf(24.0, w - med_x - 46.0), h - 8.0), Color(1.0, 0.92, 0.52, 0.95 * pulse), false, 2.0)
+		if med_tex != null:
+			draw_texture_rect(med_tex, Rect2(med_x, med_y, 38.0, 38.0), false)
+
+		var empty_gem := UIDesignSystem.get_kit_tex("gem_socket_empty.png")
+		var filled_gems := [
+			UIDesignSystem.get_kit_tex("gem_ruby.png"),
+			UIDesignSystem.get_kit_tex("gem_ruby.png"),
+			UIDesignSystem.get_kit_tex("gem_emerald.png"),
+			UIDesignSystem.get_kit_tex("gem_sapphire.png"),
+			UIDesignSystem.get_kit_tex("gem_prismatic.png"),
+		]
+		if empty_gem != null and filled_gems[0] != null:
+			var gx0 := med_x + 48.0
+			var gem_y := floorf((h - 20.0) * 0.5)
+			var gem_step := floorf((w - gx0 - 2.0) / float(maxi(1, max_charge)))
+			var gsz := clampf(gem_step - 2.0, 16.0, 21.0)
+			for gi in range(max_charge):
+				var gx := gx0 + float(gi) * gem_step
+				var gtex: Texture2D = filled_gems[mini(gi, filled_gems.size() - 1)] if (is_ready or gi < charge) else empty_gem
+				draw_texture_rect(gtex, Rect2(gx, gem_y, gsz, gsz), false)
+			if is_ready and not UIMotion.reduced_motion:
+				# Crisp twinkling pixel star glints over the 5 charged gems
+				var blink := int(floorf(_anim_t * 6.0)) % max_charge
+				var sx := gx0 + float(blink) * gem_step + gsz * 0.5
+				draw_rect(Rect2(sx - 1.0, gem_y - 3.0, 2.0, 6.0), Color("#FFFFFF"))
+				draw_rect(Rect2(sx - 3.0, gem_y - 1.0, 6.0, 2.0), Color("#FFFFFF"))
 			return
 
-		# Ornate Pixel Class Medallion (left) + 5 Socketed Crystal Gems (right)
-		var med_x := 8.0
-		var med_y := floorf((h - 24.0) * 0.5)
-		var med_border := bright_c if charge >= max_charge - 1 else (core_c if charge > 0 else Color("#5E566E"))
-		# Octagonal pixel medallion housing
-		draw_rect(Rect2(med_x + 2, med_y, 20, 24), Color("#140F1C"), true)
-		draw_rect(Rect2(med_x, med_y + 2, 24, 20), Color("#140F1C"), true)
-		draw_rect(Rect2(med_x + 2, med_y + 2, 20, 20), dark_c if charge > 0 else Color("#201830"), true)
-		draw_rect(Rect2(med_x + 2, med_y, 20, 2), med_border, true)
-		draw_rect(Rect2(med_x + 2, med_y + 22, 20, 2), med_border, true)
-		draw_rect(Rect2(med_x, med_y + 2, 2, 20), med_border, true)
-		draw_rect(Rect2(med_x + 22, med_y + 2, 2, 20), med_border, true)
-		_draw_class_emblem(Vector2(med_x + 12.0, med_y + 12.0), bright_c if charge > 0 else Color("#8A7FA0"), spark_c)
-
-		# 5 Socketed Crystal Gems across the lower-right track
+		# Fallback 5 Socketed Crystal Gems across the lower-right track
 		var track_x := med_x + 28.0
 		var track_w := maxf(40.0, w - track_x - 8.0)
 		var gem_gap := 4.0
@@ -434,15 +462,33 @@ func set_lever_on_left(on_left: bool) -> void:
 
 
 func _apply_styles() -> void:
-	UIDesignSystem.style_cabinet_panel(self, 6, 4)
-	header_bar.add_theme_stylebox_override(
-		"panel",
-		UIPalette.make_pixel_box(Color("#2B1E18"), Color("#9E7030"), 2, 0, 6, 3)
-	)
-	reel_well.add_theme_stylebox_override(
-		"panel",
-		UIPalette.make_pixel_box(Color("#241813"), Color("#C9943A"), 2, 0, 5, 5)
-	)
+	# Unified sculpted 3D bronze-and-iron mechanical Slot Machine Chassis (matches Battle UI Mockup!)
+	var chassis_tex := UIDesignSystem.get_kit_tex("slot_cabinet_chassis.png")
+	if chassis_tex != null:
+		var ch_sb := StyleBoxTexture.new()
+		ch_sb.texture = chassis_tex
+		ch_sb.content_margin_left = 14.0
+		ch_sb.content_margin_right = 14.0
+		ch_sb.content_margin_top = 4.0
+		ch_sb.content_margin_bottom = 4.0
+		add_theme_stylebox_override("panel", ch_sb)
+	else:
+		UIDesignSystem.style_cabinet_panel(self, 6, 4)
+
+	# Transparent inner containers so the unified sculpted chassis crown, reel bezel & steel control deck shine through!
+	var empty_hdr := StyleBoxEmpty.new()
+	empty_hdr.content_margin_left = 4.0
+	empty_hdr.content_margin_right = 4.0
+	header_bar.add_theme_stylebox_override("panel", empty_hdr)
+	var empty_well := StyleBoxEmpty.new()
+	empty_well.content_margin_left = 14.0
+	empty_well.content_margin_right = 10.0
+	empty_well.content_margin_top = 4.0
+	empty_well.content_margin_bottom = 4.0
+	reel_well.add_theme_stylebox_override("panel", empty_well)
+	if lever_button != null:
+		lever_button.text = ""
+		lever_button.tooltip_text = ""
 	# Replace plain ASCII '<' '>' labels with sculpted brass diamond arrowheads & golden payline beam.
 	for mark_name in ["WellRow/LeftPaylineMark", "WellRow/RightPaylineMark"]:
 		var mk := reel_well.get_node_or_null(mark_name) as Label
@@ -455,21 +501,7 @@ func _apply_styles() -> void:
 		reel_well.add_child(_payline_overlay)
 	_refresh_reel_column_borders()
 
-	var spin_normal := UIPalette.make_pixel_box(UIPalette.ACCENT_CRIMSON, UIPalette.FOCUS_GOLD, 2, 2, 8, 6)
-	var spin_hover := UIPalette.make_pixel_box(UIPalette.ACCENT_CRIMSON_HOVER, UIPalette.FOCUS_GOLD, 2, 2, 8, 6)
-	var spin_pressed := UIPalette.make_pixel_box(UIPalette.ACCENT_CRIMSON_PRESSED, UIPalette.BORDER_IRON_DARK, 2, 2, 8, 6)
-	var spin_disabled := UIPalette.make_pixel_box(UIPalette.BG_CABINET_RECESSED, UIPalette.BORDER_IRON_LIGHT, 2, 2, 8, 6)
-	spin_button.add_theme_stylebox_override("normal", spin_normal)
-	spin_button.add_theme_stylebox_override("hover", spin_hover)
-	spin_button.add_theme_stylebox_override("pressed", spin_pressed)
-	spin_button.add_theme_stylebox_override("disabled", spin_disabled)
-	spin_button.add_theme_color_override("font_color", UIPalette.TEXT_ON_CRIMSON)
-	spin_button.add_theme_color_override("font_disabled_color", UIPalette.TEXT_MUTED)
-
-	readout_panel.add_theme_stylebox_override(
-		"panel",
-		UIPalette.make_pixel_box(Color("#241914"), Color("#8C6226"), 1, 0, 6, 3)
-	)
+	readout_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	# Order bottom action bar to match mockup: [ BET 10G ] [ SPIN REELS ] [ REROLL ] [ NUDGE ]
 	if wager_button != null and spin_button != null and wager_button.get_parent() == spin_button.get_parent():
 		wager_button.get_parent().move_child(wager_button, 0)
@@ -493,22 +525,10 @@ func _apply_styles() -> void:
 
 
 func _apply_lever_button_styles() -> void:
-	# Carved bronze & antique-brass mechanical lever housing (matches 16-bit slot cabinet).
-	for state_name in ["normal", "hover", "pressed", "disabled"]:
-		var bg := Color("#362824")
-		var border := Color("#C9943A")
-		if state_name == "hover":
-			bg = Color("#48362E")
-			border = Color("#FFE082")
-		elif state_name == "pressed":
-			bg = Color("#241A18")
-			border = Color("#8C6226")
-		elif state_name == "disabled":
-			bg = Color("#1F1720")
-			border = Color("#5E4B3A")
-		var box := UIPalette.make_pixel_box(bg, border, 2, 0, 2, 4)
-		box.content_margin_top = 96.0
-		lever_button.add_theme_stylebox_override(state_name, box)
+	# Transparent hit target so the painted 3-frame brass mechanical lever mounts directly onto the chassis wall!
+	var empty_lv := StyleBoxEmpty.new()
+	for state_name in ["normal", "hover", "pressed", "disabled", "focus"]:
+		lever_button.add_theme_stylebox_override(state_name, empty_lv)
 
 
 func _connect_signals() -> void:
@@ -718,46 +738,39 @@ func update_ultimate_button(charge: int, max_charge: int, class_id: String = "ir
 	ultimate_button.disabled = not ready
 	ultimate_button.pivot_offset = ultimate_button.size * 0.5
 	if ready:
-		var pal := _UltimateMeterDisplay.get_class_palette(class_id)
-		var r_bg: Color = pal["ready_bg"]
-		var r_hov: Color = pal["ready_hover"]
-		var r_prs: Color = pal["ready_press"]
-		var r_brd: Color = pal["ready_border"]
-		var r_txt: Color = pal["ready_text"]
-		ultimate_button.text = "   ★ ULT READY!"
-		var norm := UIDesignSystem.make_3d_pixel_box(r_bg, r_brd, 4, 3, false)
-		var hov := UIDesignSystem.make_3d_pixel_box(r_hov, Color.WHITE, 4, 3, false)
-		var prs := UIDesignSystem.make_3d_pixel_box(r_prs, UIPalette.BORDER_IRON_DARK, 4, 3, true)
-		ultimate_button.add_theme_stylebox_override("normal", norm)
-		ultimate_button.add_theme_stylebox_override("hover", hov)
-		ultimate_button.add_theme_stylebox_override("pressed", prs)
-		ultimate_button.add_theme_stylebox_override("focus", hov)
-		ultimate_button.add_theme_color_override("font_color", r_txt)
-		ultimate_button.add_theme_color_override("font_hover_color", r_txt)
+		ultimate_button.custom_minimum_size = Vector2(174, 44)
+		ultimate_button.text = "      ★ ULT READY!"
+		var empty_ready := StyleBoxEmpty.new()
+		ultimate_button.add_theme_stylebox_override("normal", empty_ready)
+		ultimate_button.add_theme_stylebox_override("hover", empty_ready)
+		ultimate_button.add_theme_stylebox_override("pressed", empty_ready)
+		ultimate_button.add_theme_stylebox_override("focus", empty_ready)
+		ultimate_button.add_theme_color_override("font_color", Color("#FFF6B8"))
+		ultimate_button.add_theme_color_override("font_hover_color", Color.WHITE)
+		ultimate_button.add_theme_color_override("font_outline_color", Color("#140F1C"))
+		ultimate_button.add_theme_constant_override("outline_size", 4)
+		if status_tag != null:
+			status_tag.visible = false
 		if not _was_ult_ready and is_inside_tree():
 			sfx_hooks.play_cue(&"relic_chime", 1.25)
 		if (_ult_pulse_tween == null or not _ult_pulse_tween.is_valid()) and is_inside_tree():
 			_ult_pulse_tween = ultimate_button.create_tween().set_loops()
 			_ult_pulse_tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-			_ult_pulse_tween.tween_property(ultimate_button, "modulate", Color(1.18, 1.18, 1.18, 1.0), 0.45)
-			_ult_pulse_tween.parallel().tween_property(ultimate_button, "scale", Vector2(1.06, 1.06), 0.45)
+			_ult_pulse_tween.tween_property(ultimate_button, "modulate", Color(1.16, 1.14, 1.04, 1.0), 0.45)
 			_ult_pulse_tween.tween_property(ultimate_button, "modulate", Color.WHITE, 0.45)
-			_ult_pulse_tween.parallel().tween_property(ultimate_button, "scale", Vector2.ONE, 0.45)
 	else:
 		if _ult_pulse_tween != null and _ult_pulse_tween.is_valid():
 			_ult_pulse_tween.kill()
 			_ult_pulse_tween = null
 		ultimate_button.modulate = Color.WHITE
 		ultimate_button.scale = Vector2.ONE
-		ultimate_button.text = "     ULT %d/%d" % [clamped, max_charge]
-		var ch_pal := _UltimateMeterDisplay.get_class_palette(class_id)
-		var charge_border: Color = ch_pal["bright"] if clamped >= max_charge - 1 else (ch_pal["core"] if clamped > 0 else UIPalette.BORDER_IRON_LIGHT)
-		var ch_box := UIPalette.make_pixel_box(Color("#201830"), charge_border, 2, 0, 4, 2)
-		ch_box.content_margin_top = 3.0
-		ch_box.content_margin_bottom = 22.0
-		ultimate_button.add_theme_stylebox_override("normal", ch_box)
-		ultimate_button.add_theme_stylebox_override("disabled", ch_box)
-		ultimate_button.add_theme_color_override("font_disabled_color", Color("#E2ECFF") if clamped > 0 else UIPalette.TEXT_MUTED)
+		ultimate_button.custom_minimum_size = Vector2(174, 44)
+		ultimate_button.text = ""
+		var empty_ult := StyleBoxEmpty.new()
+		ultimate_button.add_theme_stylebox_override("normal", empty_ult)
+		ultimate_button.add_theme_stylebox_override("disabled", empty_ult)
+		if status_tag != null:
+			status_tag.visible = false
 	if _ult_meter_display != null:
 		_ult_meter_display.set_meter(clamped, max_charge, class_id, ready)
 	_was_ult_ready = ready
@@ -797,6 +810,27 @@ func apply_cabinet_skin(skin_id: String) -> void:
 			border = Color("#D8CEBE")
 			hdr_bg = Color("#221E26")
 			well_bg = Color("#17141A")
+	var chassis_tex := UIDesignSystem.get_kit_tex("slot_cabinet_chassis.png")
+	if chassis_tex != null:
+		var skin_tint := Color.WHITE
+		match skin_id:
+			"gilded_casino":
+				skin_tint = Color(1.12, 1.04, 0.86, 1.0)
+			"blood_velvet":
+				skin_tint = Color(1.12, 0.86, 0.88, 1.0)
+			"arcane_sapphire":
+				skin_tint = Color(0.86, 0.96, 1.14, 1.0)
+			"crypt_bone":
+				skin_tint = Color(1.04, 1.02, 1.00, 1.0)
+		var ch_sb := StyleBoxTexture.new()
+		ch_sb.texture = chassis_tex
+		ch_sb.modulate_color = skin_tint
+		ch_sb.content_margin_left = 14.0
+		ch_sb.content_margin_right = 14.0
+		ch_sb.content_margin_top = 4.0
+		ch_sb.content_margin_bottom = 4.0
+		add_theme_stylebox_override("panel", ch_sb)
+		return
 	add_theme_stylebox_override("panel", UIPalette.make_pixel_box(bg, border, 2, 0, 6, 4))
 	header_bar.add_theme_stylebox_override("panel", UIPalette.make_pixel_box(hdr_bg, border, 2, 0, 6, 2))
 	reel_well.add_theme_stylebox_override("panel", UIPalette.make_pixel_box(well_bg, border, 2, 0, 4, 4))
@@ -1329,14 +1363,6 @@ func _set_combo_frame_highlight(mode: String) -> void:
 	elif mode == "hazard":
 		well_border = UIPalette.ACCENT_CRIMSON_HOVER
 		readout_border = UIPalette.ACCENT_CRIMSON_HOVER
-	reel_well.add_theme_stylebox_override(
-		"panel",
-		UIPalette.make_pixel_box(UIPalette.BG_CABINET_RECESSED, well_border, 2, 0, 4, 4)
-	)
-	readout_panel.add_theme_stylebox_override(
-		"panel",
-		UIPalette.make_pixel_box(UIPalette.BG_CABINET_RECESSED, readout_border, 1, 0, 6, 3)
-	)
 	if mode != "none" and is_inside_tree():
 		var flash := Color(1.22, 1.18, 1.0, 1.0) if mode == "win" else Color(1.22, 0.82, 0.82, 1.0)
 		readout_panel.modulate = flash
@@ -1367,7 +1393,7 @@ func _refresh_reel_column_borders() -> void:
 
 func _update_charges_label(staged_holds: int) -> void:
 	var avail_holds := maxi(0, hold_charges - staged_holds)
-	charges_tag.text = "H:%d  R:%d" % [avail_holds, reroll_charges]
+	charges_tag.text = "HOLD:%d  REROLL:%d" % [avail_holds, reroll_charges]
 
 
 func compute_held_triple_chance_percent() -> float:

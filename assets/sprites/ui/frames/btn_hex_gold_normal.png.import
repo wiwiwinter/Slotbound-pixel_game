@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://irqkqtgfkm4x"
-path="res://.godot/imported/lever_handle.png-d7dc547edca0f4372f02ab5bd3ca54ec.ctex"
+uid="uid://jwmj051maboj"
+path="res://.godot/imported/btn_hex_gold_normal.png-43b67e9f6e036fc2863a44889261e8be.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/ui/lever_handle.png"
-dest_files=["res://.godot/imported/lever_handle.png-d7dc547edca0f4372f02ab5bd3ca54ec.ctex"]
+source_file="res://assets/sprites/ui/frames/btn_hex_gold_normal.png"
+dest_files=["res://.godot/imported/btn_hex_gold_normal.png-43b67e9f6e036fc2863a44889261e8be.ctex"]
 
 [params]
 

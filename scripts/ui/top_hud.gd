@@ -41,6 +41,7 @@ var menu_button: Button = null
 var _menu_popup: PopupPanel = null
 var _in_combat: bool = false
 var _hero_portrait: TextureRect = null
+var _shield_floor_label: Label = null
 
 
 class _SegmentedHpOverlay extends Control:
@@ -94,11 +95,76 @@ func _exit_tree() -> void:
 
 
 func _apply_styles() -> void:
-	add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-	UIDesignSystem.style_parchment_panel(scroll_badge, 3, 3)
+	# Unified riveted bronze-and-iron Top HUD bar (matches Battle UI Mockup!)
+	var hud_bar_tex := UIDesignSystem.get_kit_tex("top_hud_bar.png")
+	if hud_bar_tex != null:
+		var bar_sb := StyleBoxTexture.new()
+		bar_sb.texture = hud_bar_tex
+		bar_sb.content_margin_left = 4.0
+		bar_sb.content_margin_right = 4.0
+		bar_sb.content_margin_top = 1.0
+		bar_sb.content_margin_bottom = 1.0
+		add_theme_stylebox_override("panel", bar_sb)
+	else:
+		add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+
+	# Painted bronze-and-iron heater shield floor emblem ("1F")
+	var shield_tex := UIDesignSystem.get_kit_tex("hud_floor_shield.png")
+	if shield_tex != null and scroll_badge != null:
+		scroll_badge.custom_minimum_size = Vector2(40, 48)
+		var shield_sb := StyleBoxTexture.new()
+		shield_sb.texture = shield_tex
+		shield_sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+		shield_sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+		scroll_badge.add_theme_stylebox_override("panel", shield_sb)
+		floor_label.visible = false
+		if _shield_floor_label == null:
+			_shield_floor_label = Label.new()
+			_shield_floor_label.name = "ShieldFloorLabel"
+			_shield_floor_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_shield_floor_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			_shield_floor_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			UIDesignSystem.apply_number_font(_shield_floor_label, 13)
+			_shield_floor_label.add_theme_color_override("font_color", Color("#FFE8A6"))
+			_shield_floor_label.add_theme_color_override("font_outline_color", Color("#140F1C"))
+			_shield_floor_label.add_theme_constant_override("outline_size", 3)
+			_shield_floor_label.text = "1F"
+			scroll_badge.add_child(_shield_floor_label)
+	else:
+		UIDesignSystem.style_parchment_panel(scroll_badge, 3, 3)
 	floor_label.add_theme_color_override("font_color", UIPalette.PARCHMENT_INK)
 	UIDesignSystem.apply_number_font(floor_label, 10)
-	UIDesignSystem.style_card(strip_panel, UIPalette.FOCUS_GOLD, UIPalette.BG_HUD, 5, 3)
+	# Transparent inner StripPanel so everything sits seamlessly on the unified riveted Top HUD bar
+	var empty_strip := StyleBoxEmpty.new()
+	empty_strip.content_margin_left = 4.0
+	empty_strip.content_margin_right = 4.0
+	empty_strip.content_margin_top = 4.0
+	empty_strip.content_margin_bottom = 2.0
+	strip_panel.add_theme_stylebox_override("panel", empty_strip)
+	# Hide redundant text clutter ("Gold", "Block", "Fight 1/8") to match the clean mockup bar while preserving all labels for tests
+	for hide_path in [
+		"Row/StripPanel/StatsBox/TopStats/GoldGroup/GoldCaption",
+		"Row/StripPanel/StatsBox/TopStats/BlockGroup/BlockCaption",
+		"Row/StripPanel/StatsBox/BottomStats",
+	]:
+		var n := get_node_or_null(hide_path) as Control
+		if n != null:
+			n.visible = false
+	if hp_bar != null:
+		hp_bar.custom_minimum_size = Vector2(68, 12)
+	# Style Gold & Block groups as sleek recessed dark-iron pills
+	for grp_path in ["Row/StripPanel/StatsBox/TopStats/GoldGroup", "Row/StripPanel/StatsBox/TopStats/BlockGroup"]:
+		var grp := get_node_or_null(grp_path) as HBoxContainer
+		if grp != null and grp.get_parent() != null and not (grp.get_parent() is PanelContainer):
+			var p_idx := grp.get_index()
+			var p_parent := grp.get_parent()
+			p_parent.remove_child(grp)
+			var pill := PanelContainer.new()
+			pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			pill.add_theme_stylebox_override("panel", UIPalette.make_pixel_box(Color("#1A141E"), Color("#8C6834"), 1, 0, 5, 2))
+			pill.add_child(grp)
+			p_parent.add_child(pill)
+			p_parent.move_child(pill, p_idx)
 	_style_primary_sanctuary_button(sanctuary_button)
 	_style_secondary_nav_button(guide_button, Color("#2E343D"), Color("#8A7F6E"), Color("#D2CBBF"))
 	_style_secondary_nav_button(settings_button, Color("#292434"), Color("#6B7282"), Color("#C6CBD6"))
@@ -119,25 +185,21 @@ func _apply_styles() -> void:
 		"Row/StripPanel/StatsBox/TopStats/BlockGroup/BlockCaption",
 		"Row/StripPanel/StatsBox/BottomStats/WaveGroup/WaveCaption",
 	]:
-		(get_node(caption_path) as Label).add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
+		var cap := get_node_or_null(caption_path) as Label
+		if cap != null:
+			cap.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
 
 
 func _style_primary_sanctuary_button(btn: Button) -> void:
 	if btn == null:
 		return
-	var bg := Color("#234D3C")
-	var border := Color("#F5C14B")
-	var norm := UIDesignSystem.make_3d_pixel_box(bg, border, 3, 4, false)
-	var hov := UIDesignSystem.make_3d_pixel_box(bg.lightened(0.16), border.lightened(0.14), 3, 4, false)
-	var prs := UIDesignSystem.make_3d_pixel_box(bg.darkened(0.16), UIPalette.BORDER_IRON_DARK, 3, 4, true)
-	var foc := UIDesignSystem.make_3d_pixel_box(bg.lightened(0.16), UIPalette.FOCUS_GOLD, 3, 4, false)
-	btn.add_theme_stylebox_override("normal", norm)
-	btn.add_theme_stylebox_override("hover", hov)
-	btn.add_theme_stylebox_override("pressed", prs)
-	btn.add_theme_stylebox_override("focus", foc)
-	btn.add_theme_color_override("font_color", Color("#FFF0C2"))
-	btn.add_theme_color_override("font_hover_color", Color.WHITE)
-	btn.add_theme_color_override("font_focus_color", UIPalette.TEXT_GOLD)
+	btn.custom_minimum_size = Vector2(56, 48)
+	btn.text = "Sanctuary"
+	btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	btn.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	btn.add_theme_font_size_override("font_size", 11)
+	btn.tooltip_text = "Open Sanctuary Hall"
+	UIDesignSystem.style_button(btn, &"emerald")
 
 
 func _style_secondary_nav_button(btn: Button, bg: Color, border: Color, font_col: Color) -> void:
@@ -163,19 +225,8 @@ func set_in_combat(in_combat: bool) -> void:
 
 
 func _build_hero_portrait_crest() -> void:
-	if hp_caption == null or hp_caption.get_parent() == null or _hero_portrait != null:
-		return
-	var hp_row := hp_caption.get_parent()
-	_hero_portrait = TextureRect.new()
-	_hero_portrait.name = "HeroPortraitCrest"
-	_hero_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hero_portrait.custom_minimum_size = Vector2(16, 16)
-	_hero_portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_hero_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_hero_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	hp_row.add_child(_hero_portrait)
-	hp_row.move_child(_hero_portrait, 0)
-	set_hero_portrait("ironclad")
+	# Kept compact: 1F shield + clean emerald HP bar matches mockup without tiny duplicate hero sprite.
+	return
 
 
 func set_hero_portrait(class_id: String) -> void:
@@ -200,13 +251,12 @@ func _build_collapsed_menu_button() -> void:
 	menu_button.name = "HudMenuButton"
 	menu_button.custom_minimum_size = Vector2(46, 48)
 	menu_button.focus_mode = Control.FOCUS_ALL
-	menu_button.add_theme_font_size_override("font_size", 10)
-	menu_button.text = "Menu"
+	menu_button.text = ""
 	menu_button.tooltip_text = "Open Guide & Codex or Settings"
 	menu_button.icon = load("res://assets/sprites/ui/icon_settings_gear.png") as Texture2D if ResourceLoader.exists("res://assets/sprites/ui/icon_settings_gear.png") else null
 	menu_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	menu_button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-	_style_secondary_nav_button(menu_button, Color("#292434"), Color("#6B7282"), Color("#D6DCE6"))
+	menu_button.expand_icon = true
+	UIDesignSystem.style_button(menu_button, &"stone")
 	UIDesignSystem.attach_press_feedback(menu_button)
 	menu_button.pressed.connect(_open_hud_menu_popup)
 	row.add_child(menu_button)
@@ -307,6 +357,8 @@ func set_prototype_values(
 	boss_waves: int
 ) -> void:
 	floor_label.text = "FLOOR\n%d" % floor_num
+	if _shield_floor_label != null:
+		_shield_floor_label.text = "%dF" % maxi(1, floor_num)
 	update_combat_stats(gold, hp, max_hp, block_amt, luck_pts)
 	wave_label.text = "%d/%d" % [wave_cur, wave_max]
 	boss_label.text = "Boss in %d" % boss_waves
@@ -353,6 +405,8 @@ func update_player_statuses(player: CombatantState) -> void:
 
 func update_progression_info(floor_num: int, stage_cur: int, stage_max: int) -> void:
 	floor_label.text = "FLOOR\n%d" % maxi(1, floor_num)
+	if _shield_floor_label != null:
+		_shield_floor_label.text = "%dF" % maxi(1, floor_num)
 	wave_label.text = "%d/%d" % [stage_cur, stage_max]
 	var rem := maxi(0, stage_max - stage_cur)
 	if rem == 0:
@@ -378,18 +432,8 @@ func set_view_state(state: ViewState, message: String = "") -> void:
 
 
 func _add_stats_cue_label() -> void:
-	var top_stats := get_node_or_null("Row/StripPanel/StatsBox/TopStats") as HBoxContainer
-	if top_stats == null:
-		return
-	var cue := Label.new()
-	cue.name = "StatsCueLabel"
-	cue.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cue.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cue.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	cue.add_theme_font_size_override("font_size", UIDesignSystem.FONT_FLOOR)
-	cue.add_theme_color_override("font_color", Color("#C4B38A"))
-	cue.text = "Stats ▸"
-	top_stats.add_child(cue)
+	# Whole Top HUD bar is tappable for Stats; skip redundant text cue to keep mockup cleanliness.
+	return
 
 
 func _on_guide_pressed() -> void:

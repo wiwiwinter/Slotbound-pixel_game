@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://4jqxt1s3dnxd"
-path="res://.godot/imported/gear_helm.png-ebd0f8927ab6fd0c95933cc2321cc585.ctex"
+uid="uid://rc3wh6gma5oj"
+path="res://.godot/imported/gem_amethyst.png-00c6d9a6ccd7f01aee54ea655f1418ed.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/ui/gear_helm.png"
-dest_files=["res://.godot/imported/gear_helm.png-ebd0f8927ab6fd0c95933cc2321cc585.ctex"]
+source_file="res://assets/sprites/ui/kit/gem_amethyst.png"
+dest_files=["res://.godot/imported/gem_amethyst.png-00c6d9a6ccd7f01aee54ea655f1418ed.ctex"]
 
 [params]
 

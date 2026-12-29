@@ -23,10 +23,73 @@ const OVERDRIVE_KNOB_Y := 72.0
 
 var is_animating: bool = false
 var _tween: Tween
+var _mount_rect: TextureRect = null
+var _knob_rect: TextureRect = null
+var _shaft_canvas: _LeverShaftCanvas = null
+
+
+class _LeverShaftCanvas extends Control:
+	var pivot_pt: Vector2 = Vector2(13.0, 46.0)
+	var knob_center: Vector2 = Vector2(31.0, 14.0)
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_anchors_preset(Control.PRESET_FULL_RECT)
+
+	func set_knob_center(pt: Vector2) -> void:
+		knob_center = pt
+		queue_redraw()
+
+	func _draw() -> void:
+		# Smoothly foreshortened antique-brass pixel rod from stationary pivot to moving red sphere knob!
+		var delta := knob_center - pivot_pt
+		var dist := maxf(4.0, delta.length())
+		var steps := maxi(8, int(dist / 2.0))
+		for i in range(steps + 1):
+			var t := float(i) / float(steps)
+			var p := pivot_pt.lerp(knob_center, t)
+			var sx := floorf(p.x)
+			var sy := floorf(p.y)
+			draw_rect(Rect2(sx - 3.0, sy - 3.0, 6.0, 6.0), Color("#140F1C"), true)
+		for i in range(steps + 1):
+			var t := float(i) / float(steps)
+			var p := pivot_pt.lerp(knob_center, t)
+			var sx := floorf(p.x)
+			var sy := floorf(p.y)
+			draw_rect(Rect2(sx - 2.0, sy - 2.0, 4.0, 4.0), Color("#B88438"), true)
+			draw_rect(Rect2(sx - 2.0, sy - 2.0, 2.0, 2.0), Color("#FFE48F"), true)
+			draw_rect(Rect2(sx + 1.0, sy + 1.0, 1.0, 1.0), Color("#5E3D16"), true)
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mount_tex := UIDesignSystem.get_kit_tex("lever_mount.png")
+	var knob_tex := UIDesignSystem.get_kit_tex("lever_knob.png")
+	if mount_tex != null and knob_tex != null:
+		for child in get_children():
+			if child is CanvasItem and child != impact_flash:
+				(child as CanvasItem).visible = false
+		_mount_rect = TextureRect.new()
+		_mount_rect.name = "ArticulatedLeverMount"
+		_mount_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_mount_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_mount_rect.texture = mount_tex
+		_mount_rect.position = Vector2(0.0, 18.0)
+		_mount_rect.size = Vector2(24.0, 56.0)
+		add_child(_mount_rect)
+
+		_shaft_canvas = _LeverShaftCanvas.new()
+		_shaft_canvas.name = "ArticulatedLeverShaft"
+		add_child(_shaft_canvas)
+
+		_knob_rect = TextureRect.new()
+		_knob_rect.name = "ArticulatedLeverKnob"
+		_knob_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_knob_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_knob_rect.texture = knob_tex
+		_knob_rect.size = Vector2(18.0, 18.0)
+		_knob_rect.pivot_offset = Vector2(9.0, 9.0)
+		add_child(_knob_rect)
 	reset_to_rest()
 
 
@@ -98,6 +161,15 @@ func _step_recoil(t: float) -> void:
 
 
 func _apply_lever_pose(knob_y: float, angle_deg: float, knob_scale: Vector2) -> void:
+	if _shaft_canvas != null and _knob_rect != null:
+		# Smooth arc from upper-right rest (31, 14) outward through mid-pull (36, 46) down to (30, 78)
+		var t := clampf((knob_y - REST_KNOB_Y) / maxf(1.0, OVERDRIVE_KNOB_Y - REST_KNOB_Y), -0.1, 1.05)
+		var arc_x := 29.0 + sin(clampf(t, 0.0, 1.0) * PI) * 7.0
+		var arc_y := lerpf(15.0, 76.0, t)
+		var k_center := Vector2(arc_x, arc_y)
+		_shaft_canvas.set_knob_center(k_center)
+		_knob_rect.position = k_center - Vector2(9.0, 9.0)
+		_knob_rect.scale = knob_scale
 	if arm_pivot != null:
 		arm_pivot.rotation_degrees = angle_deg
 	if knob_group != null:

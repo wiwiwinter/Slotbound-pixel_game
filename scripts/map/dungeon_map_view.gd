@@ -45,10 +45,17 @@ var _legend_row: Control = null
 
 func _ready() -> void:
 	UIDesignSystem.style_cabinet_panel(map_card, 10, 8)
-	floor_title_label.add_theme_color_override("font_color", Color("#FFD966"))
+	floor_title_label.add_theme_color_override("font_color", Color("#FFE8B0"))
+	floor_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	floor_title_label.add_theme_stylebox_override(
+		"normal",
+		UIDesignSystem.make_9slice_box("res://assets/sprites/ui/frames/btn_stone_normal.png", 8.0, 8, 5)
+	)
 	floor_title_label.clip_text = true
 	floor_title_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	legend_label.add_theme_color_override("font_color", Color("#D8C6A8"))
+	close_map_button.text = "X"
+	close_map_button.custom_minimum_size = Vector2(44, 44)
 	UIDesignSystem.style_button(close_map_button, &"danger")
 	UIDesignSystem.attach_press_feedback(close_map_button)
 	UIDesignSystem.configure_touch_scroll(map_scroll)
@@ -565,16 +572,16 @@ class _MapPathCanvas extends Control:
 				draw_rect(Rect2(Vector2(floorf(center.x - ax_step), floorf(center.y - 1.0)), Vector2(4, 2)), axis_col, true)
 				draw_rect(Rect2(Vector2(floorf(center.x + ax_step), floorf(center.y - 1.0)), Vector2(4, 2)), axis_col, true)
 				ax_step += 12.0
-			# Stepped pixel-art concentric ring tracks + cardinal rune pips
+			# Subtle weathered sepia-ink concentric ring tracks (non-distracting behind circular medallions)
 			for r_i in range(ring_cnt):
 				var r_px := DungeonMapManager.RADIAL_BASE_RADIUS + float(r_i) * DungeonMapManager.RADIAL_RING_STEP
-				var ring_alpha := 0.44 if (r_i % 2 == 0) else 0.30
-				_draw_pixel_ring(center, r_px, Color(frame_col.r, frame_col.g, frame_col.b, ring_alpha), 3.0, 2)
-				# Cardinal pixel studs on each ring
+				var ring_alpha := 0.22 if (r_i % 2 == 0) else 0.14
+				_draw_pixel_ring(center, r_px, Color(frame_col.r, frame_col.g, frame_col.b, ring_alpha), 2.0, 3)
+				# Subtle cardinal pixel studs on each ring
 				for card_i in range(8):
 					var cang := float(card_i) * (TAU / 8.0)
 					var cp := Vector2(floorf(center.x + cos(cang) * r_px), floorf(center.y + sin(cang) * r_px))
-					draw_rect(Rect2(cp - Vector2(2, 2), Vector2(4, 4)), Color(landmark_hi.r, landmark_hi.g, landmark_hi.b, 0.52), true)
+					draw_rect(Rect2(cp - Vector2(1, 1), Vector2(3, 3)), Color(landmark_hi.r, landmark_hi.g, landmark_hi.b, 0.32), true)
 			# Scattered handcrafted pixel-art biome landmarks (placed away from center shrine)
 			var max_lrad := max_r_px + 28.0
 			for _k in range(26 + ring_cnt * 8):
@@ -648,17 +655,17 @@ class _MapPathCanvas extends Control:
 				var p1: Vector2 = _centers[child_id]
 				var is_selected_edge: bool = (String(child_id) == _selected_id) or (String(nid) == _selected_id)
 
-				var col := Color("#5A3E24", 0.65) if is_parchment else Color("#5A4B6B", 0.55)
+				var col := Color("#5A3E24", 0.24) if is_parchment else Color("#5A4B6B", 0.35)
 				var dot_sz := 2.0
 				if is_visited_edge:
-					col = Color("#B56B18") if is_parchment else Color("#FFCE6B")
-					dot_sz = 4.0
+					col = Color("#8C5E22", 0.42) if is_parchment else Color("#FFCE6B", 0.55)
+					dot_sz = 2.0
 				elif is_available_edge:
-					col = Color("#D98C1C") if is_parchment else Color("#FFE27A")
-					dot_sz = 4.0
-				elif is_selected_edge:
-					col = Color("#9E5B16") if is_parchment else Color("#FFD98A")
+					col = Color("#C9821E", 0.72) if is_parchment else Color("#FFE27A", 0.80)
 					dot_sz = 3.0
+				elif is_selected_edge:
+					col = Color("#9E5B16", 0.58) if is_parchment else Color("#FFD98A", 0.70)
+					dot_sz = 2.0
 
 				var partial_fog := not (parent_rev and child_rev)
 				if partial_fog:
@@ -698,8 +705,26 @@ class _MapPathCanvas extends Control:
 							if not bool(_revealed.get(String(nid_mist), true)) and _centers.has(nid_mist):
 								_draw_pixel_fog_cloud(_centers[nid_mist])
 
-		# 5. Lively ambient biome pixel motes drifting gently across the parchment
+		# 5. Lively ambient biome pixel motes + animated Campfire embers & Treasure sparkles!
 		_draw_ambient_pixel_motes(floor_idx)
+		if not UIMotion.reduced_motion:
+			for nid_life in _map.nodes.keys():
+				if not bool(_revealed.get(String(nid_life), false)) or not _centers.has(nid_life):
+					continue
+				var ln: DungeonMapNode = _map.nodes[nid_life]
+				var lc: Vector2 = _centers[nid_life]
+				if ln.encounter_type == EncounterNodeData.EncounterType.REST:
+					# Rising warm orange campfire embers
+					for e_i in range(2):
+						var ef := fmod(_anim_phase + float(e_i) * 0.5, 1.0)
+						var ex := floorf(lc.x + sin((_anim_phase + float(e_i)) * TAU) * 5.0)
+						var ey := floorf(lc.y - 14.0 - ef * 14.0)
+						draw_rect(Rect2(ex, ey, 2.0, 2.0), Color(1.0, 0.65, 0.20, 0.85 * (1.0 - ef)), true)
+				elif ln.encounter_type == EncounterNodeData.EncounterType.TREASURE and ln.state != DungeonMapNode.NodeState.COMPLETED:
+					# Periodic golden glint star on Treasure medallion
+					if int(floorf(_anim_phase * 4.0 + lc.x)) % 2 == 0:
+						draw_rect(Rect2(floorf(lc.x + 12.0), floorf(lc.y - 16.0), 2.0, 6.0), Color("#FFF4B8", 0.85), true)
+						draw_rect(Rect2(floorf(lc.x + 10.0), floorf(lc.y - 14.0), 6.0, 2.0), Color("#FFF4B8", 0.85), true)
 
 		# R1: Selected node golden pixel corner brackets (larger frame ONLY for revealed Boss tiles)
 		if not _selected_id.is_empty() and _centers.has(_selected_id):
@@ -730,11 +755,30 @@ class _MapPathCanvas extends Control:
 			draw_rect(Rect2(Vector2(sx, sy), Vector2(px_sz, px_sz)), col, true)
 
 	func _draw_pixel_fog_cloud(c: Vector2) -> void:
-		# Subtle dithered checkerboard pixel mist clamped cleanly inside map borders (warm sepia on parchment)
-		var cx := floorf(c.x / 4.0) * 4.0
-		var cy := floorf(c.y / 4.0) * 4.0
+		# Restored rich animated Fog of War clouds shrouding unrevealed '?' rooms on aged parchment!
 		var is_parchment := _map != null and _map.is_radial
-		var mist_c := Color(0.42, 0.30, 0.18, 0.28) if is_parchment else Color(0.06, 0.05, 0.12, 0.22)
+		var drift_x := 0.0 if UIMotion.reduced_motion else floorf(sin(_anim_phase * TAU + c.x * 0.025) * 4.0)
+		var cx := floorf((c.x + drift_x) / 4.0) * 4.0
+		var cy := floorf(c.y / 4.0) * 4.0
+		if is_parchment:
+			var fog_deep := Color("#3E2E20", 0.46)
+			var fog_mid := Color("#6E573E", 0.40)
+			var fog_wisp := Color("#B8A27E", 0.36)
+			# Outer billowing fog bank around the '?' medallion
+			for dy in range(-32, 33, 4):
+				for dx in range(-32, 33, 4):
+					var d2 := float(dx * dx + dy * dy)
+					if d2 > 1024.0:
+						continue
+					if d2 > 576.0 and (((dx + dy) / 4) & 1) != 0:
+						continue
+					var px_x := cx + float(dx)
+					var px_y := cy + float(dy)
+					if px_x >= 10.0 and px_x <= size.x - 14.0 and px_y >= 10.0 and px_y <= size.y - 14.0:
+						var col := fog_deep if d2 < 400.0 else (fog_mid if dy > 0 else fog_wisp)
+						draw_rect(Rect2(Vector2(px_x, px_y), Vector2(4, 4)), col, true)
+			return
+		var mist_c := Color(0.06, 0.05, 0.12, 0.26)
 		for dy in range(-28, 29, 4):
 			for dx in range(-28, 29, 4):
 				var d2 := float(dx * dx + dy * dy)

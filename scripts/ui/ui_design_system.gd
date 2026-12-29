@@ -24,7 +24,7 @@ static func _get_frame_tex(path: String) -> Texture2D:
 
 static func make_9slice_box(
 	tex_path: String,
-	slice_px: float = 6.0,
+	slice_px: float = 12.0,
 	pad_h: int = 8,
 	pad_v: int = 5,
 	modulate_col: Color = Color.WHITE
@@ -51,22 +51,51 @@ static func make_9slice_box(
 static func style_parchment_panel(panel: PanelContainer, pad_h: int = 4, pad_v: int = 3) -> void:
 	if panel == null:
 		return
-	panel.add_theme_stylebox_override("panel", make_9slice_box("res://assets/sprites/ui/frames/panel_parchment_scroll.png", 6.0, pad_h, pad_v))
+	panel.add_theme_stylebox_override("panel", make_9slice_box("res://assets/sprites/ui/frames/panel_parchment_scroll.png", 12.0, pad_h, pad_v))
 
 
 static func style_cabinet_panel(panel: PanelContainer, pad_h: int = 6, pad_v: int = 4) -> void:
 	if panel == null:
 		return
-	panel.add_theme_stylebox_override("panel", make_9slice_box("res://assets/sprites/ui/frames/panel_cabinet_wood.png", 6.0, pad_h, pad_v))
+	panel.add_theme_stylebox_override("panel", make_9slice_box("res://assets/sprites/ui/frames/panel_cabinet_wood.png", 12.0, pad_h, pad_v))
 
 
-static func make_socket_box(pad_h: int = 4, pad_v: int = 4) -> StyleBox:
-	return make_9slice_box("res://assets/sprites/ui/frames/socket_stone_empty.png", 6.0, pad_h, pad_v)
+static func make_socket_box(pad_h: int = 4, pad_v: int = 4, modulate_col: Color = Color.WHITE) -> StyleBox:
+	return make_9slice_box("res://assets/sprites/ui/frames/socket_stone_empty.png", 12.0, pad_h, pad_v, modulate_col)
+
+
+static func get_kit_tex(filename: String) -> Texture2D:
+	return _get_frame_tex("res://assets/sprites/ui/kit/" + filename)
+
+
+static func make_crimson_ribbon_box(pad_h: int = 16, pad_v: int = 6) -> StyleBox:
+	var tex := get_kit_tex("ribbon_crimson_banner.png")
+	if tex == null:
+		return make_3d_pixel_box(Color("#8F1D2C"), Color("#E6A832"), pad_h, pad_v, false)
+	var sb := StyleBoxTexture.new()
+	sb.texture = tex
+	sb.texture_margin_left = 28.0
+	sb.texture_margin_right = 28.0
+	sb.texture_margin_top = 8.0
+	sb.texture_margin_bottom = 8.0
+	sb.content_margin_left = pad_h
+	sb.content_margin_right = pad_h
+	sb.content_margin_top = pad_v
+	sb.content_margin_bottom = pad_v
+	sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+	sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+	return sb
+
+
+static func make_active_gold_socket_box(pad_h: int = 4, pad_v: int = 4) -> StyleBox:
+	return make_9slice_box("res://assets/sprites/ui/frames/socket_gold_active.png", 8.0, pad_h, pad_v)
 
 
 static func get_number_font() -> Font:
 	if _number_font == null:
-		if ResourceLoader.exists("res://assets/fonts/silkscreen.ttf"):
+		if ResourceLoader.exists("res://assets/fonts/jersey10.ttf"):
+			_number_font = load("res://assets/fonts/jersey10.ttf") as Font
+		elif ResourceLoader.exists("res://assets/fonts/silkscreen.ttf"):
 			_number_font = load("res://assets/fonts/silkscreen.ttf") as Font
 		if _number_font == null:
 			var sf := SystemFont.new()
@@ -81,7 +110,7 @@ static func apply_number_font(ctrl: Control, size_px: int = -1) -> void:
 		return
 	ctrl.add_theme_font_override("font", get_number_font())
 	if size_px > 0:
-		ctrl.add_theme_font_size_override("font_size", maxi(10, size_px - 1))
+		ctrl.add_theme_font_size_override("font_size", maxi(13, size_px + 3))
 
 const RARITY_BADGES := {
 	0: "C",
@@ -168,7 +197,7 @@ static func style_card(
 	if tex != null and border_color == UIPalette.FOCUS_GOLD:
 		panel.add_theme_stylebox_override(
 			"panel",
-			make_9slice_box("res://assets/sprites/ui/frames/panel_ornate_card.png", 8.0, pad_h, pad_v)
+			make_9slice_box("res://assets/sprites/ui/frames/panel_ornate_card.png", 12.0, pad_h, pad_v)
 		)
 		return
 	var box := make_3d_pixel_box(bg_color, border_color, pad_h, pad_v, false)
@@ -188,12 +217,32 @@ static func style_recessed_box(
 	if border_color == UIPalette.BORDER_IRON_DARK and _get_frame_tex("res://assets/sprites/ui/frames/panel_recessed_well.png") != null:
 		panel.add_theme_stylebox_override(
 			"panel",
-			make_9slice_box("res://assets/sprites/ui/frames/panel_recessed_well.png", 8.0, pad_h, pad_v)
+			make_9slice_box("res://assets/sprites/ui/frames/panel_recessed_well.png", 12.0, pad_h, pad_v)
 		)
 		return
 	var box := UIPalette.make_pixel_box(UIPalette.BG_CABINET_RECESSED, border_color, 2, 2, pad_h, pad_v)
 	box.border_width_top = 3
 	panel.add_theme_stylebox_override("panel", box)
+
+
+static func _make_plaque_9slice(tex_path: String, pad_h: int, pad_v: int, modulate_col: Color) -> StyleBox:
+	var tex := _get_frame_tex(tex_path)
+	if tex == null:
+		return make_3d_pixel_box(UIPalette.BG_HUD, UIPalette.FOCUS_GOLD, pad_h, pad_v, false)
+	var sb := StyleBoxTexture.new()
+	sb.texture = tex
+	sb.texture_margin_left = 16.0
+	sb.texture_margin_right = 16.0
+	sb.texture_margin_top = 10.0
+	sb.texture_margin_bottom = 10.0
+	sb.content_margin_left = pad_h
+	sb.content_margin_right = pad_h
+	sb.content_margin_top = pad_v
+	sb.content_margin_bottom = pad_v
+	sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+	sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+	sb.modulate_color = modulate_col
+	return sb
 
 
 static func style_button(btn: Button, variant: StringName = &"stone") -> void:
@@ -203,8 +252,21 @@ static func style_button(btn: Button, variant: StringName = &"stone") -> void:
 	var hov_tex := "res://assets/sprites/ui/frames/btn_stone_hover.png"
 	var prs_tex := "res://assets/sprites/ui/frames/btn_stone_pressed.png"
 	var font_col := UIPalette.TEXT_PRIMARY
+	var use_hex := false
 
 	match variant:
+		&"menu_plaque":
+			base_tex = "res://assets/sprites/ui/frames/btn_hex_stone_normal.png"
+			hov_tex = "res://assets/sprites/ui/frames/btn_hex_stone_hover.png"
+			prs_tex = "res://assets/sprites/ui/frames/btn_hex_stone_pressed.png"
+			font_col = UIPalette.TEXT_PRIMARY
+			use_hex = true
+		&"menu_plaque_gold":
+			base_tex = "res://assets/sprites/ui/frames/btn_hex_gold_normal.png"
+			hov_tex = "res://assets/sprites/ui/frames/btn_hex_gold_hover.png"
+			prs_tex = "res://assets/sprites/ui/frames/btn_hex_gold_pressed.png"
+			font_col = Color("#1C1018")
+			use_hex = true
 		&"primary", &"amber":
 			base_tex = "res://assets/sprites/ui/frames/btn_gold_normal.png"
 			hov_tex = "res://assets/sprites/ui/frames/btn_gold_hover.png"
@@ -215,6 +277,11 @@ static func style_button(btn: Button, variant: StringName = &"stone") -> void:
 			hov_tex = "res://assets/sprites/ui/frames/btn_arcane_normal.png"
 			prs_tex = "res://assets/sprites/ui/frames/btn_arcane_pressed.png"
 			font_col = Color("#FFF4D2")
+		&"emerald":
+			base_tex = "res://assets/sprites/ui/frames/btn_emerald_normal.png"
+			hov_tex = "res://assets/sprites/ui/frames/btn_emerald_normal.png"
+			prs_tex = "res://assets/sprites/ui/frames/btn_emerald_pressed.png"
+			font_col = Color("#D6FFE6")
 		&"danger":
 			base_tex = "res://assets/sprites/ui/frames/btn_crimson_normal.png"
 			hov_tex = "res://assets/sprites/ui/frames/btn_crimson_normal.png"
@@ -223,11 +290,11 @@ static func style_button(btn: Button, variant: StringName = &"stone") -> void:
 		_:
 			pass
 
-	var norm := make_9slice_box(base_tex, 8.0, 8, 5)
-	var hov := make_9slice_box(hov_tex, 8.0, 8, 5, Color(1.08, 1.08, 1.08, 1.0))
-	var prs := make_9slice_box(prs_tex, 8.0, 8, 6)
-	var dis := make_9slice_box("res://assets/sprites/ui/frames/panel_recessed_well.png", 8.0, 8, 5, Color(0.85, 0.85, 0.90, 0.90))
-	var foc := make_9slice_box(hov_tex, 8.0, 8, 5, Color(1.12, 1.08, 0.96, 1.0))
+	var norm: StyleBox = _make_plaque_9slice(base_tex, 10, 5, Color.WHITE) if use_hex else make_9slice_box(base_tex, 8.0, 8, 5)
+	var hov: StyleBox = _make_plaque_9slice(hov_tex, 10, 5, Color(1.08, 1.08, 1.08, 1.0)) if use_hex else make_9slice_box(hov_tex, 8.0, 8, 5, Color(1.08, 1.08, 1.08, 1.0))
+	var prs: StyleBox = _make_plaque_9slice(prs_tex, 10, 6, Color.WHITE) if use_hex else make_9slice_box(prs_tex, 8.0, 8, 6)
+	var dis := make_9slice_box("res://assets/sprites/ui/frames/panel_recessed_well.png", 12.0, 8, 5, Color(0.85, 0.85, 0.90, 0.90))
+	var foc: StyleBox = _make_plaque_9slice(hov_tex, 10, 5, Color(1.12, 1.08, 0.96, 1.0)) if use_hex else make_9slice_box(hov_tex, 8.0, 8, 5, Color(1.12, 1.08, 0.96, 1.0))
 
 	btn.add_theme_stylebox_override("normal", norm)
 	btn.add_theme_stylebox_override("hover", hov)

@@ -359,8 +359,12 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _apply_styles() -> void:
-	UIDesignSystem.style_card(card_panel, UIPalette.FOCUS_GOLD, UIPalette.BG_HUD, 12, 10)
-	title_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+	UIDesignSystem.style_cabinet_panel(card_panel, 12, 10)
+	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_label.add_theme_color_override("font_color", Color("#FFF4D2"))
+	title_label.add_theme_color_override("font_outline_color", Color("#3A0A12"))
+	title_label.add_theme_constant_override("outline_size", 3)
+	title_label.add_theme_stylebox_override("normal", UIDesignSystem.make_crimson_ribbon_box(16, 6))
 	for lbl in [audio_section_label, gameplay_section_label, save_section_label]:
 		lbl.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	status_label.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
@@ -369,7 +373,7 @@ func _apply_styles() -> void:
 			UIDesignSystem.style_button(btn, &"stone")
 	UIDesignSystem.style_button(clear_save_btn, &"danger")
 	UIDesignSystem.style_button(return_to_menu_btn, &"stone")
-	UIDesignSystem.style_button(close_btn, &"stone")
+	UIDesignSystem.style_button(close_btn, &"danger")
 	for btn in [music_btn, sfx_btn, master_vol_btn, speed_btn, dmg_num_btn, shake_btn, haptics_btn, reduced_motion_btn, text_size_btn, lever_side_btn, colorblind_btn, export_backup_btn, import_backup_btn, replay_tutorial_btn, clear_save_btn, return_to_menu_btn, close_btn]:
 		if btn != null:
 			UIDesignSystem.attach_press_feedback(btn)

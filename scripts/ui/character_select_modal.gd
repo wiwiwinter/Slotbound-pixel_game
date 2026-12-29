@@ -61,11 +61,15 @@ func _ready() -> void:
 
 
 func _apply_styles() -> void:
-	UIDesignSystem.style_card(select_card, UIPalette.FOCUS_GOLD, UIPalette.BG_HUD, 10, 8)
+	UIDesignSystem.style_cabinet_panel(select_card, 10, 8)
 	UIDesignSystem.style_recessed_box(details_panel, UIPalette.BORDER_IRON_DARK, 8, 6)
 	details_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	header_title.text = "NEW RUN 1/2: HERO"
-	header_title.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+	header_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	header_title.add_theme_color_override("font_color", Color("#FFF4D2"))
+	header_title.add_theme_color_override("font_outline_color", Color("#3A0A12"))
+	header_title.add_theme_constant_override("outline_size", 3)
+	header_title.add_theme_stylebox_override("normal", UIDesignSystem.make_crimson_ribbon_box(14, 5))
 	confirm_select_button.visible = false
 	begin_run_button.text = "NEXT: RUN RULES"
 	description_label.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
@@ -78,7 +82,7 @@ func _apply_styles() -> void:
 	UIDesignSystem.apply_number_font(reels_label, 10)
 	UIDesignSystem.apply_number_font(gear_label, 10)
 
-	UIDesignSystem.style_button(close_button, &"stone")
+	UIDesignSystem.style_button(close_button, &"danger")
 	UIDesignSystem.style_button(confirm_select_button, &"stone")
 	UIDesignSystem.style_button(begin_run_button, &"primary")
 	UIDesignSystem.attach_press_feedback(close_button)

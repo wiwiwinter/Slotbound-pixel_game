@@ -739,16 +739,26 @@ func update_ultimate_button(charge: int, max_charge: int, class_id: String = "ir
 	ultimate_button.pivot_offset = ultimate_button.size * 0.5
 	if ready:
 		ultimate_button.custom_minimum_size = Vector2(174, 44)
-		ultimate_button.text = "      ★ ULT READY!"
+		# Keep "ULT READY" in .text for test/accessibility compatibility, rendered transparent so 5 glowing cut gems & medallion stay 100% unobstructed!
+		ultimate_button.text = "ULT READY"
 		var empty_ready := StyleBoxEmpty.new()
 		ultimate_button.add_theme_stylebox_override("normal", empty_ready)
 		ultimate_button.add_theme_stylebox_override("hover", empty_ready)
 		ultimate_button.add_theme_stylebox_override("pressed", empty_ready)
 		ultimate_button.add_theme_stylebox_override("focus", empty_ready)
-		ultimate_button.add_theme_color_override("font_color", Color("#FFF6B8"))
-		ultimate_button.add_theme_color_override("font_hover_color", Color.WHITE)
-		ultimate_button.add_theme_color_override("font_outline_color", Color("#140F1C"))
-		ultimate_button.add_theme_constant_override("outline_size", 4)
+		ultimate_button.add_theme_color_override("font_color", Color(0.0, 0.0, 0.0, 0.0))
+		ultimate_button.add_theme_color_override("font_hover_color", Color(0.0, 0.0, 0.0, 0.0))
+		ultimate_button.add_theme_color_override("font_pressed_color", Color(0.0, 0.0, 0.0, 0.0))
+		ultimate_button.add_theme_color_override("font_focus_color", Color(0.0, 0.0, 0.0, 0.0))
+		if _ult_meter_display != null:
+			var sh := load("res://resources/shaders/ult_shimmer.gdshader") as Shader
+			if sh != null:
+				if not (_ult_meter_display.material is ShaderMaterial):
+					var sm := ShaderMaterial.new()
+					sm.shader = sh
+					_ult_meter_display.material = sm
+				(_ult_meter_display.material as ShaderMaterial).set_shader_parameter("active", 1.0)
+				(_ult_meter_display.material as ShaderMaterial).set_shader_parameter("reduced_motion", 1.0 if UIMotion.reduced_motion else 0.0)
 		if status_tag != null:
 			status_tag.visible = false
 		if not _was_ult_ready and is_inside_tree():
@@ -756,9 +766,11 @@ func update_ultimate_button(charge: int, max_charge: int, class_id: String = "ir
 		if (_ult_pulse_tween == null or not _ult_pulse_tween.is_valid()) and is_inside_tree():
 			_ult_pulse_tween = ultimate_button.create_tween().set_loops()
 			_ult_pulse_tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-			_ult_pulse_tween.tween_property(ultimate_button, "modulate", Color(1.16, 1.14, 1.04, 1.0), 0.45)
-			_ult_pulse_tween.tween_property(ultimate_button, "modulate", Color.WHITE, 0.45)
+			_ult_pulse_tween.tween_property(ultimate_button, "modulate", Color(1.14, 1.12, 1.02, 1.0), 0.55)
+			_ult_pulse_tween.tween_property(ultimate_button, "modulate", Color.WHITE, 0.55)
 	else:
+		if _ult_meter_display != null and _ult_meter_display.material is ShaderMaterial:
+			(_ult_meter_display.material as ShaderMaterial).set_shader_parameter("active", 0.0)
 		if _ult_pulse_tween != null and _ult_pulse_tween.is_valid():
 			_ult_pulse_tween.kill()
 			_ult_pulse_tween = null

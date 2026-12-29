@@ -42,6 +42,8 @@ var _menu_popup: PopupPanel = null
 var _in_combat: bool = false
 var _hero_portrait: TextureRect = null
 var _shield_floor_label: Label = null
+var _hp_shader_rect: ColorRect = null
+var _hp_shader_mat: ShaderMaterial = null
 
 
 class _SegmentedHpOverlay extends Control:
@@ -66,9 +68,22 @@ func _ready() -> void:
 	_apply_styles()
 	_hp_ghost_bar = UIMotion.attach_ghost_bar(hp_bar)
 	if hp_bar != null:
-		var seg_ov := _SegmentedHpOverlay.new()
-		seg_ov.name = "SegmentedHpOverlay"
-		hp_bar.add_child(seg_ov)
+		var hp_sh := load("res://resources/shaders/fantasy_hp_bar.gdshader") as Shader
+		if hp_sh != null:
+			_hp_shader_mat = ShaderMaterial.new()
+			_hp_shader_mat.shader = hp_sh
+			_hp_shader_mat.set_shader_parameter("segments", 10.0)
+			_hp_shader_mat.set_shader_parameter("reduced_motion", 1.0 if UIMotion.reduced_motion else 0.0)
+			_hp_shader_rect = ColorRect.new()
+			_hp_shader_rect.name = "FantasyHpShaderFill"
+			_hp_shader_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_hp_shader_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+			_hp_shader_rect.material = _hp_shader_mat
+			hp_bar.add_child(_hp_shader_rect)
+		else:
+			var seg_ov := _SegmentedHpOverlay.new()
+			seg_ov.name = "SegmentedHpOverlay"
+			hp_bar.add_child(seg_ov)
 	_build_hero_portrait_crest()
 	_build_collapsed_menu_button()
 	sanctuary_button.pressed.connect(func() -> void: sanctuary_requested.emit())
@@ -382,6 +397,12 @@ func update_combat_stats(gold: int, hp: int, max_hp: int, block_amt: int, luck_p
 		hp_bar.value = hp
 	UIMotion.update_ghost_bar(_hp_ghost_bar, float(hp), float(maxi(1, max_hp)))
 	var is_low := max_hp > 0 and float(hp) <= float(max_hp) * 0.30
+	if _hp_shader_mat != null:
+		var r := clampf(float(hp) / float(maxi(1, max_hp)), 0.0, 1.0)
+		_hp_shader_mat.set_shader_parameter("fill_ratio", r)
+		_hp_shader_mat.set_shader_parameter("ghost_ratio", r)
+		_hp_shader_mat.set_shader_parameter("is_low", 1.0 if is_low else 0.0)
+		_hp_shader_mat.set_shader_parameter("reduced_motion", 1.0 if UIMotion.reduced_motion else 0.0)
 	if is_low != _hp_low_style:
 		_set_hp_fill(is_low)
 	block_label.text = str(block_amt)

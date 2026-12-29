@@ -524,16 +524,50 @@ class _MapPathCanvas extends Control:
 		_selected_id = nid
 		queue_redraw()
 
+	const FLOOR_PARCHMENT_THEMES := [
+		# Floor 1: Ochre Badlands (warm sunlit desert sandstone parchment)
+		{
+			"bg": Color("#543A26"), "inner": Color("#DEC89A"), "frame": Color("#6E5233"),
+			"landmark": Color("#A88B5E"), "landmark_hi": Color("#C9AE7E"),
+			"fog_deep": Color("#3E2E20", 0.46), "fog_mid": Color("#6E573E", 0.40), "fog_wisp": Color("#B8A27E", 0.36),
+		},
+		# Floor 2: Sunken Crypt (weathered ash-grey crypt vellum + slate-violet fog)
+		{
+			"bg": Color("#3A3542"), "inner": Color("#B8B2AA"), "frame": Color("#4E4759"),
+			"landmark": Color("#7A7384"), "landmark_hi": Color("#9E96AA"),
+			"fog_deep": Color("#282136", 0.50), "fog_mid": Color("#4D4261", 0.42), "fog_wisp": Color("#8B80A0", 0.36),
+		},
+		# Floor 3: Frost Citadel (pale glacial ice-parchment + cold frost mist)
+		{
+			"bg": Color("#2E465C"), "inner": Color("#C2D4E2"), "frame": Color("#466580"),
+			"landmark": Color("#7FA0BA"), "landmark_hi": Color("#B0D0E8"),
+			"fog_deep": Color("#1E3347", 0.46), "fog_mid": Color("#4B6E8C", 0.40), "fog_wisp": Color("#9EC2DB", 0.38),
+		},
+		# Floor 4: Gilded Reliquary (rich royal antique-gold parchment + dark amber-velvet fog)
+		{
+			"bg": Color("#5E431E"), "inner": Color("#E4CA88"), "frame": Color("#8C6426"),
+			"landmark": Color("#B89144"), "landmark_hi": Color("#E6C26E"),
+			"fog_deep": Color("#3B2814", 0.48), "fog_mid": Color("#735326", 0.40), "fog_wisp": Color("#C9A662", 0.36),
+		},
+		# Floor 5: Abyssal Rift (charred obsidian-tinted eldritch scroll + deep void mist)
+		{
+			"bg": Color("#2E203B"), "inner": Color("#9684A3"), "frame": Color("#543A6B"),
+			"landmark": Color("#69527A"), "landmark_hi": Color("#9B7CB5"),
+			"fog_deep": Color("#1A1026", 0.54), "fog_mid": Color("#422B59", 0.44), "fog_wisp": Color("#7F629C", 0.38),
+		},
+	]
+
 	func _draw() -> void:
-		var floor_idx := maxi(0, (_map.floor_number if _map != null else 1) - 1) % UIPalette.MAP_BIOME_PALETTES.size()
+		var floor_idx := maxi(0, (_map.floor_number if _map != null else 1) - 1) % FLOOR_PARCHMENT_THEMES.size()
 		var is_parchment := _map != null and _map.is_radial
-		# 1. Warm weathered aged-parchment scroll for radial exploration map; biome stone for linear side areas.
-		var pal: Dictionary = UIPalette.MAP_BIOME_PALETTES[floor_idx]
-		var bg_col: Color = Color("#543A26") if is_parchment else (pal["bg"] as Color)
-		var inner_col: Color = Color("#DEC89A") if is_parchment else (pal["inner"] as Color)
-		var frame_col: Color = Color("#6E5233") if is_parchment else (pal["frame"] as Color)
-		var landmark_col: Color = Color("#A88B5E") if is_parchment else (pal["landmark"] as Color)
-		var landmark_hi: Color = Color("#C9AE7E") if is_parchment else (pal["landmark_hi"] as Color)
+		# 1. Floor-specific illustrated parchment theme (changes per floor 1..5!)
+		var pal: Dictionary = UIPalette.MAP_BIOME_PALETTES[floor_idx % UIPalette.MAP_BIOME_PALETTES.size()]
+		var ftheme: Dictionary = FLOOR_PARCHMENT_THEMES[floor_idx]
+		var bg_col: Color = (ftheme["bg"] as Color) if is_parchment else (pal["bg"] as Color)
+		var inner_col: Color = (ftheme["inner"] as Color) if is_parchment else (pal["inner"] as Color)
+		var frame_col: Color = (ftheme["frame"] as Color) if is_parchment else (pal["frame"] as Color)
+		var landmark_col: Color = (ftheme["landmark"] as Color) if is_parchment else (pal["landmark"] as Color)
+		var landmark_hi: Color = (ftheme["landmark_hi"] as Color) if is_parchment else (pal["landmark_hi"] as Color)
 
 		draw_rect(Rect2(Vector2.ZERO, size), bg_col, true)
 		draw_rect(Rect2(Vector2(6, 6), size - Vector2(12, 12)), inner_col, true)
@@ -755,15 +789,17 @@ class _MapPathCanvas extends Control:
 			draw_rect(Rect2(Vector2(sx, sy), Vector2(px_sz, px_sz)), col, true)
 
 	func _draw_pixel_fog_cloud(c: Vector2) -> void:
-		# Restored rich animated Fog of War clouds shrouding unrevealed '?' rooms on aged parchment!
+		# Floor-specific animated Fog of War clouds shrouding unrevealed '?' rooms!
 		var is_parchment := _map != null and _map.is_radial
 		var drift_x := 0.0 if UIMotion.reduced_motion else floorf(sin(_anim_phase * TAU + c.x * 0.025) * 4.0)
 		var cx := floorf((c.x + drift_x) / 4.0) * 4.0
 		var cy := floorf(c.y / 4.0) * 4.0
 		if is_parchment:
-			var fog_deep := Color("#3E2E20", 0.46)
-			var fog_mid := Color("#6E573E", 0.40)
-			var fog_wisp := Color("#B8A27E", 0.36)
+			var f_idx := maxi(0, (_map.floor_number if _map != null else 1) - 1) % FLOOR_PARCHMENT_THEMES.size()
+			var ftheme: Dictionary = FLOOR_PARCHMENT_THEMES[f_idx]
+			var fog_deep: Color = ftheme["fog_deep"]
+			var fog_mid: Color = ftheme["fog_mid"]
+			var fog_wisp: Color = ftheme["fog_wisp"]
 			# Outer billowing fog bank around the '?' medallion
 			for dy in range(-32, 33, 4):
 				for dx in range(-32, 33, 4):

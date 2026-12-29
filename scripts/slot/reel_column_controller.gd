@@ -61,6 +61,19 @@ func _build_reel_strip_nodes() -> void:
 	add_child(_clip_box)
 	_clip_box.resized.connect(_layout_cells)
 
+	# Continuous curved 3D aged-parchment cylinder drum backdrop (matches Battle UI Mockup!)
+	var drum_tex := UIDesignSystem.get_kit_tex("reel_parchment_drum.png")
+	if drum_tex != null:
+		var drum_bg := TextureRect.new()
+		drum_bg.name = "ParchmentDrumBg"
+		drum_bg.texture = drum_tex
+		drum_bg.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		drum_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		drum_bg.stretch_mode = TextureRect.STRETCH_SCALE
+		drum_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+		drum_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_clip_box.add_child(drum_bg)
+
 	_cells.clear()
 	_icons.clear()
 	_boost_badges.clear()
@@ -443,7 +456,9 @@ func _play_stop_lock_pop() -> void:
 
 
 func _apply_spinning_cell_styles() -> void:
-	var motion_box := UIPalette.make_pixel_box(Color("#DFD2B8"), Color("#7A6448"), 1, 0, 2, 2)
+	var motion_box := StyleBoxFlat.new()
+	motion_box.bg_color = Color(0.95, 0.89, 0.76, 0.14)
+	motion_box.anti_aliasing = false
 	for cell in _cells:
 		cell.add_theme_stylebox_override("panel", motion_box)
 
@@ -452,20 +467,20 @@ func _apply_idle_cell_styles(highlight_mode: String) -> void:
 	for i in range(_cells.size()):
 		var row := i - 1
 		var is_payline := i == 2
-		var bg := Color("#F2E7CF") if is_payline else Color("#B8AA92")
-		var border := Color("#C99A49") if is_payline else Color("#6E5A44")
-		var border_px := 2 if is_payline else 1
+		var bg := Color(1.0, 0.96, 0.86, 0.16) if is_payline else Color(0.18, 0.13, 0.09, 0.08)
+		var border := Color(0.78, 0.58, 0.24, 0.55) if is_payline else Color(0.38, 0.28, 0.18, 0.22)
+		var border_px := 1
 		if is_payline:
 			if highlight_mode == "win":
-				bg = Color("#FFF6DC")
+				bg = Color(1.0, 0.94, 0.68, 0.42)
 				border = UIPalette.FOCUS_GOLD
 				border_px = 2
 			elif highlight_mode == "hazard":
-				bg = Color("#F5D8D8")
+				bg = Color(0.92, 0.35, 0.35, 0.35)
 				border = UIPalette.ACCENT_CRIMSON
 				border_px = 2
 		if row >= 0 and _pattern_rows.has(row):
-			bg = Color("#FFF4D2")
+			bg = Color(1.0, 0.94, 0.72, 0.36)
 			border = UIPalette.FOCUS_GOLD
 			border_px = 2
 		var haz_kind: StringName = _row_hazards.get(row, &"") if row >= 0 else &""

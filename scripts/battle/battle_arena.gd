@@ -70,6 +70,7 @@ var _shake_tween: Tween
 var _summary_tween: Tween
 var _intent_pulse_tween: Tween
 var _enemy_hp_ghost_bar: ProgressBar = null
+var _enemy_hp_shader_mat: ShaderMaterial = null
 var _enemy_dmg_preview: ColorRect = null
 var _boss_phase2_styled: bool = false
 var _player_shadow: Control = null
@@ -96,6 +97,21 @@ func _ready() -> void:
 		UIDesignSystem.apply_number_font(encounter_label, 10)
 	_apply_styles()
 	_enemy_hp_ghost_bar = UIMotion.attach_ghost_bar(enemy_hp_bar)
+	if enemy_hp_bar != null:
+		var e_sh := load("res://resources/shaders/fantasy_hp_bar.gdshader") as Shader
+		if e_sh != null:
+			_enemy_hp_shader_mat = ShaderMaterial.new()
+			_enemy_hp_shader_mat.shader = e_sh
+			_enemy_hp_shader_mat.set_shader_parameter("segments", 1.0)
+			_enemy_hp_shader_mat.set_shader_parameter("fill_top", Color(0.95, 0.34, 0.30, 1.0))
+			_enemy_hp_shader_mat.set_shader_parameter("fill_bot", Color(0.56, 0.11, 0.14, 1.0))
+			_enemy_hp_shader_mat.set_shader_parameter("reduced_motion", 1.0 if UIMotion.reduced_motion else 0.0)
+			var e_rect := ColorRect.new()
+			e_rect.name = "EnemyFantasyHpFill"
+			e_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			e_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+			e_rect.material = _enemy_hp_shader_mat
+			enemy_hp_bar.add_child(e_rect)
 	_init_enemy_damage_preview()
 	if backdrop_rect != null:
 		backdrop_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -501,6 +517,11 @@ func refresh_vitals(player: CombatantState, enemy: CombatantState) -> void:
 	if enemy != null:
 		enemy_hp_bar.max_value = enemy.max_hp
 		enemy_hp_bar.value = enemy.current_hp
+		if _enemy_hp_shader_mat != null:
+			var er := clampf(float(enemy.current_hp) / float(maxi(1, enemy.max_hp)), 0.0, 1.0)
+			_enemy_hp_shader_mat.set_shader_parameter("fill_ratio", er)
+			_enemy_hp_shader_mat.set_shader_parameter("ghost_ratio", er)
+			_enemy_hp_shader_mat.set_shader_parameter("reduced_motion", 1.0 if UIMotion.reduced_motion else 0.0)
 		UIMotion.update_ghost_bar(_enemy_hp_ghost_bar, float(enemy.current_hp), float(enemy.max_hp))
 		if enemy.block > 0:
 			enemy_hp_text.text = "%d/%d +%dB" % [enemy.current_hp, enemy.max_hp, enemy.block]

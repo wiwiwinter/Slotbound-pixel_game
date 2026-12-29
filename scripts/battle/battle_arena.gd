@@ -298,14 +298,36 @@ func play_kill_cam_shatter(is_boss_or_elite: bool = true) -> void:
 
 
 func _apply_styles() -> void:
-	add_theme_stylebox_override(
-		"panel",
-		UIPalette.make_pixel_box(UIPalette.PARCHMENT_LIGHT, UIPalette.BORDER_IRON_DARK, 2, 0, 4, 4)
-	)
-	parchment_frame.add_theme_stylebox_override(
-		"panel",
-		UIPalette.make_pixel_box(UIPalette.PARCHMENT_SHADOW, UIPalette.BORDER_IRON_DARK, 2, 0, 0, 0)
-	)
+	# Replace bright lavender/cream border with the painted weathered bronze corner-bracketed arena frame!
+	var arena_frame_tex := UIDesignSystem.get_kit_tex("arena_bronze_frame.png")
+	if arena_frame_tex != null:
+		var outer_sb := StyleBoxEmpty.new()
+		outer_sb.content_margin_left = 4.0
+		outer_sb.content_margin_right = 4.0
+		outer_sb.content_margin_top = 4.0
+		outer_sb.content_margin_bottom = 4.0
+		add_theme_stylebox_override("panel", outer_sb)
+		parchment_frame.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+		if get_node_or_null("ArenaBronzeFrameOverlay") == null:
+			var frame_ov := TextureRect.new()
+			frame_ov.name = "ArenaBronzeFrameOverlay"
+			frame_ov.texture = arena_frame_tex
+			frame_ov.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			frame_ov.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			frame_ov.stretch_mode = TextureRect.STRETCH_SCALE
+			frame_ov.set_anchors_preset(Control.PRESET_FULL_RECT)
+			frame_ov.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			frame_ov.z_index = 4
+			add_child(frame_ov)
+	else:
+		add_theme_stylebox_override(
+			"panel",
+			UIPalette.make_pixel_box(UIPalette.BG_HUD, UIPalette.FOCUS_GOLD, 2, 0, 4, 4)
+		)
+		parchment_frame.add_theme_stylebox_override(
+			"panel",
+			UIPalette.make_pixel_box(UIPalette.BG_HUD, UIPalette.BORDER_IRON_DARK, 2, 0, 0, 0)
+		)
 	crest_panel.add_theme_stylebox_override(
 		"panel",
 		UIPalette.make_pixel_box(UIPalette.BG_HUD, UIPalette.BORDER_IRON_DARK, 2, 0, 8, 2)

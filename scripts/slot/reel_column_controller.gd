@@ -61,7 +61,7 @@ func _build_reel_strip_nodes() -> void:
 	add_child(_clip_box)
 	_clip_box.resized.connect(_layout_cells)
 
-	# Continuous curved 3D aged-parchment cylinder drum backdrop (matches Battle UI Mockup!)
+	# Continuous curved 2.5D aged-parchment cylinder drum backdrop + cylindrical drum shader
 	var drum_tex := UIDesignSystem.get_kit_tex("reel_parchment_drum.png")
 	if drum_tex != null:
 		var drum_bg := TextureRect.new()
@@ -72,6 +72,11 @@ func _build_reel_strip_nodes() -> void:
 		drum_bg.stretch_mode = TextureRect.STRETCH_SCALE
 		drum_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 		drum_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var drum_sh := load("res://resources/shaders/reel_drum_3d.gdshader") as Shader
+		if drum_sh != null:
+			var dmat := ShaderMaterial.new()
+			dmat.shader = drum_sh
+			drum_bg.material = dmat
 		_clip_box.add_child(drum_bg)
 
 	_cells.clear()

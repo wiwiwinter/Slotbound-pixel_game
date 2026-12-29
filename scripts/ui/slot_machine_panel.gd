@@ -302,11 +302,9 @@ class _UltimateMeterDisplay extends Control:
 		var med_x := 2.0
 		var med_y := floorf((h - 38.0) * 0.5)
 		if is_ready:
-			# Pulsing golden-white halo behind medallion + glowing gem tray border (no giant orange rectangle!)
+			# Soft golden aura behind the bronze medallion (zero boxy yellow rectangle over the 5 gems!)
 			var pulse := 0.72 + 0.28 * sin(_anim_t * 7.5)
-			draw_rect(Rect2(med_x - 2.0, med_y - 2.0, 42.0, 42.0), Color(1.0, 0.88, 0.42, 0.45 * pulse), true)
-			draw_rect(Rect2(med_x + 44.0, 4.0, maxf(24.0, w - med_x - 46.0), h - 8.0), Color(1.0, 0.84, 0.30, 0.22 * pulse), true)
-			draw_rect(Rect2(med_x + 44.0, 4.0, maxf(24.0, w - med_x - 46.0), h - 8.0), Color(1.0, 0.92, 0.52, 0.95 * pulse), false, 2.0)
+			draw_rect(Rect2(med_x - 2.0, med_y - 2.0, 42.0, 42.0), Color(1.0, 0.88, 0.42, 0.36 * pulse), true)
 		if med_tex != null:
 			draw_texture_rect(med_tex, Rect2(med_x, med_y, 38.0, 38.0), false)
 
@@ -462,48 +460,77 @@ func set_lever_on_left(on_left: bool) -> void:
 
 
 func _apply_styles() -> void:
-	# Unified sculpted 3D bronze-and-iron mechanical Slot Machine Chassis (matches Battle UI Mockup!)
+	# Unified sculpted 3D bronze-and-iron mechanical Slot Machine Chassis (exact 1:1 mockup blueprint!)
 	var chassis_tex := UIDesignSystem.get_kit_tex("slot_cabinet_chassis.png")
 	if chassis_tex != null:
 		var ch_sb := StyleBoxTexture.new()
 		ch_sb.texture = chassis_tex
-		ch_sb.content_margin_left = 14.0
-		ch_sb.content_margin_right = 14.0
+		ch_sb.content_margin_left = 10.0
+		ch_sb.content_margin_right = 2.0
 		ch_sb.content_margin_top = 4.0
-		ch_sb.content_margin_bottom = 4.0
+		ch_sb.content_margin_bottom = 2.0
 		add_theme_stylebox_override("panel", ch_sb)
 	else:
 		UIDesignSystem.style_cabinet_panel(self, 6, 4)
 
-	# Transparent inner containers so the unified sculpted chassis crown, reel bezel & steel control deck shine through!
+	# Transparent inner containers aligned 1:1 to the painted chassis crown, 3 arched reel bays & steel control deck!
 	var empty_hdr := StyleBoxEmpty.new()
-	empty_hdr.content_margin_left = 4.0
-	empty_hdr.content_margin_right = 4.0
+	empty_hdr.content_margin_left = 14.0
+	empty_hdr.content_margin_right = 14.0
 	header_bar.add_theme_stylebox_override("panel", empty_hdr)
-	var empty_well := StyleBoxEmpty.new()
-	empty_well.content_margin_left = 14.0
-	empty_well.content_margin_right = 10.0
-	empty_well.content_margin_top = 4.0
-	empty_well.content_margin_bottom = 4.0
-	reel_well.add_theme_stylebox_override("panel", empty_well)
+	var body_row := get_node_or_null("CabinetVBox/MachineBodyRow") as HBoxContainer
+	if body_row != null:
+		body_row.add_theme_constant_override("separation", 0)
 	if lever_button != null:
+		lever_button.custom_minimum_size = Vector2(44, 122)
 		lever_button.text = ""
 		lever_button.tooltip_text = ""
-	# Replace plain ASCII '<' '>' labels with sculpted brass diamond arrowheads & golden payline beam.
+	var empty_well := StyleBoxEmpty.new()
+	empty_well.content_margin_left = 44.0
+	empty_well.content_margin_right = 6.0
+	empty_well.content_margin_top = 6.0
+	empty_well.content_margin_bottom = 2.0
+	reel_well.add_theme_stylebox_override("panel", empty_well)
+	var well_row := reel_well.get_node_or_null("WellRow") as HBoxContainer
+	if well_row != null:
+		well_row.add_theme_constant_override("separation", 6)
+	# Replace plain ASCII '<' '>' labels with zero-width placeholders; _PaylineBarOverlay draws sculpted brass diamonds.
 	for mark_name in ["WellRow/LeftPaylineMark", "WellRow/RightPaylineMark"]:
 		var mk := reel_well.get_node_or_null(mark_name) as Label
 		if mk != null:
 			mk.text = ""
-			mk.custom_minimum_size = Vector2(8, 0)
+			mk.custom_minimum_size = Vector2(0, 0)
+			mk.visible = false
 	if reel_well != null and _payline_overlay == null:
 		_payline_overlay = _PaylineBarOverlay.new()
 		_payline_overlay.name = "PaylineBarOverlay"
 		reel_well.add_child(_payline_overlay)
+	# Sandwich Layer 3: Alpha-cutout curved brass reel bezel drawn OVER the spinning drums (mouse_filter=IGNORE)!
+	var bezel_tex := UIDesignSystem.get_kit_tex("slot_cabinet_bezel_overlay.png")
+	if bezel_tex != null and get_node_or_null("ChassisBezelOverlay") == null:
+		var bezel_rect := TextureRect.new()
+		bezel_rect.name = "ChassisBezelOverlay"
+		bezel_rect.texture = bezel_tex
+		bezel_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		bezel_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		bezel_rect.stretch_mode = TextureRect.STRETCH_SCALE
+		bezel_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+		bezel_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bezel_rect.z_index = 1
+		add_child(bezel_rect)
 	_refresh_reel_column_borders()
 
 	readout_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-	# Order bottom action bar to match mockup: [ BET 10G ] [ SPIN REELS ] [ REROLL ] [ NUDGE ]
+	if readout_label != null:
+		readout_label.add_theme_color_override("font_color", Color("#F4E8C6"))
+		readout_label.add_theme_color_override("font_outline_color", Color("#140F1C"))
+		readout_label.add_theme_constant_override("outline_size", 2)
+	# Order bottom action bar to match mockup: [ BET ] [ SPIN REELS ] [ REROLL ] [ NUDGE ]
 	if wager_button != null and spin_button != null and wager_button.get_parent() == spin_button.get_parent():
+		var action_row := wager_button.get_parent() as HBoxContainer
+		if action_row != null:
+			action_row.add_theme_constant_override("separation", 4)
+			action_row.z_index = 2
 		wager_button.get_parent().move_child(wager_button, 0)
 		wager_button.get_parent().move_child(spin_button, 1)
 	_apply_lever_button_styles()
@@ -514,14 +541,45 @@ func _apply_styles() -> void:
 	UIDesignSystem.apply_number_font(wager_button, 10)
 	UIDesignSystem.apply_number_font(reroll_button, 10)
 	UIDesignSystem.apply_number_font(readout_label, 10)
-	UIDesignSystem.style_button(spin_button, &"primary")
+	_style_deck_plate_button(spin_button, "btn_deck_spin.png", Color("#1C1018"), false)
 	spin_button.add_theme_font_size_override("font_size", 12)
-	UIDesignSystem.style_button(reroll_button, &"stone")
+	_style_deck_plate_button(wager_button, "btn_deck_bet.png", Color("#F0E6D2"), false)
+	_style_deck_plate_button(reroll_button, "btn_deck_reroll.png", Color("#F0E6D2"), false)
 	UIDesignSystem.attach_press_feedback(spin_button)
 	UIDesignSystem.attach_press_feedback(reroll_button)
 	UIDesignSystem.attach_press_feedback(wager_button)
 	for hb in hold_buttons:
 		UIDesignSystem.attach_press_feedback(hb)
+
+
+func _style_deck_plate_button(btn: Button, tex_name: String, font_col: Color, gold_glow: bool) -> void:
+	if btn == null:
+		return
+	var tex := UIDesignSystem.get_kit_tex(tex_name)
+	if tex == null:
+		UIDesignSystem.style_button(btn, &"amber" if gold_glow else &"stone")
+		return
+	var norm := StyleBoxTexture.new()
+	norm.texture = tex
+	norm.modulate_color = Color(1.22, 1.06, 0.72, 1.0) if gold_glow else Color.WHITE
+	var hov := StyleBoxTexture.new()
+	hov.texture = tex
+	hov.modulate_color = Color(1.28, 1.14, 0.82, 1.0) if gold_glow else Color(1.12, 1.10, 1.06, 1.0)
+	var prs := StyleBoxTexture.new()
+	prs.texture = tex
+	prs.modulate_color = Color(0.84, 0.80, 0.76, 1.0)
+	var dis := StyleBoxTexture.new()
+	dis.texture = tex
+	dis.modulate_color = Color(0.62, 0.60, 0.64, 0.88)
+	btn.add_theme_stylebox_override("normal", norm)
+	btn.add_theme_stylebox_override("hover", hov)
+	btn.add_theme_stylebox_override("pressed", prs)
+	btn.add_theme_stylebox_override("disabled", dis)
+	btn.add_theme_stylebox_override("focus", hov)
+	btn.add_theme_color_override("font_color", font_col)
+	btn.add_theme_color_override("font_hover_color", font_col)
+	btn.add_theme_color_override("font_pressed_color", font_col)
+	btn.add_theme_color_override("font_disabled_color", Color(0.70, 0.68, 0.72, 0.75))
 
 
 func _apply_lever_button_styles() -> void:
@@ -576,7 +634,7 @@ func _ensure_nudge_button() -> void:
 	UIDesignSystem.apply_number_font(nudge_button, 10)
 	nudge_button.text = "Nudge 1"
 	nudge_button.tooltip_text = "Arm Nudge: tap top or bottom symbol of a reel to pull it onto the center line"
-	UIDesignSystem.style_button(nudge_button, &"stone")
+	_style_deck_plate_button(nudge_button, "btn_deck_nudge.png", Color("#F0E6D2"), false)
 	UIDesignSystem.attach_press_feedback(nudge_button)
 	nudge_button.pressed.connect(toggle_nudge_mode)
 	reroll_button.get_parent().add_child(nudge_button)
@@ -1390,11 +1448,19 @@ func _set_combo_frame_highlight(mode: String) -> void:
 func _refresh_reel_column_borders() -> void:
 	for idx in range(reel_controllers.size()):
 		var is_enemy_locked := (idx == enemy_locked_reel and enemy_lock_spins_remaining > 0)
-		var border := UIPalette.TEXT_HP if is_enemy_locked else (UIPalette.FOCUS_GOLD if held_reels[idx] else UIPalette.BORDER_IRON_DARK)
-		reel_controllers[idx].add_theme_stylebox_override(
-			"panel",
-			UIPalette.make_pixel_box(UIPalette.REEL_STONE_FACE, border, 2, 0, 3, 3)
-		)
+		if is_enemy_locked:
+			reel_controllers[idx].add_theme_stylebox_override(
+				"panel",
+				UIPalette.make_pixel_box(Color(0, 0, 0, 0), UIPalette.TEXT_HP, 2, 0, 0, 0)
+			)
+		elif held_reels[idx]:
+			reel_controllers[idx].add_theme_stylebox_override(
+				"panel",
+				UIPalette.make_pixel_box(Color(0, 0, 0, 0), UIPalette.FOCUS_GOLD, 2, 0, 0, 0)
+			)
+		else:
+			# Zero white box border so the 2.5D curved parchment drum sits seamlessly inside the arched bronze bezel!
+			reel_controllers[idx].add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 		if is_enemy_locked:
 			reel_controllers[idx].set_hold_badge("LOCK %d" % enemy_lock_spins_remaining, true)
 		elif held_reels[idx]:
@@ -1475,13 +1541,13 @@ func _refresh_manipulation_controls() -> void:
 		_spin_glint_fx.set_active(not locked)
 	wager_button.disabled = locked or (not wager_armed and not free_wager_available and _player_gold_cache < WAGER_GOLD_COST)
 	wager_button.text = "BET ON" if wager_armed else ("BET 0G" if free_wager_available else "Bet 10G")
-	UIDesignSystem.style_button(wager_button, &"amber" if wager_armed else (&"selected" if free_wager_available else &"stone"))
+	_style_deck_plate_button(wager_button, "btn_deck_bet.png", Color("#FFE89A") if (wager_armed or free_wager_available) else Color("#F0E6D2"), wager_armed or free_wager_available)
 	reroll_button.disabled = locked or reroll_charges <= 0
 	reroll_button.text = "Reroll %d" % reroll_charges
 	if nudge_button != null:
 		nudge_button.disabled = locked or nudge_charges <= 0 or last_result == null
 		nudge_button.text = ("Nudge*" if nudge_armed else "Nudge %d" % nudge_charges)
-		UIDesignSystem.style_button(nudge_button, &"amber" if nudge_armed else &"stone")
+		_style_deck_plate_button(nudge_button, "btn_deck_nudge.png", Color("#FFE89A") if nudge_armed else Color("#F0E6D2"), nudge_armed)
 
 	for idx in range(hold_buttons.size()):
 		var btn := hold_buttons[idx]

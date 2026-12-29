@@ -95,14 +95,23 @@ static func get_number_font() -> Font:
 	if _number_font == null:
 		if ResourceLoader.exists("res://assets/fonts/jersey10.ttf"):
 			_number_font = load("res://assets/fonts/jersey10.ttf") as Font
-		elif ResourceLoader.exists("res://assets/fonts/silkscreen.ttf"):
-			_number_font = load("res://assets/fonts/silkscreen.ttf") as Font
 		if _number_font == null:
 			var sf := SystemFont.new()
 			sf.font_names = PackedStringArray(["Roboto", "Segoe UI", "Arial", "sans-serif"])
 			sf.font_weight = 700
 			_number_font = sf
 	return _number_font
+
+
+static func style_modal_card(panel: PanelContainer, title_label: Label = null, pad_h: int = 10, pad_v: int = 10) -> void:
+	if panel != null:
+		style_cabinet_panel(panel, pad_h, pad_v)
+	if title_label != null:
+		title_label.add_theme_stylebox_override("normal", make_crimson_ribbon_box(16, 4))
+		title_label.add_theme_color_override("font_color", Color("#FFF3D6"))
+		title_label.add_theme_color_override("font_outline_color", Color("#140F1C"))
+		title_label.add_theme_constant_override("outline_size", 2)
+		title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 
 static func apply_number_font(ctrl: Control, size_px: int = -1) -> void:

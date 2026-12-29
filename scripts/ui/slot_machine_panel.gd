@@ -505,7 +505,7 @@ func _apply_styles() -> void:
 		_payline_overlay = _PaylineBarOverlay.new()
 		_payline_overlay.name = "PaylineBarOverlay"
 		reel_well.add_child(_payline_overlay)
-	# Sandwich Layer 3: Alpha-cutout curved brass reel bezel drawn OVER the spinning drums (mouse_filter=IGNORE)!
+	# Sandwich Layer 3: Alpha-cutout curved brass reel bezel drawn OVER the spinning drums (z_index=0 so it never bleeds onto modals!)
 	var bezel_tex := UIDesignSystem.get_kit_tex("slot_cabinet_bezel_overlay.png")
 	if bezel_tex != null and get_node_or_null("ChassisBezelOverlay") == null:
 		var bezel_rect := TextureRect.new()
@@ -516,10 +516,10 @@ func _apply_styles() -> void:
 		bezel_rect.stretch_mode = TextureRect.STRETCH_SCALE
 		bezel_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 		bezel_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		bezel_rect.z_index = 1
 		add_child(bezel_rect)
 	_refresh_reel_column_borders()
 
+	readout_panel.custom_minimum_size = Vector2(0, 18)
 	readout_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	if readout_label != null:
 		readout_label.add_theme_color_override("font_color", Color("#F4E8C6"))
@@ -530,7 +530,6 @@ func _apply_styles() -> void:
 		var action_row := wager_button.get_parent() as HBoxContainer
 		if action_row != null:
 			action_row.add_theme_constant_override("separation", 4)
-			action_row.z_index = 2
 		wager_button.get_parent().move_child(wager_button, 0)
 		wager_button.get_parent().move_child(spin_button, 1)
 	_apply_lever_button_styles()
@@ -561,15 +560,31 @@ func _style_deck_plate_button(btn: Button, tex_name: String, font_col: Color, go
 		return
 	var norm := StyleBoxTexture.new()
 	norm.texture = tex
+	norm.texture_margin_left = 7.0
+	norm.texture_margin_right = 7.0
+	norm.texture_margin_top = 7.0
+	norm.texture_margin_bottom = 7.0
 	norm.modulate_color = Color(1.22, 1.06, 0.72, 1.0) if gold_glow else Color.WHITE
 	var hov := StyleBoxTexture.new()
 	hov.texture = tex
+	hov.texture_margin_left = 7.0
+	hov.texture_margin_right = 7.0
+	hov.texture_margin_top = 7.0
+	hov.texture_margin_bottom = 7.0
 	hov.modulate_color = Color(1.28, 1.14, 0.82, 1.0) if gold_glow else Color(1.12, 1.10, 1.06, 1.0)
 	var prs := StyleBoxTexture.new()
 	prs.texture = tex
+	prs.texture_margin_left = 7.0
+	prs.texture_margin_right = 7.0
+	prs.texture_margin_top = 7.0
+	prs.texture_margin_bottom = 7.0
 	prs.modulate_color = Color(0.84, 0.80, 0.76, 1.0)
 	var dis := StyleBoxTexture.new()
 	dis.texture = tex
+	dis.texture_margin_left = 7.0
+	dis.texture_margin_right = 7.0
+	dis.texture_margin_top = 7.0
+	dis.texture_margin_bottom = 7.0
 	dis.modulate_color = Color(0.62, 0.60, 0.64, 0.88)
 	btn.add_theme_stylebox_override("normal", norm)
 	btn.add_theme_stylebox_override("hover", hov)

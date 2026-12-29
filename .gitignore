@@ -1,3 +1,6 @@
+# Local agent skills (kept out of git)
+.agents/
+
 # Local build & signing artifacts
 build/
 *.apk

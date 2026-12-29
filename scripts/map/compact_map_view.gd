@@ -20,6 +20,10 @@ func _ready() -> void:
 	if wood_tex != null:
 		var wsb := StyleBoxTexture.new()
 		wsb.texture = wood_tex
+		wsb.texture_margin_left = 20.0
+		wsb.texture_margin_right = 20.0
+		wsb.texture_margin_top = 6.0
+		wsb.texture_margin_bottom = 6.0
 		wsb.content_margin_left = 14.0
 		wsb.content_margin_right = 14.0
 		wsb.content_margin_top = 3.0

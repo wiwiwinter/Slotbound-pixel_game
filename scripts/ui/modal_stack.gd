@@ -17,6 +17,22 @@ func push(control: Control, close_cb: Callable, return_focus: Control = null) ->
 		"close": close_cb,
 		"focus": return_focus,
 	})
+	_focus_first_control_in(control)
+
+
+func _focus_first_control_in(root_ctrl: Control) -> void:
+	if root_ctrl == null or not root_ctrl.is_inside_tree():
+		return
+	var vp := root_ctrl.get_viewport()
+	if vp != null:
+		var cur := vp.gui_get_focus_owner()
+		if cur != null and root_ctrl.is_ancestor_of(cur):
+			return
+	for node in root_ctrl.find_children("*", "BaseButton", true, false):
+		var btn := node as BaseButton
+		if btn != null and btn.is_visible_in_tree() and not btn.disabled and btn.focus_mode != Control.FOCUS_NONE:
+			btn.grab_focus()
+			return
 
 
 func remove(control: Control) -> void:

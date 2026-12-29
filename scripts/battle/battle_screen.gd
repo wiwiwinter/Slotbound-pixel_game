@@ -98,10 +98,8 @@ const SPEED_LABELS := ["Speed: 1x", "Speed: 1.5x", "Speed: 2x"]
 
 func _ready() -> void:
 	ModalBackdrop.attach(guide_overlay, "res://assets/sprites/environment/crypt_arena_bg.png", 0.72)
-	guide_card.add_theme_stylebox_override(
-		"panel",
-		UIPalette.make_pixel_box(UIPalette.BG_HUD, UIPalette.FOCUS_GOLD, 2, 0, 10, 10)
-	)
+	var guide_title := guide_card.find_child("TitleLabel", true, false) as Label if guide_card != null else null
+	UIDesignSystem.style_modal_card(guide_card, guide_title, 10, 10)
 	_coin_tex = load("res://assets/sprites/ui/icon_coin.png") as Texture2D
 	_setup_codex_tabs()
 	_setup_bestiary_container()
@@ -109,10 +107,8 @@ func _ready() -> void:
 	casino_modal.name = "CasinoMinigameModal"
 	add_child(casino_modal)
 	casino_modal.minigame_finished.connect(_on_high_low_minigame_finished)
-	outcome_card.add_theme_stylebox_override(
-		"panel",
-		UIPalette.make_pixel_box(UIPalette.BG_HUD, UIPalette.FOCUS_GOLD, 2, 0, 10, 10)
-	)
+	UIDesignSystem.style_modal_card(outcome_card, outcome_title_label, 10, 10)
+	call_deferred("_ensure_initial_battle_focus")
 
 	choice_buttons.clear()
 	if outcome_title_label != null:
@@ -2053,31 +2049,43 @@ func _update_responsive_layout() -> void:
 
 func _apply_layout_mode(mode: LayoutMode, viewport_w: float) -> void:
 	current_layout_mode = mode
+	var viewport_h := size.y if size.y > 0.0 else 640.0
 	var safe_pads := _compute_mobile_safe_insets()
 	var top_pad := maxi(6, int(safe_pads.x))
 	var bottom_pad := maxi(6, int(safe_pads.y))
 	if mode == LayoutMode.WIDE_SPLIT:
 		var side_pad := maxi(12, int((viewport_w - 860.0) * 0.5))
-		_set_margins(side_pad, maxi(10, top_pad), side_pad, maxi(10, bottom_pad))
+		# Prevent BattleArena from stretching vertically to 900px on tall tablets!
+		var split_v_pad := maxi(10, int(maxf(0.0, (viewport_h - 620.0) * 0.35)))
+		_set_margins(side_pad, maxi(split_v_pad, top_pad), side_pad, maxi(split_v_pad, bottom_pad))
 		if slot_machine_panel.get_parent() != split_left_col:
 			_reparent_control(slot_machine_panel, split_left_col)
 			_reparent_control(bottom_equipment_bar, split_left_col)
 			_reparent_control(top_hud, split_right_col)
 			_reparent_control(compact_map_view, split_right_col)
 			_reparent_control(battle_arena, split_right_col)
+		battle_arena.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		battle_arena.custom_minimum_size = Vector2(0, 220)
 		portrait_stack.visible = false
 		split_row.visible = true
+		call_deferred("_ensure_initial_battle_focus")
 	else:
 		var side_pad := 6
 		if mode == LayoutMode.PORTRAIT_TABLET:
 			side_pad = maxi(16, int((viewport_w - 410.0) * 0.5))
-		_set_margins(side_pad, top_pad, side_pad, bottom_pad)
+		# On tall 20:9 phones (e.g. 360x800), cap BattleArena near 2:1 aspect by balancing extra height into vertical margins
+		var extra_h := maxf(0.0, viewport_h - 680.0)
+		var v_top := top_pad + int(extra_h * 0.45)
+		var v_bot := bottom_pad + int(extra_h * 0.55)
+		_set_margins(side_pad, v_top, side_pad, v_bot)
 		if top_hud.get_parent() != portrait_stack:
 			_reparent_control(top_hud, portrait_stack)
 			_reparent_control(compact_map_view, portrait_stack)
 			_reparent_control(battle_arena, portrait_stack)
 			_reparent_control(slot_machine_panel, portrait_stack)
 			_reparent_control(bottom_equipment_bar, portrait_stack)
+		battle_arena.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		battle_arena.custom_minimum_size = Vector2(0, 148)
 		split_row.visible = false
 		portrait_stack.visible = true
 
@@ -2107,3 +2115,10 @@ func _set_margins(left: int, top: int, right: int, bottom: int) -> void:
 	outer_margin.add_theme_constant_override("margin_top", top)
 	outer_margin.add_theme_constant_override("margin_right", right)
 	outer_margin.add_theme_constant_override("margin_bottom", bottom)
+
+
+func _ensure_initial_battle_focus() -> void:
+	if not visible or (modal_stack != null and modal_stack.has_open_modal()):
+		return
+	if slot_machine_panel != null and slot_machine_panel.spin_button != null and slot_machine_panel.spin_button.is_visible_in_tree():
+		slot_machine_panel.spin_button.grab_focus()

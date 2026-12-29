@@ -119,6 +119,16 @@ func _ready() -> void:
 	settings_button.pressed.connect(func() -> void: settings_requested.emit())
 	how_to_play_button.pressed.connect(func() -> void: how_to_play_requested.emit())
 	quit_button.pressed.connect(func() -> void: quit_requested.emit())
+	call_deferred("_focus_primary_button")
+
+
+func _focus_primary_button() -> void:
+	if not visible:
+		return
+	if continue_button != null and continue_button.visible and not continue_button.disabled:
+		continue_button.grab_focus()
+	elif play_button != null and play_button.visible:
+		play_button.grab_focus()
 
 
 func _input(event: InputEvent) -> void:

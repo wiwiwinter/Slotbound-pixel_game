@@ -41,7 +41,7 @@ func _build_ui() -> void:
 	var frame := PanelContainer.new()
 	frame.custom_minimum_size = Vector2(316, 336)
 	frame.clip_contents = true
-	UIDesignSystem.style_card(frame, UIPalette.FOCUS_GOLD, UIPalette.BG_HUD, 12, 10)
+	UIDesignSystem.style_cabinet_panel(frame, 12, 10)
 	center.add_child(frame)
 
 	var vbox := VBoxContainer.new()
@@ -131,6 +131,14 @@ func open_game(seed_val: int = 0) -> void:
 	_refresh_labels("Ante: %dG (Bust -%d HP). Card [%s]: Higher or Lower?" % [ENTRY_FEE_GOLD, BUST_HP_LOSS, String(CARD_NAMES.get(current_card, str(current_card)))])
 	visible = true
 	UIMotion.pop_in(_card_panel)
+	if _higher_btn != null:
+		_higher_btn.grab_focus()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if visible and event.is_action_pressed("ui_cancel"):
+		cash_out()
+		get_viewport().set_input_as_handled()
 
 
 func submit_guess(guess_higher: bool) -> bool:

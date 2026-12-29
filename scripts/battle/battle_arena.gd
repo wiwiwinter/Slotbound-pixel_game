@@ -309,15 +309,17 @@ func _apply_styles() -> void:
 		add_theme_stylebox_override("panel", outer_sb)
 		parchment_frame.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 		if get_node_or_null("ArenaBronzeFrameOverlay") == null:
-			var frame_ov := TextureRect.new()
+			var frame_ov := NinePatchRect.new()
 			frame_ov.name = "ArenaBronzeFrameOverlay"
 			frame_ov.texture = arena_frame_tex
 			frame_ov.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			frame_ov.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			frame_ov.stretch_mode = TextureRect.STRETCH_SCALE
+			frame_ov.patch_margin_left = 14
+			frame_ov.patch_margin_right = 14
+			frame_ov.patch_margin_top = 14
+			frame_ov.patch_margin_bottom = 14
+			frame_ov.draw_center = false
 			frame_ov.set_anchors_preset(Control.PRESET_FULL_RECT)
 			frame_ov.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			frame_ov.z_index = 4
 			add_child(frame_ov)
 	else:
 		add_theme_stylebox_override(

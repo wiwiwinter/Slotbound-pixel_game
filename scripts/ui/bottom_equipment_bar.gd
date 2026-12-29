@@ -67,26 +67,43 @@ func _on_inventory_changed() -> void:
 
 
 func _apply_styles() -> void:
-	# Unified riveted bronze-and-iron Equipment Dock rail (matches Battle UI Mockup!)
+	# Keep BottomEquipmentBar outer container transparent so equip_dock_bar.png wraps ONLY the 58px SlotsRow at 1:1 native aspect (zero 152% stretch!)
+	add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	var dock_tex := UIDesignSystem.get_kit_tex("equip_dock_bar.png")
-	if dock_tex != null:
+	if dock_tex != null and slots_row != null and slots_row.get_parent() != null and not (slots_row.get_parent() is PanelContainer and slots_row.get_parent().name == "DockRailPanel"):
+		var parent_box := slots_row.get_parent()
+		var idx := slots_row.get_index()
+		parent_box.remove_child(slots_row)
+		var rail := PanelContainer.new()
+		rail.name = "DockRailPanel"
+		rail.custom_minimum_size = Vector2(0, 60)
 		var dsb := StyleBoxTexture.new()
 		dsb.texture = dock_tex
+		dsb.texture_margin_left = 10.0
+		dsb.texture_margin_right = 10.0
+		dsb.texture_margin_top = 6.0
+		dsb.texture_margin_bottom = 6.0
 		dsb.content_margin_left = 10.0
 		dsb.content_margin_right = 10.0
-		dsb.content_margin_top = 8.0
-		dsb.content_margin_bottom = 2.0
-		add_theme_stylebox_override("panel", dsb)
-	else:
+		dsb.content_margin_top = 6.0
+		dsb.content_margin_bottom = 6.0
+		rail.add_theme_stylebox_override("panel", dsb)
+		rail.add_child(slots_row)
+		parent_box.add_child(rail)
+		parent_box.move_child(rail, idx)
+	elif dock_tex == null:
 		UIDesignSystem.style_cabinet_panel(self, 5, 5)
 	if slots_row != null:
 		slots_row.add_theme_constant_override("separation", 6)
 	var scrim := StyleBoxFlat.new()
-	scrim.bg_color = Color(0.08, 0.06, 0.11, 0.78)
-	scrim.content_margin_left = 4.0
-	scrim.content_margin_right = 4.0
-	scrim.content_margin_top = 1.0
-	scrim.content_margin_bottom = 1.0
+	scrim.bg_color = Color(0.08, 0.06, 0.11, 0.90)
+	scrim.border_width_top = 1
+	scrim.border_color = Color("#4A3828")
+	scrim.content_margin_left = 6.0
+	scrim.content_margin_right = 6.0
+	scrim.content_margin_top = 2.0
+	scrim.content_margin_bottom = 2.0
+	inspector_panel.custom_minimum_size = Vector2(0, 20)
 	inspector_panel.add_theme_stylebox_override("panel", scrim)
 	capacity_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	relic_count_label.add_theme_color_override("font_color", UIPalette.TEXT_MANA)

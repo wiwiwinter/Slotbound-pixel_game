@@ -115,6 +115,10 @@ func _apply_styles() -> void:
 	if hud_bar_tex != null:
 		var bar_sb := StyleBoxTexture.new()
 		bar_sb.texture = hud_bar_tex
+		bar_sb.texture_margin_left = 10.0
+		bar_sb.texture_margin_right = 10.0
+		bar_sb.texture_margin_top = 8.0
+		bar_sb.texture_margin_bottom = 8.0
 		bar_sb.content_margin_left = 4.0
 		bar_sb.content_margin_right = 4.0
 		bar_sb.content_margin_top = 1.0

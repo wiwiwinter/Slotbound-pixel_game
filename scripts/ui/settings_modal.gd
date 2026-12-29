@@ -359,12 +359,47 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _apply_styles() -> void:
-	UIDesignSystem.style_cabinet_panel(card_panel, 12, 10)
+	# Clean dark-iron & antique-brass 9-slice frame (matches Battle Screen, replaces raw tiled brown planks!)
+	var chassis_tex := UIDesignSystem.get_kit_tex("slot_cabinet_chassis.png")
+	if chassis_tex != null:
+		var csb := StyleBoxTexture.new()
+		csb.texture = chassis_tex
+		csb.texture_margin_left = 10.0
+		csb.texture_margin_right = 10.0
+		csb.texture_margin_top = 10.0
+		csb.texture_margin_bottom = 10.0
+		csb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+		csb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+		csb.content_margin_left = 12.0
+		csb.content_margin_right = 12.0
+		csb.content_margin_top = 12.0
+		csb.content_margin_bottom = 12.0
+		card_panel.add_theme_stylebox_override("panel", csb)
+	else:
+		UIDesignSystem.style_cabinet_panel(card_panel, 12, 10)
+	card_panel.custom_minimum_size = Vector2(328, 396)
 	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title_label.custom_minimum_size = Vector2(0, 30)
 	title_label.add_theme_color_override("font_color", Color("#FFF4D2"))
 	title_label.add_theme_color_override("font_outline_color", Color("#3A0A12"))
 	title_label.add_theme_constant_override("outline_size", 3)
-	title_label.add_theme_stylebox_override("normal", UIDesignSystem.make_crimson_ribbon_box(16, 6))
+	title_label.add_theme_stylebox_override("normal", UIDesignSystem.make_crimson_ribbon_box(16, 7))
+	# Wrap the single shared pages_host container in one crisp recessed dark-iron tray (zero duplicate boxes!)
+	if not _tab_pages.is_empty():
+		var host := _tab_pages[0].get_parent()
+		if host != null and host.get_parent() != null and not (host.get_parent() is PanelContainer and host.get_parent().name == "SettingsPagesTray"):
+			var h_parent := host.get_parent()
+			var h_idx := host.get_index()
+			h_parent.remove_child(host)
+			var tray := PanelContainer.new()
+			tray.name = "SettingsPagesTray"
+			tray.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			tray.add_theme_stylebox_override("panel", UIPalette.make_pixel_box(Color("#17121C"), Color("#6E5328"), 1, 0, 10, 8))
+			tray.add_child(host)
+			h_parent.add_child(tray)
+			h_parent.move_child(tray, h_idx)
+	select_tab(_active_tab)
 	for lbl in [audio_section_label, gameplay_section_label, save_section_label]:
 		lbl.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	status_label.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)

@@ -300,11 +300,22 @@ class _UltimateMeterDisplay extends Control:
 		if med_tex == null:
 			med_tex = UIDesignSystem.get_kit_tex("medallion_ironclad.png")
 		var med_x := 2.0
-		var med_y := floorf((h - 38.0) * 0.5)
+		var bob_y := 0.0
+		if is_ready and not UIMotion.reduced_motion:
+			bob_y = roundf(sin(_anim_t * 4.5) * 1.5)
+		var med_y := floorf((h - 38.0) * 0.5) + bob_y
+		var med_c := Vector2(med_x + 19.0, med_y + 19.0)
 		if is_ready:
-			# Soft golden aura behind the bronze medallion (zero boxy yellow rectangle over the 5 gems!)
-			var pulse := 0.72 + 0.28 * sin(_anim_t * 7.5)
-			draw_rect(Rect2(med_x - 2.0, med_y - 2.0, 42.0, 42.0), Color(1.0, 0.88, 0.42, 0.36 * pulse), true)
+			# Orbiting octagonal energy sparks around the medallion (ZERO ugly flat square box!)
+			var orbit_r := 21.0
+			for si in range(6):
+				var ang := _anim_t * 3.2 + float(si) * (TAU / 6.0)
+				var sx := floorf(med_c.x + cos(ang) * orbit_r) - 1.0
+				var sy := floorf(med_c.y + sin(ang) * orbit_r) - 1.0
+				var col := Color("#FFF6C4") if (si % 2 == 0) else bright_c
+				draw_rect(Rect2(sx, sy, 2.0, 2.0), col, true)
+				if si % 3 == 0 and not UIMotion.reduced_motion:
+					draw_rect(Rect2(sx - 1.0, sy, 4.0, 2.0), Color(col.r, col.g, col.b, 0.45), true)
 		if med_tex != null:
 			draw_texture_rect(med_tex, Rect2(med_x, med_y, 38.0, 38.0), false)
 
@@ -318,19 +329,27 @@ class _UltimateMeterDisplay extends Control:
 		]
 		if empty_gem != null and filled_gems[0] != null:
 			var gx0 := med_x + 48.0
-			var gem_y := floorf((h - 20.0) * 0.5)
+			var gem_base_y := floorf((h - 20.0) * 0.5)
 			var gem_step := floorf((w - gx0 - 2.0) / float(maxi(1, max_charge)))
 			var gsz := clampf(gem_step - 2.0, 16.0, 21.0)
 			for gi in range(max_charge):
 				var gx := gx0 + float(gi) * gem_step
+				var wave_off := 0.0
+				if is_ready and not UIMotion.reduced_motion:
+					# Sequential casino marquee wave lift across the 5 glowing cut gems
+					wave_off = -roundf(maxf(0.0, sin(_anim_t * 6.5 - float(gi) * 0.9)) * 2.5)
+				var gy := gem_base_y + wave_off
 				var gtex: Texture2D = filled_gems[mini(gi, filled_gems.size() - 1)] if (is_ready or gi < charge) else empty_gem
-				draw_texture_rect(gtex, Rect2(gx, gem_y, gsz, gsz), false)
+				draw_texture_rect(gtex, Rect2(gx, gy, gsz, gsz), false)
 			if is_ready and not UIMotion.reduced_motion:
-				# Crisp twinkling pixel star glints over the 5 charged gems
-				var blink := int(floorf(_anim_t * 6.0)) % max_charge
-				var sx := gx0 + float(blink) * gem_step + gsz * 0.5
-				draw_rect(Rect2(sx - 1.0, gem_y - 3.0, 2.0, 6.0), Color("#FFFFFF"))
-				draw_rect(Rect2(sx - 3.0, gem_y - 1.0, 6.0, 2.0), Color("#FFFFFF"))
+				# Dual crisp twinkling star glints sweeping across the 5 charged gems
+				var blink := int(floorf(_anim_t * 7.0)) % max_charge
+				for off: int in [0, 2]:
+					var bi: int = (blink + off) % max_charge
+					var sx := gx0 + float(bi) * gem_step + gsz * 0.5
+					var sy := gem_base_y - 2.0
+					draw_rect(Rect2(sx - 1.0, sy - 2.0, 2.0, 6.0), Color("#FFFFFF"))
+					draw_rect(Rect2(sx - 3.0, sy, 6.0, 2.0), Color("#FFF3A8"))
 			return
 
 		# Fallback 5 Socketed Crystal Gems across the lower-right track
@@ -474,7 +493,7 @@ func _apply_styles() -> void:
 		ch_sb.content_margin_left = 8.0
 		ch_sb.content_margin_right = 8.0
 		ch_sb.content_margin_top = 7.0
-		ch_sb.content_margin_bottom = 7.0
+		ch_sb.content_margin_bottom = 9.0
 		add_theme_stylebox_override("panel", ch_sb)
 	else:
 		UIDesignSystem.style_cabinet_panel(self, 6, 4)
@@ -509,8 +528,9 @@ func _apply_styles() -> void:
 		reel_well.add_child(_payline_overlay)
 	_refresh_reel_column_borders()
 
-	readout_panel.custom_minimum_size = Vector2(0, 18)
-	readout_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	readout_panel.custom_minimum_size = Vector2(0, 20)
+	var readout_sb := UIPalette.make_pixel_box(Color("#15101A"), Color("#6E5328"), 1, 0, 6, 2)
+	readout_panel.add_theme_stylebox_override("panel", readout_sb)
 	if readout_label != null:
 		readout_label.add_theme_color_override("font_color", Color("#F4E8C6"))
 		readout_label.add_theme_color_override("font_outline_color", Color("#140F1C"))

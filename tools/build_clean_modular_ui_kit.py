@@ -211,8 +211,8 @@ def build_all() -> None:
         KIT_DIR / "arena_bronze_frame.png", "PNG"
     )
 
-    # 4. Clean blank 9-slice Slot Machine Chassis (64x64 weathered iron + brass rivets)
-    draw_brass_plate_frame(64, 64, corner=9, inner_bg=IRON_DARK, top_hi=IRON_MID, bot_sh=INK).save(
+    # 4. Clean blank 9-slice Slot Machine Chassis (64x64 weathered iron + sleek 6px brass corner trim so rivets never clip text!)
+    draw_brass_plate_frame(64, 64, corner=6, inner_bg=IRON_DARK, top_hi=IRON_MID, bot_sh=INK, with_rivets=False).save(
         KIT_DIR / "slot_cabinet_chassis.png", "PNG"
     )
 

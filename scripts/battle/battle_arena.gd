@@ -313,10 +313,10 @@ func _apply_styles() -> void:
 			frame_ov.name = "ArenaBronzeFrameOverlay"
 			frame_ov.texture = arena_frame_tex
 			frame_ov.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			frame_ov.patch_margin_left = 14
-			frame_ov.patch_margin_right = 14
-			frame_ov.patch_margin_top = 14
-			frame_ov.patch_margin_bottom = 14
+			frame_ov.patch_margin_left = 10
+			frame_ov.patch_margin_right = 10
+			frame_ov.patch_margin_top = 10
+			frame_ov.patch_margin_bottom = 10
 			frame_ov.draw_center = false
 			frame_ov.set_anchors_preset(Control.PRESET_FULL_RECT)
 			frame_ov.mouse_filter = Control.MOUSE_FILTER_IGNORE

@@ -81,10 +81,10 @@ func _apply_styles() -> void:
 		dsb.texture = dock_tex
 		dsb.texture_margin_left = 10.0
 		dsb.texture_margin_right = 10.0
-		dsb.texture_margin_top = 6.0
-		dsb.texture_margin_bottom = 6.0
-		dsb.content_margin_left = 10.0
-		dsb.content_margin_right = 10.0
+		dsb.texture_margin_top = 8.0
+		dsb.texture_margin_bottom = 8.0
+		dsb.content_margin_left = 7.0
+		dsb.content_margin_right = 7.0
 		dsb.content_margin_top = 6.0
 		dsb.content_margin_bottom = 6.0
 		rail.add_theme_stylebox_override("panel", dsb)
@@ -245,27 +245,28 @@ func _refresh_tab_styles() -> void:
 		else:
 			occupied = _inventory != null and not _inventory.backpack.is_empty()
 
-		# Zero opaque double-boxes over equip_dock_bar.png's 6 painted riveted sockets!
+		# Clean riveted socket boxes inside the blank modular equipment rail
 		if is_active:
-			var sel_sb := UIPalette.make_pixel_box(Color(1.0, 0.85, 0.32, 0.14), UIPalette.FOCUS_GOLD, 2, 0, 2, 2)
-			btn.add_theme_stylebox_override("normal", sel_sb)
-			btn.add_theme_stylebox_override("hover", sel_sb)
-			btn.add_theme_stylebox_override("pressed", sel_sb)
-			btn.add_theme_stylebox_override("focus", sel_sb)
-			btn.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+			var active_box := UIDesignSystem.make_active_gold_socket_box(3, 3)
+			btn.add_theme_stylebox_override("normal", active_box)
+			btn.add_theme_stylebox_override("hover", active_box)
+			btn.add_theme_stylebox_override("pressed", active_box)
+			btn.add_theme_stylebox_override("focus", active_box)
+			btn.add_theme_color_override("font_color", UIPalette.TAB_AMBER_INK)
 		elif occupied:
-			var rar_sb: StyleBox = StyleBoxEmpty.new()
+			var tint := Color.WHITE
 			if rarity_border != UIPalette.BORDER_IRON_DARK:
-				rar_sb = UIPalette.make_pixel_box(Color(rarity_border.r, rarity_border.g, rarity_border.b, 0.14), rarity_border, 1, 0, 2, 2)
-			var hov_sb := UIPalette.make_pixel_box(Color(1.0, 0.94, 0.72, 0.12), UIPalette.FOCUS_GOLD, 1, 0, 2, 2)
-			btn.add_theme_stylebox_override("normal", rar_sb)
+				tint = rarity_border.lerp(Color.WHITE, 0.35)
+			var occ_sb := UIDesignSystem.make_socket_box(3, 3, tint)
+			var hov_sb := UIDesignSystem.make_socket_box(3, 3, Color(1.18, 1.12, 0.96, 1.0))
+			btn.add_theme_stylebox_override("normal", occ_sb)
 			btn.add_theme_stylebox_override("hover", hov_sb)
 			btn.add_theme_stylebox_override("pressed", hov_sb)
 			btn.add_theme_stylebox_override("focus", hov_sb)
 			btn.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
 		else:
-			var empty_sb := StyleBoxEmpty.new()
-			var hov_sb := UIPalette.make_pixel_box(Color(1.0, 0.94, 0.72, 0.08), UIPalette.BORDER_IRON_LIGHT, 1, 0, 2, 2)
+			var empty_sb := UIDesignSystem.make_socket_box(3, 3, Color(0.84, 0.82, 0.88, 1.0))
+			var hov_sb := UIDesignSystem.make_socket_box(3, 3, Color(1.06, 1.02, 0.92, 1.0))
 			btn.add_theme_stylebox_override("normal", empty_sb)
 			btn.add_theme_stylebox_override("hover", hov_sb)
 			btn.add_theme_stylebox_override("pressed", hov_sb)

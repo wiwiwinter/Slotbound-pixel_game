@@ -117,12 +117,14 @@ func _apply_styles() -> void:
 		bar_sb.texture = hud_bar_tex
 		bar_sb.texture_margin_left = 10.0
 		bar_sb.texture_margin_right = 10.0
-		bar_sb.texture_margin_top = 8.0
-		bar_sb.texture_margin_bottom = 8.0
-		bar_sb.content_margin_left = 4.0
-		bar_sb.content_margin_right = 4.0
-		bar_sb.content_margin_top = 1.0
-		bar_sb.content_margin_bottom = 1.0
+		bar_sb.texture_margin_top = 10.0
+		bar_sb.texture_margin_bottom = 10.0
+		bar_sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+		bar_sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+		bar_sb.content_margin_left = 5.0
+		bar_sb.content_margin_right = 5.0
+		bar_sb.content_margin_top = 3.0
+		bar_sb.content_margin_bottom = 3.0
 		add_theme_stylebox_override("panel", bar_sb)
 	else:
 		add_theme_stylebox_override("panel", StyleBoxEmpty.new())
@@ -178,17 +180,22 @@ func _apply_styles() -> void:
 			n.visible = false
 	if hp_bar != null:
 		hp_bar.custom_minimum_size = Vector2(68, 13)
-	# Keep Gold & Block groups borderless so they sit flush inside top_hud_bar.png's painted dark-iron wells (zero double boxes!)
+	# Crisp recessed dark-iron pills for Gold & Block inside the clean blank Top HUD bar
+	for grp_path in ["Row/StripPanel/StatsBox/TopStats/GoldGroup", "Row/StripPanel/StatsBox/TopStats/BlockGroup"]:
+		var grp := get_node_or_null(grp_path) as HBoxContainer
+		if grp != null and grp.get_parent() != null and not (grp.get_parent() is PanelContainer):
+			var p_idx := grp.get_index()
+			var p_parent := grp.get_parent()
+			p_parent.remove_child(grp)
+			var pill := PanelContainer.new()
+			pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			pill.add_theme_stylebox_override("panel", UIPalette.make_pixel_box(Color("#1A141E"), Color("#8C6834"), 1, 0, 5, 1))
+			pill.add_child(grp)
+			p_parent.add_child(pill)
+			p_parent.move_child(pill, p_idx)
 	_style_primary_sanctuary_button(sanctuary_button)
 	_style_secondary_nav_button(guide_button, Color("#2E343D"), Color("#8A7F6E"), Color("#D2CBBF"))
-	# Settings gear sits flush inside the painted bronze right socket of top_hud_bar.png (no clashing yellow rectangle!)
-	if settings_button != null:
-		var empty_gear := StyleBoxEmpty.new()
-		var hover_gear := UIPalette.make_pixel_box(Color(1.0, 0.88, 0.45, 0.14), UIPalette.FOCUS_GOLD, 1, 0, 2, 2)
-		settings_button.add_theme_stylebox_override("normal", empty_gear)
-		settings_button.add_theme_stylebox_override("hover", hover_gear)
-		settings_button.add_theme_stylebox_override("pressed", hover_gear)
-		settings_button.add_theme_stylebox_override("focus", hover_gear)
+	_style_secondary_nav_button(settings_button, Color("#2A2230"), Color("#A67A36"), Color("#FFE68A"))
 	for nav_btn in [sanctuary_button, guide_button, settings_button]:
 		UIDesignSystem.attach_press_feedback(nav_btn)
 	hp_caption.add_theme_color_override("font_color", UIPalette.semantic_color(&"hp"))
@@ -277,12 +284,7 @@ func _build_collapsed_menu_button() -> void:
 	menu_button.icon = load("res://assets/sprites/ui/icon_settings_gear.png") as Texture2D if ResourceLoader.exists("res://assets/sprites/ui/icon_settings_gear.png") else null
 	menu_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu_button.expand_icon = true
-	var empty_menu := StyleBoxEmpty.new()
-	var hov_menu := UIPalette.make_pixel_box(Color(1.0, 0.88, 0.45, 0.14), UIPalette.FOCUS_GOLD, 1, 0, 2, 2)
-	menu_button.add_theme_stylebox_override("normal", empty_menu)
-	menu_button.add_theme_stylebox_override("hover", hov_menu)
-	menu_button.add_theme_stylebox_override("pressed", hov_menu)
-	menu_button.add_theme_stylebox_override("focus", hov_menu)
+	_style_secondary_nav_button(menu_button, Color("#2A2230"), Color("#A67A36"), Color("#FFE68A"))
 	UIDesignSystem.attach_press_feedback(menu_button)
 	menu_button.pressed.connect(_open_hud_menu_popup)
 	row.add_child(menu_button)

@@ -460,40 +460,42 @@ func set_lever_on_left(on_left: bool) -> void:
 
 
 func _apply_styles() -> void:
-	# Unified sculpted 3D bronze-and-iron mechanical Slot Machine Chassis (exact 1:1 mockup blueprint!)
+	# Clean 9-slice weathered iron & antique brass Slot Machine Chassis (zero black boxes, zero mockup ghosts!)
 	var chassis_tex := UIDesignSystem.get_kit_tex("slot_cabinet_chassis.png")
 	if chassis_tex != null:
 		var ch_sb := StyleBoxTexture.new()
 		ch_sb.texture = chassis_tex
-		ch_sb.content_margin_left = 10.0
-		ch_sb.content_margin_right = 2.0
-		ch_sb.content_margin_top = 4.0
-		ch_sb.content_margin_bottom = 2.0
+		ch_sb.texture_margin_left = 10.0
+		ch_sb.texture_margin_right = 10.0
+		ch_sb.texture_margin_top = 10.0
+		ch_sb.texture_margin_bottom = 10.0
+		ch_sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+		ch_sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+		ch_sb.content_margin_left = 8.0
+		ch_sb.content_margin_right = 8.0
+		ch_sb.content_margin_top = 7.0
+		ch_sb.content_margin_bottom = 7.0
 		add_theme_stylebox_override("panel", ch_sb)
 	else:
 		UIDesignSystem.style_cabinet_panel(self, 6, 4)
 
-	# Transparent inner containers aligned 1:1 to the painted chassis crown, 3 arched reel bays & steel control deck!
-	var empty_hdr := StyleBoxEmpty.new()
-	empty_hdr.content_margin_left = 14.0
-	empty_hdr.content_margin_right = 14.0
-	header_bar.add_theme_stylebox_override("panel", empty_hdr)
+	# Clean recessed dark-iron header well holding HOLD/REROLL, Hero Medallion, and 5-Gem Ult Tray
+	var hdr_sb := UIPalette.make_pixel_box(Color("#1A141E"), Color("#8C6834"), 2, 0, 6, 2)
+	header_bar.add_theme_stylebox_override("panel", hdr_sb)
 	var body_row := get_node_or_null("CabinetVBox/MachineBodyRow") as HBoxContainer
 	if body_row != null:
-		body_row.add_theme_constant_override("separation", 0)
+		body_row.add_theme_constant_override("separation", 4)
 	if lever_button != null:
 		lever_button.custom_minimum_size = Vector2(44, 122)
 		lever_button.text = ""
 		lever_button.tooltip_text = ""
-	var empty_well := StyleBoxEmpty.new()
-	empty_well.content_margin_left = 44.0
-	empty_well.content_margin_right = 6.0
-	empty_well.content_margin_top = 6.0
-	empty_well.content_margin_bottom = 2.0
-	reel_well.add_theme_stylebox_override("panel", empty_well)
+	# Clean antique-brass framed recessed reel bay (exact symmetry, zero leftover mockup ghosts!)
+	var well_sb := UIPalette.make_pixel_box(Color("#181216"), Color("#A67A36"), 3, 0, 6, 4)
+	well_sb.shadow_color = Color(0.0, 0.0, 0.0, 0.55)
+	reel_well.add_theme_stylebox_override("panel", well_sb)
 	var well_row := reel_well.get_node_or_null("WellRow") as HBoxContainer
 	if well_row != null:
-		well_row.add_theme_constant_override("separation", 6)
+		well_row.add_theme_constant_override("separation", 5)
 	# Replace plain ASCII '<' '>' labels with zero-width placeholders; _PaylineBarOverlay draws sculpted brass diamonds.
 	for mark_name in ["WellRow/LeftPaylineMark", "WellRow/RightPaylineMark"]:
 		var mk := reel_well.get_node_or_null(mark_name) as Label
@@ -505,18 +507,6 @@ func _apply_styles() -> void:
 		_payline_overlay = _PaylineBarOverlay.new()
 		_payline_overlay.name = "PaylineBarOverlay"
 		reel_well.add_child(_payline_overlay)
-	# Sandwich Layer 3: Alpha-cutout curved brass reel bezel drawn OVER the spinning drums (z_index=0 so it never bleeds onto modals!)
-	var bezel_tex := UIDesignSystem.get_kit_tex("slot_cabinet_bezel_overlay.png")
-	if bezel_tex != null and get_node_or_null("ChassisBezelOverlay") == null:
-		var bezel_rect := TextureRect.new()
-		bezel_rect.name = "ChassisBezelOverlay"
-		bezel_rect.texture = bezel_tex
-		bezel_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		bezel_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		bezel_rect.stretch_mode = TextureRect.STRETCH_SCALE
-		bezel_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-		bezel_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(bezel_rect)
 	_refresh_reel_column_borders()
 
 	readout_panel.custom_minimum_size = Vector2(0, 18)
@@ -1474,8 +1464,11 @@ func _refresh_reel_column_borders() -> void:
 				UIPalette.make_pixel_box(Color(0, 0, 0, 0), UIPalette.FOCUS_GOLD, 2, 0, 0, 0)
 			)
 		else:
-			# Zero white box border so the 2.5D curved parchment drum sits seamlessly inside the arched bronze bezel!
-			reel_controllers[idx].add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+			# Crisp antique-brass bezel framing each 2.5D curved parchment drum
+			reel_controllers[idx].add_theme_stylebox_override(
+				"panel",
+				UIPalette.make_pixel_box(Color(0, 0, 0, 0), Color("#7D5C2B"), 2, 0, 0, 0)
+			)
 		if is_enemy_locked:
 			reel_controllers[idx].set_hold_badge("LOCK %d" % enemy_lock_spins_remaining, true)
 		elif held_reels[idx]:

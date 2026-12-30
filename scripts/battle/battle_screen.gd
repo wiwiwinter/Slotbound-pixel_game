@@ -2181,6 +2181,10 @@ func show_codex_chapter(chapter_idx: int) -> void:
 				CodexViewHelper.rebuild_classes_view(cards_vbox, save_manager)
 			elif _active_codex_chapter == 3:
 				CodexViewHelper.rebuild_bosses_view(cards_vbox, save_manager)
+	if guide_card != null:
+		var gp := guide_card.find_child("GrimoirePagePanel", true, false)
+		if gp != null:
+			UIDesignSystem.make_scroll_children_pass(gp)
 
 
 func _setup_bestiary_container() -> void:

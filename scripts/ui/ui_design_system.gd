@@ -509,14 +509,34 @@ static func style_rarity_card(panel: PanelContainer, rarity: int, selected: bool
 	)
 
 
+static func make_scroll_children_pass(root_node: Node) -> void:
+	if root_node == null:
+		return
+	for child in root_node.get_children():
+		if child is ScrollBar:
+			continue
+		if child is Control:
+			var ctrl := child as Control
+			if ctrl.mouse_filter == Control.MOUSE_FILTER_STOP:
+				ctrl.mouse_filter = Control.MOUSE_FILTER_PASS
+		make_scroll_children_pass(child)
+
+
 static func configure_touch_scroll(scroll: ScrollContainer) -> void:
 	if scroll == null:
 		return
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	scroll.follow_focus = true
-	scroll.scroll_deadzone = 12
+	scroll.scroll_deadzone = 8
 	scroll.mouse_filter = Control.MOUSE_FILTER_PASS
+	make_scroll_children_pass(scroll)
+	if not scroll.has_meta("_ds_scroll_pass_hooked"):
+		scroll.set_meta("_ds_scroll_pass_hooked", true)
+		scroll.child_entered_tree.connect(func(_c: Node) -> void:
+			if is_instance_valid(scroll):
+				make_scroll_children_pass.call_deferred(scroll)
+		)
 	var vbar := scroll.get_v_scroll_bar()
 	if vbar != null:
 		vbar.custom_minimum_size = Vector2(8, 0)

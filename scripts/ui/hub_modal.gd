@@ -195,6 +195,7 @@ func _ready() -> void:
 		content_scroll.remove_child(content_list)
 		var pad := MarginContainer.new()
 		pad.name = "ContentPad"
+		pad.mouse_filter = Control.MOUSE_FILTER_PASS
 		pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		pad.add_theme_constant_override("margin_right", 14)
 		pad.add_child(content_list)
@@ -876,6 +877,9 @@ func _rebuild_list() -> void:
 		content_scroll.visible = true
 		empty_history_label.visible = false
 		_build_chronicle_ledger_view()
+
+	# Ensure every dynamically built PanelContainer/Button inside ContentScroll passes touch drags!
+	UIDesignSystem.make_scroll_children_pass(content_scroll)
 
 
 func _item_matches_smith_filter(item_res: ItemData) -> bool:

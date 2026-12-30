@@ -100,6 +100,7 @@ func _ready() -> void:
 			stats_scroll.remove_child(stats_vbox)
 			var spad := MarginContainer.new()
 			spad.name = "StatsPad"
+			spad.mouse_filter = Control.MOUSE_FILTER_PASS
 			spad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			spad.add_theme_constant_override("margin_right", 14)
 			spad.add_child(stats_vbox)
@@ -461,6 +462,7 @@ func refresh_view() -> void:
 		if stats_scroll != null:
 			stats_scroll.visible = true
 			_rebuild_stats_panel()
+			UIDesignSystem.make_scroll_children_pass(stats_scroll)
 		return
 
 	if stats_scroll != null:
@@ -510,6 +512,7 @@ func refresh_view() -> void:
 		if _sel_index >= relic_count:
 			_sel_index = maxi(0, relic_count - 1)
 		_update_selection_visuals_and_tooltip()
+		UIDesignSystem.make_scroll_children_pass(bag_scroll)
 		return
 
 	title_label.text = "Adventurer's Pack"
@@ -574,6 +577,7 @@ func refresh_view() -> void:
 			_sel_index = _inventory.backpack.size() - 1
 
 	_update_selection_visuals_and_tooltip()
+	UIDesignSystem.make_scroll_children_pass(bag_scroll)
 
 
 func _update_selection_visuals_and_tooltip() -> void:

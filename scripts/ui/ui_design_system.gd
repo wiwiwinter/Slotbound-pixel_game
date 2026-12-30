@@ -379,10 +379,10 @@ static func style_button(btn: Button, variant: StringName = &"stone") -> void:
 			pass
 
 	var norm: StyleBox = _make_plaque_9slice(base_tex, plaque_pad_h, 5, Color.WHITE, side_slice)
-	var hov: StyleBox = _make_plaque_9slice(hov_tex, plaque_pad_h, 5, Color(1.06, 1.06, 1.06, 1.0), side_slice)
+	var hov: StyleBox = _make_plaque_9slice(hov_tex, plaque_pad_h, 5, Color.WHITE, side_slice)
 	var prs: StyleBox = _make_plaque_9slice(prs_tex, plaque_pad_h, 6, Color.WHITE, side_slice)
 	var dis: StyleBox = _make_plaque_9slice("res://assets/sprites/ui/frames/btn_stone_normal.png", plaque_pad_h, 5, Color(0.56, 0.54, 0.60, 0.82), 8.0)
-	var foc: StyleBox = _make_plaque_9slice(hov_tex, plaque_pad_h, 5, Color(1.12, 1.08, 0.96, 1.0), side_slice)
+	var foc: StyleBox = _make_plaque_9slice(hov_tex, plaque_pad_h, 5, Color.WHITE, side_slice)
 
 	btn.add_theme_stylebox_override("normal", norm)
 	btn.add_theme_stylebox_override("hover", hov)

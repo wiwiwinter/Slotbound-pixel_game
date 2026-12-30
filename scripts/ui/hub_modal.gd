@@ -81,6 +81,66 @@ const UPGRADE_ICON_PATHS := {
 }
 
 
+class _AltarMasteryBar extends Control:
+	var ratio: float = 0.0
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		custom_minimum_size = Vector2(72, 14)
+		size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+
+	func _draw() -> void:
+		var w := floorf(size.x)
+		var h := floorf(size.y)
+		if w < 24.0 or h < 10.0:
+			return
+		# 1. Left diamond-cut arcane/ruby gem socket cap
+		var cap_w := 12.0
+		var cy := floorf(h * 0.5)
+		draw_rect(Rect2(0.0, cy - 6.0, cap_w, 12.0), Color("#140F1C"))
+		draw_rect(Rect2(1.0, cy - 5.0, cap_w - 2.0, 10.0), Color("#B88632"))
+		draw_rect(Rect2(1.0, cy - 5.0, cap_w - 2.0, 2.0), Color("#FFE27A"))
+		draw_rect(Rect2(2.0, cy - 4.0, cap_w - 4.0, 8.0), Color("#241828"))
+		# Faceted ruby/gold jewel inside cap
+		draw_rect(Rect2(3.0, cy - 3.0, 6.0, 6.0), Color("#C93642") if ratio < 1.0 else Color("#4CC970"))
+		draw_rect(Rect2(4.0, cy - 2.0, 4.0, 3.0), Color("#FF7868") if ratio < 1.0 else Color("#8CF5AC"))
+		draw_rect(Rect2(4.0, cy - 2.0, 2.0, 2.0), Color("#FFF6D2"))
+
+		# 2. Riveted brass-and-obsidian bar bezel
+		var bx := cap_w - 1.0
+		var bw := w - bx
+		var by := cy - 5.0
+		var bh := 10.0
+		draw_rect(Rect2(bx, by, bw, bh), Color("#140F1C"))
+		draw_rect(Rect2(bx + 1.0, by + 1.0, bw - 2.0, bh - 2.0), Color("#8C6226"))
+		draw_rect(Rect2(bx + 1.0, by + 1.0, bw - 2.0, 1.0), Color("#FFD966"))
+		# Recessed obsidian trough
+		var ix := bx + 2.0
+		var iy := by + 2.0
+		var iw := bw - 4.0
+		var ih := bh - 4.0
+		draw_rect(Rect2(ix, iy, iw, ih), Color("#1A1324"))
+		draw_rect(Rect2(ix, iy, iw, 1.0), Color("#100B17"))
+
+		# 3. Beveled molten-gold fill
+		var fw := floorf(iw * clampf(ratio, 0.0, 1.0))
+		if fw >= 2.0:
+			var fill_mid := Color("#E8A430") if ratio < 1.0 else Color("#4CC970")
+			var fill_hi := Color("#FFE68A") if ratio < 1.0 else Color("#A4F8BC")
+			var fill_dk := Color("#9E6218") if ratio < 1.0 else Color("#247A42")
+			draw_rect(Rect2(ix, iy, fw, ih), fill_mid)
+			draw_rect(Rect2(ix, iy, fw, 2.0), fill_hi)
+			draw_rect(Rect2(ix, iy + ih - 1.0, fw, 1.0), fill_dk)
+			# Crisp glowing tip pixel
+			draw_rect(Rect2(ix + fw - 1.0, iy, 1.0, ih), Color("#FFF8D6"))
+
+		# 4. 6 Subtle vertical brass segment dividers
+		for s in range(1, 6):
+			var sx := floorf(ix + iw * float(s) / 6.0)
+			draw_rect(Rect2(sx, iy, 1.0, ih), Color("#140F1C", 0.55))
+
+
 class _RankGemsOverlay extends Control:
 	var level: int = 0
 	var max_level: int = 5
@@ -628,52 +688,79 @@ func _build_sanctuary_skill_tree() -> void:
 	tree_vb.add_theme_constant_override("separation", 5)
 	tree_panel.add_child(tree_vb)
 
-	# Altar Mastery Progress Bar (hooks players into completing all 34 permanent ranks!)
+	# RPG Altar Mastery Brass-Oak Banner + Beveled Gem Progress Bar
 	var total_lv := 0
 	var total_max := 0
 	for def in SaveManager.UPGRADE_DEFS:
 		total_lv += _save_manager.get_upgrade_level(String(def["id"]))
 		total_max += int(def["max_level"])
+
+	var mast_panel := PanelContainer.new()
+	mast_panel.name = "AltarMasteryBanner"
+	UIDesignSystem.style_recessed_box(mast_panel, Color("#D8A648"), 12, 5)
+	tree_vb.add_child(mast_panel)
+
 	var mast_row := HBoxContainer.new()
+	mast_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	mast_row.add_theme_constant_override("separation", 6)
-	tree_vb.add_child(mast_row)
+	mast_panel.add_child(mast_row)
+
+	var mast_ic := TextureRect.new()
+	mast_ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mast_ic.custom_minimum_size = Vector2(16, 16)
+	mast_ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	mast_ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	mast_ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	mast_ic.texture = UIDesignSystem.get_ui_icon(&"upgrade")
+	mast_row.add_child(mast_ic)
 
 	var mast_lbl := Label.new()
-	UIDesignSystem.apply_number_font(mast_lbl, 9)
-	mast_lbl.add_theme_color_override("font_color", Color("#FFD966"))
-	mast_lbl.text = "Altar Mastery: %d/%d" % [total_lv, total_max]
+	UIDesignSystem.apply_number_font(mast_lbl, 10)
+	mast_lbl.add_theme_color_override("font_color", Color("#FFE082"))
+	mast_lbl.add_theme_color_override("font_outline_color", Color("#140F1C"))
+	mast_lbl.add_theme_constant_override("outline_size", 2)
+	mast_lbl.text = "MASTERY %d/%d" % [total_lv, total_max]
 	mast_row.add_child(mast_lbl)
 
-	var mast_bar := ProgressBar.new()
+	var mast_bar := _AltarMasteryBar.new()
 	mast_bar.name = "AltarMasteryBar"
-	mast_bar.custom_minimum_size = Vector2(0, 10)
-	mast_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	mast_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	mast_bar.show_percentage = false
-	mast_bar.max_value = maxf(1.0, float(total_max))
-	mast_bar.value = float(total_lv)
-	var bg_sb := StyleBoxFlat.new()
-	bg_sb.bg_color = Color("#181322")
-	bg_sb.border_color = Color("#5A4A68")
-	bg_sb.set_border_width_all(1)
-	var fg_sb := StyleBoxFlat.new()
-	fg_sb.bg_color = Color("#E8A838")
-	mast_bar.add_theme_stylebox_override("background", bg_sb)
-	mast_bar.add_theme_stylebox_override("fill", fg_sb)
+	mast_bar.ratio = clampf(float(total_lv) / maxf(1.0, float(total_max)), 0.0, 1.0)
 	mast_row.add_child(mast_bar)
 
-	# Branch header captions
+	# 3 Dark-Oak RPG Discipline Pillar Badges (Vitality | Offense | Fortune)
 	var hdr_row := HBoxContainer.new()
 	hdr_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hdr_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	for bpair in [["VITALITY", Color("#7BE89A")], ["OFFENSE", Color("#7BD8F0")], ["FORTUNE", Color("#FFD966")]]:
+	hdr_row.add_theme_constant_override("separation", 5)
+	var pillars := [
+		["VITALITY", Color("#7BE89A"), "res://assets/sprites/symbols/sym_heart.png"],
+		["OFFENSE", Color("#7BD8F0"), "res://assets/sprites/symbols/sym_sword.png"],
+		["FORTUNE", Color("#FFD966"), "res://assets/sprites/symbols/sym_gold.png"],
+	]
+	for pdef in pillars:
+		var badge := PanelContainer.new()
+		badge.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		UIDesignSystem.style_recessed_box(badge, UIPalette.BORDER_IRON_DARK, 8, 3)
+		var bhb := HBoxContainer.new()
+		bhb.alignment = BoxContainer.ALIGNMENT_CENTER
+		bhb.add_theme_constant_override("separation", 4)
+		badge.add_child(bhb)
+		var pic := TextureRect.new()
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pic.custom_minimum_size = Vector2(12, 12)
+		pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pic.texture = load(String(pdef[2])) as Texture2D
+		bhb.add_child(pic)
 		var bl := Label.new()
-		bl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		UIDesignSystem.apply_number_font(bl, 9)
-		bl.add_theme_color_override("font_color", bpair[1])
-		bl.text = String(bpair[0])
-		hdr_row.add_child(bl)
+		bl.add_theme_color_override("font_color", pdef[1])
+		bl.add_theme_color_override("font_outline_color", Color("#140F1C"))
+		bl.add_theme_constant_override("outline_size", 2)
+		bl.text = String(pdef[0])
+		bhb.add_child(bl)
+		hdr_row.add_child(badge)
 	tree_vb.add_child(hdr_row)
 
 	# Clean, line-free 10-Blessing Shrine Grid (tap any blessing -> Confirm Popover!)

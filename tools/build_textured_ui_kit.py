@@ -373,13 +373,24 @@ def build_weathered_iron_button(path: Path, variant: str, state: str, seed: int 
         )
 
     st_delta = 14 if state == "hover" else (-12 if state == "pressed" else 0)
-    b_top = boost(p["bevel_top"], st_delta)
-    b_side = boost(p["bevel_side"], st_delta // 2)
-    b_bot = boost(p["bevel_bot"], st_delta // 2)
-    rim_c = boost(p["rim"], st_delta // 2)
-    face_c = boost(p["face"], st_delta)
-    chip_dk = p["chip_dk"]
-    chip_hi = boost(p["chip_hi"], st_delta // 2)
+    if variant == "stone" and state == "hover":
+        # Keep dark obsidian-slate face for razor-sharp >=11:1 text contrast while illuminating
+        # the sculpted bevel rim in warm antique gold (zero washed-out grey blending!).
+        b_top = (232, 184, 78, 255)
+        b_side = (182, 134, 52, 255)
+        b_bot = (112, 76, 30, 255)
+        rim_c = (255, 226, 128, 255)
+        face_c = (54, 50, 68, 255)
+        chip_dk = (36, 32, 48, 255)
+        chip_hi = (224, 182, 92, 255)
+    else:
+        b_top = boost(p["bevel_top"], st_delta)
+        b_side = boost(p["bevel_side"], st_delta // 2)
+        b_bot = boost(p["bevel_bot"], st_delta // 2)
+        rim_c = boost(p["rim"], st_delta // 2)
+        face_c = boost(p["face"], st_delta)
+        chip_dk = p["chip_dk"]
+        chip_hi = boost(p["chip_hi"], st_delta // 2)
 
     corner_cut = [4, 2, 1, 1]
     bw = 4  # 4px sculpted rounded stone bevel

@@ -1131,7 +1131,7 @@ func _build_smith_forge_view() -> void:
 		UIDesignSystem.apply_number_font(btn, 9)
 		var short_name := String(def["title"]).split(" ")[0]
 		if is_keepsake:
-			btn.text = "%s\n★ EQUIP" % short_name
+			btn.text = "%s\nEQUIP" % short_name
 		elif unlocked:
 			btn.text = "%s\nOWNED" % short_name
 		else:

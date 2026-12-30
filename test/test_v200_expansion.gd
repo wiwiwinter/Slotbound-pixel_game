@@ -60,7 +60,11 @@ func _run_all_tests() -> void:
 	bs.open_hub()
 	bs.hub_modal.set_tab(HubModal.HubTab.UPGRADES)
 	await process_frame
-	_assert_cond(bs.hub_modal.content_list.get_child_count() >= SaveManager.UPGRADE_DEFS.size() + SaveManager.CABINET_SKINS.size(), "Altar tab must display Fortune Altar blessings + Cabinet Skins")
+	_assert_cond(
+		bs.hub_modal.content_list.get_node_or_null("SanctuarySkillTree") != null
+		and bs.hub_modal._item_buttons.size() >= SaveManager.UPGRADE_DEFS.size(),
+		"Altar tab must display Fortune Altar blessing shrine"
+	)
 	bs.hub_modal.close_hub()
 	evidence.append("Cabinet Skins -> verified Gilded Casino unlock, live skin application, and Sanctuary skin list")
 

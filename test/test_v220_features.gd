@@ -76,9 +76,9 @@ func run_tests() -> void:
 
 	# 6. Sanctuary Training Dummy
 	bs.open_hub()
-	bs.hub_modal.set_tab(HubModal.HubTab.HISTORY)
+	bs.hub_modal.set_tab(HubModal.HubTab.DUMMY)
 	await process_frame
-	assert_true(bs.hub_modal.content_list.get_node_or_null("TrainingDummyCard") != null, "Sanctuary Chronicle tab must display TrainingDummyCard")
+	assert_true(bs.hub_modal.content_list.get_node_or_null("TrainingDummyCard") != null, "Sanctuary Dummy tab must display TrainingDummyCard")
 	assert_true(bs.hub_modal.run_training_dummy_strike(true) > bs.hub_modal.run_training_dummy_strike(false), "Training Dummy Ultimate must out-damage normal Strike")
 	bs.hub_modal.close_hub()
 	record_evidence("Sanctuary Training Dummy -> verified TrainingDummyCard and Strike/Ultimate damage calculation")

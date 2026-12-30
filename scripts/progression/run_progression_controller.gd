@@ -684,8 +684,161 @@ func _enter_encounter(node: EncounterNodeData, player: CombatantState) -> void:
 func _format_option_entries(options: Array, player: CombatantState) -> Array:
 	var entries: Array = []
 	for opt in options:
+		var lbl := String(opt.get("label", "Option"))
+		var meta := _extract_option_card_meta(opt, lbl)
 		entries.append({
-			"label": String(opt.get("label", "Option")),
+			"label": lbl,
 			"enabled": RewardGenerator.can_afford_option(opt, player),
+			"title": String(meta["title"]),
+			"pros": String(meta["pros"]),
+			"cons": String(meta["cons"]),
+			"icon": meta["icon"],
+			"rarity": int(meta["rarity"]),
 		})
 	return entries
+
+
+func _extract_option_card_meta(opt: Dictionary, label_text: String) -> Dictionary:
+	var kind: StringName = opt.get("kind", &"")
+	var cost := int(opt.get("cost", 0))
+	var title := ""
+	var pros := ""
+	var cons := ("-%dG" % cost) if cost > 0 else ""
+	var icon: Texture2D = null
+	var rarity := 0
+
+	match kind:
+		&"attack":
+			var amt := int(opt.get("amount", 1))
+			title = "Whetstone"
+			pros = "+%d Atk" % amt
+			icon = UIDesignSystem.get_ui_icon(&"normal")
+			rarity = 0 if amt <= 1 else (1 if amt == 2 else 2)
+		&"defense":
+			var amt := int(opt.get("amount", 1))
+			title = "Iron Plating"
+			pros = "+%d Def" % amt
+			icon = load("res://assets/sprites/ui/icon_shield.png") as Texture2D if ResourceLoader.exists("res://assets/sprites/ui/icon_shield.png") else UIDesignSystem.get_ui_icon(&"forge")
+			rarity = 0 if amt <= 1 else (1 if amt == 2 else 2)
+		&"max_hp":
+			var amt := int(opt.get("amount", 6))
+			title = "Vitality"
+			pros = "+%d Max HP" % amt
+			icon = load("res://assets/sprites/ui/icon_heart.png") as Texture2D if ResourceLoader.exists("res://assets/sprites/ui/icon_heart.png") else UIDesignSystem.get_ui_icon(&"heal")
+			rarity = 1
+		&"heal":
+			var amt := int(opt.get("amount", 14))
+			title = "Poultice"
+			pros = "+%d HP" % amt
+			icon = UIDesignSystem.get_ui_icon(&"heal")
+			rarity = 0
+		&"crit":
+			var pct := roundi(float(opt.get("amount", 0.04)) * 100.0)
+			title = "Eagle Sigil"
+			pros = "+%d%% Crit" % pct
+			icon = UIDesignSystem.get_ui_icon(&"upgrade")
+			rarity = 1
+		&"gold":
+			var amt := int(opt.get("amount", 15))
+			title = "Gold Cache"
+			pros = "+%dG" % amt
+			icon = UIDesignSystem.get_ui_icon(&"treasure")
+			rarity = 1
+		&"symbol_weight":
+			var sname := String(opt.get("symbol_name", "Reel"))
+			var amt := float(opt.get("amount", 4.0))
+			title = "%s Gear" % sname
+			pros = "+%.0f %s Wt" % [amt, sname]
+			icon = UIDesignSystem.get_ui_icon(&"upgrade")
+			rarity = 1
+		&"item_drop":
+			var item := opt.get("item") as ItemData
+			if item != null:
+				title = item.display_name
+				pros = item.format_stat_summary().replace("Use: Heal ", "").replace("Use: ", "")
+				if pros.is_empty():
+					pros = "%s Gear" % item.get_rarity_name()
+				icon = item.icon if item.icon != null else UIDesignSystem.get_ui_icon(&"forge")
+				rarity = clampi(int(item.rarity), 0, 4)
+			else:
+				title = "Gear Drop"
+				pros = "+1 Item"
+				icon = UIDesignSystem.get_ui_icon(&"forge")
+		&"relic_drop":
+			var rel := opt.get("relic") as RelicData
+			if rel != null:
+				title = rel.display_name
+				pros = rel.description
+				icon = rel.icon if rel.icon != null else UIDesignSystem.get_ui_icon(&"prism")
+				rarity = clampi(int(rel.rarity), 0, 4)
+			else:
+				title = "Relic"
+				pros = "+Passive"
+				icon = UIDesignSystem.get_ui_icon(&"prism")
+				rarity = 2
+		&"symbol_upgrade":
+			var sname := String(opt.get("symbol_name", "Symbol"))
+			var hp_cost := int(opt.get("hp_cost", 0))
+			title = "%s Lv+" % sname
+			pros = "+25% Power"
+			if hp_cost > 0:
+				cons = "-%d Max HP" % hp_cost
+			icon = UIDesignSystem.get_ui_icon(&"upgrade")
+			rarity = 2
+		&"symbol_enchant":
+			var sname := String(opt.get("symbol_name", "Reel"))
+			var ename := String(opt.get("enchant_name", "Rune"))
+			title = "%s %s" % [ename, sname]
+			var p_open := label_text.find("(")
+			var p_close := label_text.rfind(")")
+			pros = label_text.substr(p_open + 1, p_close - p_open - 1) if (p_open >= 0 and p_close > p_open) else "+Enchant"
+			icon = UIDesignSystem.get_ui_icon(&"prism")
+			rarity = 3
+		&"hero_perk":
+			var entry: Dictionary = opt.get("entry", {})
+			title = String(entry.get("title", "Class Perk"))
+			pros = String(entry.get("desc", "+Perk"))
+			icon = UIDesignSystem.get_ui_icon(&"elite")
+			rarity = 3
+		&"boss_pact":
+			var entry: Dictionary = opt.get("entry", {})
+			title = String(entry.get("title", "Devil's Pact"))
+			var desc := String(entry.get("desc", ""))
+			if desc.contains("| Tradeoff:"):
+				var parts := desc.split("| Tradeoff:")
+				pros = parts[0].strip_edges()
+				cons = parts[1].strip_edges().replace("Lose ", "-").replace(" now", "")
+			else:
+				pros = desc
+			icon = UIDesignSystem.get_ui_icon(&"blood_altar")
+			rarity = 4
+		&"blood_altar":
+			var amt := int(opt.get("amount", 3))
+			title = "Blood Altar"
+			pros = "+%d Atk, -2 Skull" % amt
+			cons = "-8 Max HP"
+			icon = UIDesignSystem.get_ui_icon(&"blood_altar")
+			rarity = 3
+		&"luck_diamond":
+			title = "Diamond Die"
+			pros = "+5 Dia Wt, +1 Luck"
+			icon = UIDesignSystem.get_ui_icon(&"prism")
+			rarity = 2
+		_:
+			var p_open := label_text.find("(")
+			var p_close := label_text.rfind(")")
+			if p_open > 0 and p_close > p_open:
+				title = label_text.substr(0, p_open).strip_edges()
+				pros = label_text.substr(p_open + 1, p_close - p_open - 1).strip_edges()
+			else:
+				title = label_text
+				pros = ""
+			icon = UIDesignSystem.get_ui_icon(&"upgrade")
+
+	return {
+		"title": title,
+		"pros": pros,
+		"cons": cons,
+		"icon": icon,
+		"rarity": rarity,
+	}

@@ -15,32 +15,32 @@ var _run_seed: int = 0
 
 func _ready() -> void:
 	UIDesignSystem.apply_number_font(floor_tag, 10)
-	# Carved dark-oak curled scroll ribbon bar (matches Battle UI Mockup!)
-	var wood_tex := UIDesignSystem.get_kit_tex("wood_ribbon_bar.png")
-	if wood_tex != null:
-		var wsb := StyleBoxTexture.new()
-		wsb.texture = wood_tex
-		wsb.texture_margin_left = 20.0
-		wsb.texture_margin_right = 20.0
-		wsb.texture_margin_top = 6.0
-		wsb.texture_margin_bottom = 6.0
-		wsb.content_margin_left = 14.0
-		wsb.content_margin_right = 14.0
-		wsb.content_margin_top = 3.0
-		wsb.content_margin_bottom = 3.0
-		add_theme_stylebox_override("panel", wsb)
-	else:
-		add_theme_stylebox_override("panel", UIPalette.make_pixel_box(Color("#2E2019"), Color("#B88636"), 2, 0, 8, 3))
+	# Textured Dark-Oak recessed Dungeon Compass Strip
+	UIDesignSystem.style_recessed_box(self, UIPalette.BORDER_IRON_DARK, 12, 4)
 	floor_tag.visible = false
 	floor_tag.add_theme_color_override("font_color", Color("#FFD966"))
-	# Gold brass [MAP] pill badge on the right edge
+	# Rounded Beveled Gold Tablet [Map] badge on the right edge (matches Family A buttons!)
 	if expand_hint != null:
 		UIDesignSystem.apply_number_font(expand_hint, 10)
 		expand_hint.add_theme_color_override("font_color", Color("#1C1018"))
-		var pill_box := UIPalette.make_pixel_box(Color("#E6A832"), Color("#FFF0A8"), 1, 0, 7, 1)
-		pill_box.border_width_bottom = 2
-		pill_box.border_color = Color("#8C5E18")
-		expand_hint.add_theme_stylebox_override("normal", pill_box)
+		expand_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		expand_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		var gold_tex := load("res://assets/sprites/ui/frames/btn_gold_ruby_normal.png") as Texture2D
+		if gold_tex != null:
+			var gsb := StyleBoxTexture.new()
+			gsb.texture = gold_tex
+			gsb.texture_margin_left = 8.0
+			gsb.texture_margin_right = 8.0
+			gsb.texture_margin_top = 10.0
+			gsb.texture_margin_bottom = 10.0
+			gsb.content_margin_left = 10.0
+			gsb.content_margin_right = 10.0
+			gsb.content_margin_top = 4.0
+			gsb.content_margin_bottom = 4.0
+			expand_hint.add_theme_stylebox_override("normal", gsb)
+		else:
+			var pill_box := UIPalette.make_pixel_box(Color("#E6A832"), Color("#8C5E18"), 1, 0, 8, 2)
+			expand_hint.add_theme_stylebox_override("normal", pill_box)
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	tooltip_text = "Tap to open the full 2D Dungeon Map"
 
@@ -97,24 +97,31 @@ func _rebuild_strip() -> void:
 					if _current_map.get_min_hops_from_visited(n.node_id) <= radial_hops:
 						boss_found = true
 					break
+		nodes_row.alignment = BoxContainer.ALIGNMENT_CENTER
 		var prog_lbl := Label.new()
 		prog_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		prog_lbl.add_theme_font_size_override("font_size", 10)
+		UIDesignSystem.apply_number_font(prog_lbl, 10)
 		prog_lbl.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
+		prog_lbl.add_theme_color_override("font_outline_color", Color("#140F1C"))
+		prog_lbl.add_theme_constant_override("outline_size", 2)
 		prog_lbl.text = "ROOMS %d/%d" % [explored, total_rooms]
 		nodes_row.add_child(prog_lbl)
 
 		var sep := Label.new()
 		sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		sep.add_theme_font_size_override("font_size", 10)
+		UIDesignSystem.apply_number_font(sep, 10)
 		sep.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
+		sep.add_theme_color_override("font_outline_color", Color("#140F1C"))
+		sep.add_theme_constant_override("outline_size", 2)
 		sep.text = " | "
 		nodes_row.add_child(sep)
 
 		var boss_lbl := Label.new()
 		boss_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		boss_lbl.add_theme_font_size_override("font_size", 10)
+		UIDesignSystem.apply_number_font(boss_lbl, 10)
 		boss_lbl.add_theme_color_override("font_color", UIPalette.TEXT_GOLD if boss_found else UIPalette.TEXT_HP)
+		boss_lbl.add_theme_color_override("font_outline_color", Color("#140F1C"))
+		boss_lbl.add_theme_constant_override("outline_size", 2)
 		boss_lbl.text = "BOSS: FOUND!" if boss_found else "BOSS: ???"
 		nodes_row.add_child(boss_lbl)
 		return

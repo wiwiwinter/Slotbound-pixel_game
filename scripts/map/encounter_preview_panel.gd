@@ -29,6 +29,8 @@ func _ready() -> void:
 	desc_label.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
 	UIDesignSystem.style_button(enter_button, &"primary")
 	UIDesignSystem.style_button(back_button, &"stone")
+	enter_button.add_theme_font_size_override("font_size", 11)
+	back_button.add_theme_font_size_override("font_size", 11)
 	UIDesignSystem.attach_press_feedback(enter_button)
 	UIDesignSystem.attach_press_feedback(back_button)
 
@@ -45,7 +47,7 @@ func _ready() -> void:
 	)
 
 
-func show_node(node: DungeonMapNode, can_enter: bool = true, revealed: bool = true) -> void:
+func show_node(node: DungeonMapNode, can_enter: bool = true, revealed: bool = true, lock_reason: String = "") -> void:
 	current_node = node
 	if node == null:
 		visible = false
@@ -61,6 +63,9 @@ func show_node(node: DungeonMapNode, can_enter: bool = true, revealed: bool = tr
 		preview_icon.texture = UIDesignSystem.get_ui_icon(&"prism")
 		enter_button.visible = can_enter
 		enter_button.disabled = not can_enter
+		if can_enter:
+			enter_button.text = "Enter Unknown"
+			UIDesignSystem.style_button(enter_button, &"primary")
 		visible = true
 		UIMotion.pop_in(self)
 		if can_enter:
@@ -103,7 +108,7 @@ func show_node(node: DungeonMapNode, can_enter: bool = true, revealed: bool = tr
 			desc_label.text = "Trade your earned Gold for permanent run upgrades and reel calibration."
 			preview_icon.texture = UIDesignSystem.get_ui_icon(&"merchant")
 		EncounterNodeData.EncounterType.REST:
-			category_label.text = "SANCTUARY BRAZIER"
+			category_label.text = "REST SITE"
 			difficulty_label.text = "Difficulty: Safe / Risk"
 			difficulty_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 			rewards_label.text = "Choices: Heal 40% HP, +2 Atk, +2 Def, or Blood Altar Pact"
@@ -127,11 +132,22 @@ func show_node(node: DungeonMapNode, can_enter: bool = true, revealed: bool = tr
 	if enc != null and enc.is_combat_encounter() and enc.enemy_stats != null:
 		title_label.text = "%s (%d HP | %d Atk)" % [node.title, enc.enemy_stats.max_hp, enc.enemy_stats.base_attack]
 
-	enter_button.visible = can_enter
-	enter_button.disabled = not can_enter
+	var action_label := "Engage Battle" if (enc != null and enc.is_combat_encounter()) else "Enter Location"
+	_apply_enter_button_state(can_enter, action_label, lock_reason)
 	visible = true
 	UIMotion.pop_in(self)
 	if can_enter:
 		enter_button.grab_focus()
 	else:
 		back_button.grab_focus()
+
+
+func _apply_enter_button_state(can_enter: bool, active_label: String, lock_reason: String) -> void:
+	enter_button.visible = true
+	enter_button.disabled = not can_enter
+	if can_enter:
+		enter_button.text = active_label
+		UIDesignSystem.style_button(enter_button, &"primary")
+	else:
+		enter_button.text = lock_reason if not lock_reason.is_empty() else "Unavailable"
+		UIDesignSystem.style_button(enter_button, &"stone")

@@ -29,6 +29,7 @@ func _run_sim() -> void:
 			var total_turns := 0
 			var total_hp_lost := 0
 			for _f in range(200):
+				prob_cfg.reset_runtime_modifiers()
 				var p_stats := load("res://resources/combat/player_ironclad.tres") as CombatStatsData
 				var p := CombatantState.new(p_stats)
 				HeroClassData.apply_class_to_run(class_id, p, null, prob_cfg)

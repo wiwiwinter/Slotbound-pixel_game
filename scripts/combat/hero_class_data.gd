@@ -9,19 +9,19 @@ const CLASSES := [
 		"role": "Vanguard Knight",
 		"difficulty": "Balanced",
 		"description": "Steel-clad veteran who anchors the front line with heavy armor, kite shield, and steady broadsword strikes.",
-		"special_ability": "Stalwart Vanguard: High HP & Def with balanced Hold/Reroll control.",
-		"slot_bonus_text": "Balanced reels | 2 Holds, 1 Reroll",
-		"summary": "50 HP | 8 Atk | 6 Def | 2 Holds, 1 Reroll",
+		"special_ability": "Stalwart Vanguard: High HP & Def with boosted Sword & Shield reels.",
+		"slot_bonus_text": "+5 Sword, +4 Shield Wt | 2 Holds, 1 Reroll",
+		"summary": "50 HP | 9 Atk | 7 Def | +Sword/Shield",
 		"idle_sheet": "res://assets/sprites/characters/classes/class_ironclad_idle.png",
 		"max_hp": 50,
-		"attack": 8,
-		"defense": 6,
+		"attack": 9,
+		"defense": 7,
 		"crit_chance": 0.15,
 		"luck": 3,
 		"starting_gold": 0,
 		"bonus_holds": 0,
 		"bonus_rerolls": 0,
-		"weight_bonuses": {},
+		"weight_bonuses": {&"sword": 5.0, &"shield": 4.0},
 		"starter_weapon": &"rusted_broadsword",
 		"starter_armor": &"brigandine_coat",
 		"starter_acc": &"",
@@ -171,7 +171,14 @@ static func apply_class_to_run(
 	if player != null:
 		player.hero_class_id = String(cdef["id"])
 	if String(cdef["id"]) == "ironclad":
-		# Ironclad uses the exact default baseline stats & starter loadout.
+		# Preserve default starter loadout while applying Vanguard stats & Sword/Shield reel weights.
+		if player != null:
+			player.attack = int(cdef["attack"])
+			player.defense = int(cdef["defense"])
+		if prob_config != null:
+			var iwbon: Dictionary = cdef["weight_bonuses"]
+			for sid in iwbon.keys():
+				prob_config.add_weight_modifier(sid, float(iwbon[sid]))
 		return
 
 	if player != null:

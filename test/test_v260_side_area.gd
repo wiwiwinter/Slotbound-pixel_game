@@ -171,7 +171,7 @@ func _test_side_area_and_v260_save_resume() -> void:
 	var ok_apply := bs.save_manager.apply_active_run(loaded, pc, cc.player_state, bs.inventory_manager, bs.relic_manager, bs.shop_manager, sp.probability_config, cc, sp)
 	_check(ok_apply, "Audit #4/#5: apply_active_run succeeds")
 	_check(pc.is_in_side_area(), "Audit #4: Resumed run stays inside 3-room side area")
-	_check(pc._parent_floor_map != null and pc._parent_floor_map.is_radial and pc._parent_floor_map.total_rows == 6, "Audit #4: Parent radial floor map restored intact")
+	_check(pc._parent_floor_map != null and pc._parent_floor_map.is_radial and pc._parent_floor_map.total_rows == 4, "Audit #4: Parent radial floor map restored intact")
 	_check(pc.floor_bonus_reveal_rows == 2 and pc.floor_fog_penalty_rows == 1 and pc.floor_map_revealed, "Audit #5: Floor fog flags restored")
 	_check(sp.nudge_charges == 0 and sp.no_skull_next_spin, "Audit #5: Nudge charges & Lucky Coin restored")
 	_check(cc.enemy_state.stolen_gold == 12, "Audit #5: Vault Thief stolen_gold restored")

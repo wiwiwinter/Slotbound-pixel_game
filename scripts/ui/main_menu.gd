@@ -45,6 +45,10 @@ var custom_seed_value: int = 0
 var seed_button: Button = null
 var mutator_button: Button = null
 var _torch_fx: _TitleTorchFlicker = null
+var _hero_showcase_panel: PanelContainer = null
+var _hero_showcase_name: Label = null
+var _adventure_row: HBoxContainer = null
+var _town_dock_row: HBoxContainer = null
 
 
 class _TitleTorchFlicker extends Control:
@@ -148,8 +152,9 @@ func _sync_ember_bounds() -> void:
 
 
 func _rebuild_clean_menu_layout() -> void:
-	# Single-column carved plaque stack matching UI Art Direction Sheet 1 Left:
-	# Logo -> Continue -> New Run -> Daily Challenge -> Sanctuary -> Codex -> Settings -> (Exit) -> Meta footer.
+	# Welcoming RPG Title Screen:
+	# Gothic Archway + Sculpted Logo -> Animated Hero Campfire Vignette -> 1 Primary Hero CTA ->
+	# 2-col Adventure Row (New Run | Daily) -> 3-col RPG Town Dock (Sanctuary | Codex | Settings) -> Exit.
 	if class_cycle_button != null:
 		class_cycle_button.visible = false
 	if heat_cycle_button != null:
@@ -164,53 +169,146 @@ func _rebuild_clean_menu_layout() -> void:
 	var menu_vbox := play_button.get_parent() as VBoxContainer
 	if menu_vbox == null:
 		return
+	menu_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	menu_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	menu_vbox.add_theme_constant_override("separation", 9)
+	if menu_card != null:
+		menu_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 
-	for btn: Button in [continue_button, play_button, daily_run_button, hub_button, how_to_play_button, settings_button, quit_button]:
-		if btn == null:
-			continue
-		if btn.get_parent() != menu_vbox:
-			btn.get_parent().remove_child(btn)
-			menu_vbox.add_child(btn)
-		btn.custom_minimum_size = Vector2(226, 44)
-		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-
-	if how_to_play_button != null:
-		how_to_play_button.text = "CODEX"
-	if hub_button != null:
-		hub_button.text = "SANCTUARY"
-	if settings_button != null:
-		settings_button.text = "SETTINGS"
-	if quit_button != null:
-		quit_button.text = "EXIT"
-
-	# Hide now-empty legacy rows
 	for legacy_name in ["FeatureRow", "SecondaryRow"]:
 		var leg := menu_vbox.get_node_or_null(legacy_name)
 		if leg != null:
 			leg.visible = false
 
-	# Order single column cleanly inside MenuVBox with top/bottom gold filigree scroll crests!
+	# 1. Live Hero Campfire Vignette Card (animated Hero sprite + Class + Meta Shards/Records)
+	if _hero_showcase_panel == null:
+		_hero_showcase_panel = PanelContainer.new()
+		_hero_showcase_panel.name = "HeroShowcasePanel"
+		_hero_showcase_panel.custom_minimum_size = Vector2(316, 76)
+		_hero_showcase_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		UIDesignSystem.style_cabinet_panel(_hero_showcase_panel, 12, 8)
+		var hrow := HBoxContainer.new()
+		hrow.add_theme_constant_override("separation", 12)
+		hrow.alignment = BoxContainer.ALIGNMENT_CENTER
+		_hero_showcase_panel.add_child(hrow)
+
+		if hero_preview != null and hero_preview.get_parent() != null:
+			hero_preview.get_parent().remove_child(hero_preview)
+			hero_preview.visible = true
+			hero_preview.custom_minimum_size = Vector2(56, 56)
+			hero_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			hero_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			hero_preview.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			hrow.add_child(hero_preview)
+		if boss_preview != null:
+			boss_preview.visible = false
+
+		var info_vb := VBoxContainer.new()
+		info_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info_vb.alignment = BoxContainer.ALIGNMENT_CENTER
+		info_vb.add_theme_constant_override("separation", 3)
+		hrow.add_child(info_vb)
+
+		_hero_showcase_name = Label.new()
+		_hero_showcase_name.name = "HeroShowcaseName"
+		UIDesignSystem.apply_number_font(_hero_showcase_name, 14)
+		_hero_showcase_name.add_theme_color_override("font_color", Color("#FFD966"))
+		_hero_showcase_name.add_theme_color_override("font_outline_color", Color("#140D12"))
+		_hero_showcase_name.add_theme_constant_override("outline_size", 2)
+		_hero_showcase_name.text = "Ironclad"
+		info_vb.add_child(_hero_showcase_name)
+
+		if meta_summary_label != null and meta_summary_label.get_parent() != null:
+			meta_summary_label.get_parent().remove_child(meta_summary_label)
+			meta_summary_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			meta_summary_label.add_theme_color_override("font_color", Color("#D8E6FF"))
+			UIDesignSystem.apply_number_font(meta_summary_label, 11)
+			info_vb.add_child(meta_summary_label)
+		if meta_summary_panel != null:
+			meta_summary_panel.visible = false
+		menu_vbox.add_child(_hero_showcase_panel)
+
+	# 2. Primary Hero CTA (Continue Run or Play New Run) + 2-column Adventure Row (New Run | Daily)
+	if continue_button != null:
+		if continue_button.get_parent() != menu_vbox:
+			continue_button.get_parent().remove_child(continue_button)
+			menu_vbox.add_child(continue_button)
+		continue_button.custom_minimum_size = Vector2(316, 56)
+		continue_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		UIDesignSystem.apply_number_font(continue_button, 12)
+
+	if _adventure_row == null:
+		_adventure_row = HBoxContainer.new()
+		_adventure_row.name = "AdventureRow"
+		_adventure_row.custom_minimum_size = Vector2(316, 50)
+		_adventure_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		_adventure_row.add_theme_constant_override("separation", 8)
+		menu_vbox.add_child(_adventure_row)
+
+	for abtn: Button in [play_button, daily_run_button]:
+		if abtn != null:
+			if abtn.get_parent() != _adventure_row:
+				abtn.get_parent().remove_child(abtn)
+				_adventure_row.add_child(abtn)
+			abtn.custom_minimum_size = Vector2(154, 50)
+			abtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			UIDesignSystem.apply_number_font(abtn, 12)
+
+	# 3. Compact 3-column RPG Town Dock (Sanctuary | Codex | Settings)
+	if _town_dock_row == null:
+		_town_dock_row = HBoxContainer.new()
+		_town_dock_row.name = "TownDockRow"
+		_town_dock_row.custom_minimum_size = Vector2(316, 48)
+		_town_dock_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		_town_dock_row.add_theme_constant_override("separation", 6)
+		menu_vbox.add_child(_town_dock_row)
+
+	if hub_button != null:
+		hub_button.text = "SANCTUARY"
+	if how_to_play_button != null:
+		how_to_play_button.text = "CODEX"
+	if settings_button != null:
+		settings_button.text = "SETTINGS"
+	for tbtn: Button in [hub_button, how_to_play_button, settings_button]:
+		if tbtn != null:
+			if tbtn.get_parent() != _town_dock_row:
+				tbtn.get_parent().remove_child(tbtn)
+				_town_dock_row.add_child(tbtn)
+			tbtn.custom_minimum_size = Vector2(100, 48)
+			tbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			UIDesignSystem.apply_number_font(tbtn, 11)
+
+	if quit_button != null:
+		if quit_button.get_parent() != menu_vbox:
+			quit_button.get_parent().remove_child(quit_button)
+			menu_vbox.add_child(quit_button)
+		quit_button.text = "EXIT"
+		quit_button.custom_minimum_size = Vector2(156, 46)
+		quit_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		UIDesignSystem.apply_number_font(quit_button, 11)
+
+	# Top & bottom gold filigree dividers
 	var fil_top_tex := UIDesignSystem.get_kit_tex("menu_filigree_top.png")
-	var fil_top: TextureRect = null
-	if fil_top_tex != null and menu_vbox.get_node_or_null("MenuFiligreeTop") == null:
+	var fil_top: TextureRect = menu_vbox.get_node_or_null("MenuFiligreeTop") as TextureRect
+	if fil_top_tex != null and fil_top == null:
 		fil_top = TextureRect.new()
 		fil_top.name = "MenuFiligreeTop"
 		fil_top.texture = fil_top_tex
 		fil_top.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		fil_top.custom_minimum_size = Vector2(160, 14)
+		fil_top.custom_minimum_size = Vector2(160, 12)
 		fil_top.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		fil_top.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		fil_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		menu_vbox.add_child(fil_top)
 
 	var fil_bot_tex := UIDesignSystem.get_kit_tex("menu_filigree_bot.png")
-	var fil_bot: TextureRect = null
-	if fil_bot_tex != null and menu_vbox.get_node_or_null("MenuFiligreeBot") == null:
+	var fil_bot: TextureRect = menu_vbox.get_node_or_null("MenuFiligreeBot") as TextureRect
+	if fil_bot_tex != null and fil_bot == null:
 		fil_bot = TextureRect.new()
 		fil_bot.name = "MenuFiligreeBot"
 		fil_bot.texture = fil_bot_tex
 		fil_bot.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		fil_bot.custom_minimum_size = Vector2(160, 14)
+		fil_bot.custom_minimum_size = Vector2(160, 12)
 		fil_bot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		fil_bot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		fil_bot.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -219,15 +317,12 @@ func _rebuild_clean_menu_layout() -> void:
 	var ordered: Array[Control] = [
 		hero_banner,
 		fil_top,
+		_hero_showcase_panel,
 		continue_button,
-		play_button,
-		daily_run_button,
-		hub_button,
-		how_to_play_button,
-		settings_button,
+		_adventure_row,
+		_town_dock_row,
 		quit_button,
 		fil_bot,
-		meta_summary_panel,
 		version_label,
 	]
 	var slot_i := 0
@@ -236,7 +331,7 @@ func _rebuild_clean_menu_layout() -> void:
 			menu_vbox.move_child(ctrl, slot_i)
 			slot_i += 1
 
-	var old_cmr := meta_summary_panel.get_node_or_null("ModeVBox/ClassModeRow")
+	var old_cmr := meta_summary_panel.get_node_or_null("ModeVBox/ClassModeRow") if meta_summary_panel != null else null
 	if old_cmr != null:
 		old_cmr.visible = false
 
@@ -271,7 +366,7 @@ func _apply_styles() -> void:
 		logo_rect.name = "PaintedTitleLogo"
 		logo_rect.texture = logo_tex
 		logo_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		logo_rect.custom_minimum_size = Vector2(232, 112)
+		logo_rect.custom_minimum_size = Vector2(256, 120)
 		logo_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		logo_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		logo_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -321,16 +416,16 @@ func _apply_styles() -> void:
 	settings_button.icon = null
 	how_to_play_button.icon = null
 
-	UIDesignSystem.style_button(play_button, &"menu_plaque_gold")
+	UIDesignSystem.style_button(play_button, &"primary")
 	UIDesignSystem.style_button(select_hero_button, &"stone")
-	UIDesignSystem.style_button(continue_button, &"menu_plaque_gold")
-	UIDesignSystem.style_button(hub_button, &"menu_plaque")
+	UIDesignSystem.style_button(continue_button, &"primary")
+	UIDesignSystem.style_button(hub_button, &"emerald")
 	UIDesignSystem.style_button(class_cycle_button, &"stone")
 	UIDesignSystem.style_button(heat_cycle_button, &"stone")
-	UIDesignSystem.style_button(daily_run_button, &"menu_plaque")
-	UIDesignSystem.style_button(settings_button, &"menu_plaque")
-	UIDesignSystem.style_button(how_to_play_button, &"menu_plaque")
-	UIDesignSystem.style_button(quit_button, &"menu_plaque")
+	UIDesignSystem.style_button(daily_run_button, &"stone")
+	UIDesignSystem.style_button(settings_button, &"stone")
+	UIDesignSystem.style_button(how_to_play_button, &"stone")
+	UIDesignSystem.style_button(quit_button, &"stone")
 
 	for btn in [play_button, select_hero_button, continue_button, hub_button, class_cycle_button, heat_cycle_button, daily_run_button, settings_button, how_to_play_button, quit_button]:
 		UIDesignSystem.attach_press_feedback(btn)
@@ -364,6 +459,8 @@ func refresh_from_save(save_manager: SaveManager) -> void:
 	var sheet := HeroClassData.get_idle_sheet_texture(String(cdef["id"]))
 	if sheet != null and hero_animator != null:
 		hero_animator.set_sprite_sheet(sheet, 4)
+	if _hero_showcase_name != null:
+		_hero_showcase_name.text = "%s · %s" % [String(cdef["title"]), String(cdef.get("role", "Adventurer"))]
 
 	if save_manager == null:
 		_has_active_save = false
@@ -392,7 +489,7 @@ func refresh_from_save(save_manager: SaveManager) -> void:
 	var today_key := "%04d-%02d-%02d" % [int(utc_d.get("year", 2026)), int(utc_d.get("month", 1)), int(utc_d.get("day", 1))]
 	var today_mod := SaveManager.get_daily_modifier_for_seed(daily_seed)
 	var daily_done := save_manager.last_daily_date == today_key
-	daily_run_button.text = ("DAILY CHALLENGE (DONE #%d)" % save_manager.daily_streak) if (daily_done and save_manager.daily_streak > 0) else ("DAILY CHALLENGE (DONE)" if daily_done else "DAILY CHALLENGE")
+	daily_run_button.text = ("DAILY #%d" % save_manager.daily_streak) if (daily_done and save_manager.daily_streak > 0) else ("DAILY (DONE)" if daily_done else "DAILY RUN")
 	mode_caption_label.text = "Today: %s | Streak: %d" % [String(today_mod.get("title", "Standard")), save_manager.daily_streak]
 
 	# M4 & M9: Continue primary vs NEW RUN secondary with overwrite guard, plus dynamic stage total
@@ -415,12 +512,14 @@ func refresh_from_save(save_manager: SaveManager) -> void:
 			seed_part = " | %s" % RunProgressionController.format_seed_code(saved_seed)
 		continue_button.text = "Continue (Floor %d, Stage %d/%d)\n%s%s" % [fl, st, total_st, hero_name, seed_part]
 		continue_button.tooltip_text = "Resume saved run on Floor %d Stage %d/%d as %s%s" % [fl, st, total_st, hero_name, seed_part]
-		UIDesignSystem.style_button(continue_button, &"menu_plaque_gold")
-		play_button.text = "NEW RUN (Replaces Save)"
-		UIDesignSystem.style_button(play_button, &"menu_plaque")
-	else:
+		UIDesignSystem.style_button(continue_button, &"primary")
 		play_button.text = "NEW RUN"
-		UIDesignSystem.style_button(play_button, &"menu_plaque_gold")
+		play_button.tooltip_text = "Start a fresh run (replaces active saved run)"
+		UIDesignSystem.style_button(play_button, &"stone")
+	else:
+		play_button.text = "PLAY NEW RUN"
+		play_button.tooltip_text = "Begin a new dungeon run"
+		UIDesignSystem.style_button(play_button, &"primary")
 
 	var best_floor := int(save_manager.personal_records.get("best_floor", 0))
 	for h in save_manager.run_history:

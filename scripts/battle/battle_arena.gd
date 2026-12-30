@@ -3,12 +3,16 @@ class_name BattleArena
 
 enum ViewState { LOADING, READY, EMPTY, ERROR }
 
+const BattleArenaFx = preload("res://scripts/battle/battle_arena_fx.gd")
+const ProceduralRpgHpBar = preload("res://scripts/ui/procedural_rpg_hp_bar.gd")
 const SWORD_SLASH_SCENE: PackedScene = preload("res://scenes/effects/sword_slash_effect.tscn")
 const LIGHTNING_STRIKE_SCENE: PackedScene = preload("res://scenes/effects/lightning_strike_effect.tscn")
 const CRITICAL_HIT_SCENE: PackedScene = preload("res://scenes/effects/critical_hit_effect.tscn")
 const HEALING_EFFECT_SCENE: PackedScene = preload("res://scenes/effects/healing_effect.tscn")
 const JACKPOT_EFFECT_SCENE: PackedScene = preload("res://scenes/effects/jackpot_effect.tscn")
 const DAMAGE_NUMBER_SCENE: PackedScene = preload("res://scenes/effects/damage_number.tscn")
+const FIRE_CHAIN_SHEET := "res://assets/sprites/effects/vfx_fire_chain_sheet.png"
+const SHOCKWAVE_SHEET := "res://assets/sprites/effects/vfx_shockwave_sheet.png"
 
 const PLAYER_ACCENT := Color("#3C9E56")
 const SPRITE_SCALE := 2
@@ -71,12 +75,13 @@ var _summary_tween: Tween
 var _intent_pulse_tween: Tween
 var _enemy_hp_ghost_bar: ProgressBar = null
 var _enemy_hp_shader_mat: ShaderMaterial = null
+var _proc_enemy_hp_bar: Control = null
 var _enemy_dmg_preview: ColorRect = null
 var _boss_phase2_styled: bool = false
 var _player_shadow: Control = null
 var _enemy_shadow: Control = null
-var _torch_layer: _ArenaTorchLayer = null
-var _atmosphere_layer: _ArenaAtmosphereLayer = null
+var _torch_layer: BattleArenaFx.ArenaTorchLayer = null
+var _atmosphere_layer: BattleArenaFx.ArenaAtmosphereLayer = null
 var _parallax_rect: TextureRect = null
 
 
@@ -96,22 +101,15 @@ func _ready() -> void:
 	if encounter_label != null:
 		UIDesignSystem.apply_number_font(encounter_label, 10)
 	_apply_styles()
-	_enemy_hp_ghost_bar = UIMotion.attach_ghost_bar(enemy_hp_bar)
 	if enemy_hp_bar != null:
-		var e_sh := load("res://resources/shaders/fantasy_hp_bar.gdshader") as Shader
-		if e_sh != null:
-			_enemy_hp_shader_mat = ShaderMaterial.new()
-			_enemy_hp_shader_mat.shader = e_sh
-			_enemy_hp_shader_mat.set_shader_parameter("segments", 1.0)
-			_enemy_hp_shader_mat.set_shader_parameter("fill_top", Color(0.95, 0.34, 0.30, 1.0))
-			_enemy_hp_shader_mat.set_shader_parameter("fill_bot", Color(0.56, 0.11, 0.14, 1.0))
-			_enemy_hp_shader_mat.set_shader_parameter("reduced_motion", 1.0 if UIMotion.reduced_motion else 0.0)
-			var e_rect := ColorRect.new()
-			e_rect.name = "EnemyFantasyHpFill"
-			e_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			e_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-			e_rect.material = _enemy_hp_shader_mat
-			enemy_hp_bar.add_child(e_rect)
+		enemy_hp_bar.custom_minimum_size = Vector2(maxf(enemy_hp_bar.custom_minimum_size.x, 96.0), 14.0)
+		enemy_hp_bar.add_theme_stylebox_override("background", StyleBoxEmpty.new())
+		enemy_hp_bar.add_theme_stylebox_override("fill", StyleBoxEmpty.new())
+		_proc_enemy_hp_bar = ProceduralRpgHpBar.new()
+		_proc_enemy_hp_bar.name = "ProceduralEnemyHpBar"
+		_proc_enemy_hp_bar.is_enemy = true
+		_proc_enemy_hp_bar.segment_count = 5
+		enemy_hp_bar.add_child(_proc_enemy_hp_bar)
 	_init_enemy_damage_preview()
 	if backdrop_rect != null:
 		backdrop_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -127,13 +125,13 @@ func _ready() -> void:
 			backdrop_rect.get_parent().move_child(_parallax_rect, backdrop_rect.get_index() + 1)
 	_setup_ambient_motes()
 	if stage_layer != null:
-		_torch_layer = _ArenaTorchLayer.new()
+		_torch_layer = BattleArenaFx.ArenaTorchLayer.new()
 		_torch_layer.name = "ArenaTorchLayer"
 		_torch_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_torch_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 		stage_layer.add_child(_torch_layer)
 		stage_layer.move_child(_torch_layer, 0)
-		_atmosphere_layer = _ArenaAtmosphereLayer.new()
+		_atmosphere_layer = BattleArenaFx.ArenaAtmosphereLayer.new()
 		_atmosphere_layer.name = "ArenaAtmosphereLayer"
 		_atmosphere_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_atmosphere_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -218,6 +216,12 @@ func _init_enemy_damage_preview() -> void:
 
 
 func set_enemy_damage_preview(preview_dmg: int, cur_hp: int, max_hp: int) -> void:
+	if _proc_enemy_hp_bar != null:
+		_proc_enemy_hp_bar.set_damage_preview(preview_dmg, cur_hp, max_hp)
+		if _enemy_dmg_preview != null:
+			_enemy_dmg_preview.color = Color(0.98, 0.78, 0.28, 0.0)
+			_enemy_dmg_preview.visible = (preview_dmg > 0 and cur_hp > 0 and max_hp > 0)
+		return
 	if _enemy_dmg_preview == null or enemy_hp_bar == null:
 		return
 	if preview_dmg <= 0 or cur_hp <= 0 or max_hp <= 0:
@@ -463,9 +467,18 @@ func bind_combatants(player: CombatantState, enemy: CombatantState, affix_id: St
 	if enemy_hud_card != null:
 		enemy_hud_card.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	if enemy_name_label != null:
-		enemy_name_label.visible = false
+		enemy_name_label.visible = true
+		enemy_name_label.add_theme_color_override("font_outline_color", Color("#140F1C"))
+		enemy_name_label.add_theme_constant_override("outline_size", 3)
+	if enemy_hp_bar != null:
+		enemy_hp_bar.visible = true
+		var skull_cap := enemy_hp_bar.get_parent().get_node_or_null("EnemyHpSkullCap") as Control if enemy_hp_bar.get_parent() != null else null
+		if skull_cap != null:
+			skull_cap.visible = true
 	if enemy_hp_text != null:
-		enemy_hp_text.visible = false
+		enemy_hp_text.visible = true
+		enemy_hp_text.add_theme_color_override("font_outline_color", Color("#140F1C"))
+		enemy_hp_text.add_theme_constant_override("outline_size", 3)
 	if enemy_intent_panel != null:
 		enemy_intent_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 		if enemy_intent_label != null:
@@ -517,9 +530,14 @@ func bind_non_combat_event(encounter: EncounterNodeData, player: CombatantState)
 		player_name_label.text = "YOU: %s" % player.display_name
 	if encounter != null:
 		enemy_name_label.text = encounter.title
-		enemy_hp_bar.max_value = 1
-		enemy_hp_bar.value = 1
-		enemy_hp_text.text = encounter.get_type_tag()
+		if enemy_hp_bar != null:
+			enemy_hp_bar.visible = false
+			var skull_cap := enemy_hp_bar.get_parent().get_node_or_null("EnemyHpSkullCap") as Control if enemy_hp_bar.get_parent() != null else null
+			if skull_cap != null:
+				skull_cap.visible = false
+		if enemy_hp_text != null:
+			enemy_hp_text.visible = false
+			enemy_hp_text.text = encounter.get_type_tag()
 		enemy_intent_label.text = encounter.get_type_tag()
 		if encounter.event_sprite != null:
 			if enemy_animator != null:
@@ -541,12 +559,8 @@ func refresh_vitals(player: CombatantState, enemy: CombatantState) -> void:
 	if enemy != null:
 		enemy_hp_bar.max_value = enemy.max_hp
 		enemy_hp_bar.value = enemy.current_hp
-		if _enemy_hp_shader_mat != null:
-			var er := clampf(float(enemy.current_hp) / float(maxi(1, enemy.max_hp)), 0.0, 1.0)
-			_enemy_hp_shader_mat.set_shader_parameter("fill_ratio", er)
-			_enemy_hp_shader_mat.set_shader_parameter("ghost_ratio", er)
-			_enemy_hp_shader_mat.set_shader_parameter("reduced_motion", 1.0 if UIMotion.reduced_motion else 0.0)
-		UIMotion.update_ghost_bar(_enemy_hp_ghost_bar, float(enemy.current_hp), float(enemy.max_hp))
+		if _proc_enemy_hp_bar != null:
+			_proc_enemy_hp_bar.set_hp_values(float(enemy.current_hp), float(maxi(1, enemy.max_hp)), is_inside_tree())
 		if enemy.block > 0:
 			enemy_hp_text.text = "%d/%d +%dB" % [enemy.current_hp, enemy.max_hp, enemy.block]
 		else:
@@ -916,12 +930,84 @@ func spawn_dust_puff(on_enemy: bool = false, flip_h: bool = false) -> PixelVfxSp
 	if vfx_layer == null or not is_inside_tree() or UIMotion.reduced_motion:
 		return null
 	var dust := PixelVfxSprite.new()
-	var sz := Vector2(36, 24)
+	var sz := Vector2(48, 24)
 	var foot := _get_combatant_vfx_center(on_enemy) + Vector2(0.0, 22.0)
 	dust.position = Vector2(roundf(foot.x - sz.x * 0.5), roundf(foot.y - sz.y * 0.5))
 	vfx_layer.add_child(dust)
 	dust.play_sheet("res://assets/sprites/effects/vfx_dust_puff_sheet.png", 4, 14.0, Color.WHITE, flip_h, sz, true)
 	return dust
+
+
+func spawn_enemy_slash(accent_color: Color = Color(1.0, 0.42, 0.42, 1.0), is_heavy: bool = false) -> SwordSlashEffect:
+	if vfx_layer == null or not is_inside_tree():
+		return null
+	var slash := SWORD_SLASH_SCENE.instantiate() as SwordSlashEffect
+	vfx_layer.add_child(slash)
+	var start_pos := _get_combatant_vfx_center(true) + Vector2(-18.0, -4.0)
+	var end_pos := _get_combatant_vfx_center(false) + Vector2(6.0, 0.0)
+	slash.play_slash(start_pos, end_pos, is_heavy, accent_color)
+	return slash
+
+
+func spawn_shockwave(
+	on_enemy: bool = true,
+	tint: Color = Color(1.0, 0.86, 0.42, 1.0),
+	draw_size: Vector2 = Vector2(76, 38)
+) -> PixelVfxSprite:
+	if vfx_layer == null or not is_inside_tree():
+		return null
+	var wave := PixelVfxSprite.new()
+	var foot := _get_combatant_vfx_center(on_enemy) + Vector2(0.0, 18.0)
+	wave.position = Vector2(roundf(foot.x - draw_size.x * 0.5), roundf(foot.y - draw_size.y * 0.5))
+	vfx_layer.add_child(wave)
+	wave.play_sheet(SHOCKWAVE_SHEET, 6, 16.0, tint, false, draw_size, true, true)
+	return wave
+
+
+func spawn_fire_chain(from_enemy: bool = false, tint: Color = Color.WHITE) -> PixelVfxSprite:
+	if vfx_layer == null or not is_inside_tree():
+		return null
+	var start_p := _get_combatant_vfx_center(from_enemy)
+	var end_p := _get_combatant_vfx_center(not from_enemy)
+	var delta_v := end_p - start_p
+	var dist := clampf(delta_v.length() + 20.0, 96.0, 240.0)
+	var chain_sz := Vector2(dist, 48.0)
+	var chain := PixelVfxSprite.new()
+	var mid := (start_p + end_p) * 0.5
+	chain.position = mid - chain_sz * 0.5
+	chain.rotation = delta_v.angle() if delta_v.length_squared() > 1.0 else 0.0
+	vfx_layer.add_child(chain)
+	chain.stretch_mode = TextureRect.STRETCH_SCALE
+	chain.play_sheet(FIRE_CHAIN_SHEET, 6, 16.0, tint, false, chain_sz, true, true)
+	return chain
+
+
+func play_micro_hit_stop(
+	duration_sec: float = 0.05,
+	punch_dir: Vector2 = Vector2.RIGHT,
+	flash_tint: Color = Color(1.0, 1.0, 1.0, 0.24)
+) -> void:
+	if not is_inside_tree() or UIMotion.reduced_motion or reduced_screen_shake:
+		return
+	var stop_sec := clampf(duration_sec, 0.04, 0.06)
+	if vfx_layer != null:
+		_pause_vfx_tree(vfx_layer, stop_sec)
+	play_impact_flash(flash_tint, 0.045)
+	if stage_layer != null:
+		if _shake_tween != null and _shake_tween.is_valid():
+			_shake_tween.kill()
+		var dir := punch_dir.normalized() if punch_dir.length_squared() > 0.01 else Vector2.RIGHT
+		stage_layer.position = dir * 3.5
+		_shake_tween = create_tween()
+		_shake_tween.tween_interval(stop_sec)
+		_shake_tween.tween_property(stage_layer, "position", Vector2.ZERO, 0.06)
+
+
+func _pause_vfx_tree(node: Node, sec: float) -> void:
+	if node is PixelVfxSprite:
+		(node as PixelVfxSprite).pause(sec)
+	for child in node.get_children():
+		_pause_vfx_tree(child, sec)
 
 
 func spawn_pixel_projectile(from_enemy: bool = false, tint: Color = Color("#7CE0FF")) -> PixelVfxSprite:
@@ -949,25 +1035,42 @@ func play_class_ultimate_vfx(class_id: String) -> void:
 		"ironclad":
 			spawn_shield_aura()
 			spawn_dust_puff(false, false)
+			spawn_fire_chain(false, Color(1.0, 0.78, 0.42, 1.0))
+			spawn_shockwave(true, Color(1.0, 0.72, 0.30, 1.0), Vector2(88, 44))
 			spawn_sword_slash(true)
 			spawn_critical_hit()
+			play_micro_hit_stop(0.055, Vector2.RIGHT, Color(1.0, 0.94, 0.72, 0.26))
 		"gilded_rogue":
 			spawn_coin_burst()
 			spawn_dust_puff(false, false)
+			spawn_fire_chain(false, Color(1.0, 0.88, 0.38, 1.0))
+			spawn_shockwave(true, Color(1.0, 0.90, 0.42, 1.0), Vector2(80, 40))
 			spawn_sword_slash(true)
+			play_micro_hit_stop(0.05, Vector2.RIGHT, Color(1.0, 0.96, 0.70, 0.24))
 		"stormcaller":
 			spawn_lightning_strike(true)
 			spawn_pixel_projectile(false, Color("#7CE0FF"))
+			spawn_shockwave(true, Color(0.62, 0.94, 1.0, 1.0), Vector2(88, 44))
 			spawn_critical_hit()
+			play_micro_hit_stop(0.05, Vector2.RIGHT, Color(0.75, 0.96, 1.0, 0.26))
 		"paladin":
 			spawn_healing_aura()
 			spawn_shield_aura()
+			spawn_fire_chain(false, Color(1.0, 0.95, 0.62, 1.0))
+			spawn_shockwave(true, Color(1.0, 0.92, 0.55, 1.0), Vector2(84, 42))
+			play_micro_hit_stop(0.05, Vector2.RIGHT, Color(1.0, 0.98, 0.78, 0.24))
 		"warlock":
 			spawn_curse_vfx(true, Color("#D882FF"))
+			spawn_fire_chain(false, Color(0.86, 0.45, 1.0, 1.0))
+			spawn_shockwave(true, Color(0.82, 0.48, 1.0, 1.0), Vector2(84, 42))
 			spawn_pixel_projectile(false, Color("#C278FF"))
 			spawn_critical_hit()
+			play_micro_hit_stop(0.055, Vector2.RIGHT, Color(0.92, 0.70, 1.0, 0.24))
 		_:
+			spawn_fire_chain(false, Color.WHITE)
+			spawn_shockwave(true, Color(1.0, 0.84, 0.42, 1.0), Vector2(80, 40))
 			spawn_sword_slash(true)
+			play_micro_hit_stop(0.05, Vector2.RIGHT)
 
 
 func set_arena_mood(
@@ -1184,9 +1287,12 @@ func play_exchange_feedback(
 				if is_crit:
 					HapticsHelper.heavy()
 					spawn_critical_hit()
+					spawn_shockwave(true, Color(1.0, 0.88, 0.40, 1.0), Vector2(76, 38))
+					play_micro_hit_stop(0.055, Vector2.RIGHT, Color(1.0, 1.0, 1.0, 0.28))
 					play_screen_shake(5.0, _dur(0.20))
 				elif player_report.damage_to_enemy >= 18 or is_high_power_lightning:
 					HapticsHelper.hit()
+					play_micro_hit_stop(0.045, Vector2.RIGHT, Color(0.95, 0.98, 1.0, 0.22))
 					play_screen_shake(3.0, _dur(0.14))
 				else:
 					HapticsHelper.hit()
@@ -1331,29 +1437,49 @@ func _queue_enemy_attack_animation(has_player_hit: bool) -> void:
 			# Agile twin-jab double-hop
 			last_enemy_attack_style = &"agile_twin_jab"
 			var tint := Color(0.70, 1.35, 0.72, 1.0) if active_enemy_behavior_id == &"venom_scorpion" else Color(1.25, 0.95, 0.75, 1.0)
+			var slash_col := Color(0.55, 1.0, 0.58, 1.0) if active_enemy_behavior_id == &"venom_scorpion" else Color(1.0, 0.84, 0.52, 1.0)
+			_feedback_tween.tween_callback(func() -> void: spawn_dust_puff(true, true))
 			_feedback_tween.tween_property(enemy_sprite, "position", Vector2(-14.0, -3.0), _dur(0.05))
 			_feedback_tween.parallel().tween_property(enemy_sprite, "modulate", tint, _dur(0.05))
 			_feedback_tween.tween_property(enemy_sprite, "position", Vector2(-5.0, 0.0), _dur(0.04))
+			_feedback_tween.tween_callback(func() -> void: spawn_enemy_slash(slash_col, false))
 			_feedback_tween.tween_property(enemy_sprite, "position", Vector2(-20.0, -2.0), _dur(0.05))
 		&"ash_cultist", &"hexweaver_archon":
 			# Floating arcane caster blast
 			last_enemy_attack_style = &"caster_spell_surge"
 			var c_tint := Color(1.4, 0.82, 0.48, 1.0) if active_enemy_behavior_id == &"ash_cultist" else Color(0.88, 0.75, 1.45, 1.0)
+			var orb_col := Color("#FF8C38") if active_enemy_behavior_id == &"ash_cultist" else Color("#C478FF")
 			_feedback_tween.tween_property(enemy_sprite, "position", Vector2(0.0, -8.0), _dur(0.07))
 			_feedback_tween.parallel().tween_property(enemy_sprite, "modulate", c_tint, _dur(0.07))
+			_feedback_tween.tween_callback(func() -> void:
+				spawn_pixel_projectile(true, orb_col)
+				spawn_curse_vfx(false, orb_col)
+			)
 			_feedback_tween.tween_property(enemy_sprite, "position", Vector2(-10.0, -4.0), _dur(0.06))
 		&"crypt_boneguard":
 			# Armored shield-stomp slam
 			last_enemy_attack_style = &"shield_stomp"
 			_feedback_tween.tween_property(enemy_sprite, "position", Vector2(4.0, -5.0), _dur(0.06))
+			_feedback_tween.tween_callback(func() -> void:
+				spawn_dust_puff(true, true)
+				spawn_enemy_slash(Color(0.86, 0.92, 1.0, 1.0), true)
+				spawn_shockwave(false, Color(0.82, 0.90, 1.0, 1.0), Vector2(72, 36))
+			)
 			_feedback_tween.tween_property(enemy_sprite, "position", Vector2(-16.0, 0.0), _dur(0.07)) \
 				.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		&"skullvault_warden", &"gilded_automaton", &"boss_warden", &"boss_automaton", &"boss_croupier":
-			# Boss intimidation swell + crimson/gold/emerald heavy slam
+			# Boss intimidation swell + crimson/gold/emerald heavy slam + fiery chain & shockwave
 			last_enemy_attack_style = &"boss_heavy_slam"
 			var b_tint := Color(0.68, 1.45, 0.95, 1.0) if active_enemy_behavior_id == &"boss_croupier" else (Color(1.45, 0.65, 0.65, 1.0) if (active_enemy_behavior_id == &"skullvault_warden" or active_enemy_behavior_id == &"boss_warden") else Color(1.45, 1.25, 0.60, 1.0))
+			var vfx_col := Color(0.45, 1.0, 0.72, 1.0) if active_enemy_behavior_id == &"boss_croupier" else (Color(1.0, 0.36, 0.36, 1.0) if (active_enemy_behavior_id == &"skullvault_warden" or active_enemy_behavior_id == &"boss_warden") else Color(1.0, 0.84, 0.36, 1.0))
 			_feedback_tween.tween_property(enemy_sprite, "scale", Vector2(1.14, 1.14), _dur(0.07))
 			_feedback_tween.parallel().tween_property(enemy_sprite, "modulate", b_tint, _dur(0.07))
+			_feedback_tween.tween_callback(func() -> void:
+				spawn_dust_puff(true, true)
+				spawn_fire_chain(true, vfx_col)
+				spawn_enemy_slash(vfx_col, true)
+				spawn_shockwave(false, vfx_col, Vector2(88, 44))
+			)
 			_feedback_tween.tween_property(enemy_sprite, "position", Vector2(-22.0, 0.0), _dur(0.08)) \
 				.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		_:
@@ -1361,19 +1487,34 @@ func _queue_enemy_attack_animation(has_player_hit: bool) -> void:
 			last_enemy_attack_style = &"melee_raider_lunge"
 			_feedback_tween.tween_property(enemy_sprite, "position", Vector2(6.0, 0.0), _dur(0.05))
 			_feedback_tween.parallel().tween_property(enemy_sprite, "rotation_degrees", 8.0, _dur(0.05))
+			_feedback_tween.tween_callback(func() -> void:
+				spawn_dust_puff(true, true)
+				spawn_enemy_slash(Color(1.0, 0.56, 0.44, 1.0), false)
+			)
 			_feedback_tween.tween_property(enemy_sprite, "position", Vector2(-16.0, 0.0), _dur(0.08)) \
 				.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 			_feedback_tween.parallel().tween_property(enemy_sprite, "rotation_degrees", -8.0, _dur(0.08))
 
 	if has_player_hit:
-		var shake_amt := 4.0 if last_enemy_attack_style == &"boss_heavy_slam" else 2.5
+		var is_boss_slam := last_enemy_attack_style == &"boss_heavy_slam"
+		var is_heavy_stomp := last_enemy_attack_style == &"shield_stomp"
+		var shake_amt := 4.5 if is_boss_slam else (3.2 if is_heavy_stomp else 2.5)
 		_feedback_tween.tween_callback(func() -> void:
+			spawn_dust_puff(false, false)
 			if player_animator != null:
 				player_animator.play_hit_flash(Color(1.0, 0.35, 0.35, 1.0), _dur(0.12))
 				player_animator.play_recoil(-1.0, _dur(0.12))
 			player_sprite.modulate = Color(1.0, 0.52, 0.52, 1.0)
+			if is_boss_slam:
+				HapticsHelper.heavy()
+				play_micro_hit_stop(0.055, Vector2.LEFT, Color(1.0, 0.72, 0.72, 0.28))
+			elif is_heavy_stomp:
+				HapticsHelper.hit()
+				play_micro_hit_stop(0.042, Vector2.LEFT, Color(1.0, 0.85, 0.85, 0.20))
 			play_screen_shake(shake_amt, _dur(0.12))
 		)
+		if is_boss_slam:
+			_feedback_tween.tween_interval(_dur(0.05))
 		_feedback_tween.tween_property(player_sprite, "position", Vector2(-8.0, 0.0), _dur(0.06))
 		_feedback_tween.parallel().tween_property(enemy_sprite, "position", Vector2.ZERO, _dur(0.10))
 		_feedback_tween.parallel().tween_property(enemy_sprite, "rotation_degrees", 0.0, _dur(0.10))
@@ -1613,145 +1754,3 @@ class _OvalShadow extends Control:
 		draw_rect(Rect2(cx - sw * 0.5 + 4.0, cy - 3.0, maxf(8.0, sw - 8.0), 6.0), col_outer, true)
 		draw_rect(Rect2(cx - sw * 0.5, cy - 1.0, sw, 2.0), col_outer, true)
 		draw_rect(Rect2(cx - sw * 0.5 + 6.0, cy - 1.0, maxf(6.0, sw - 12.0), 2.0), col_inner, true)
-
-
-class _ArenaTorchLayer extends Control:
-	var _floor_num: int = 1
-	var _frame: int = 0
-	var _accum: float = 0.0
-
-	func set_biome_floor(floor_num: int) -> void:
-		_floor_num = maxi(1, floor_num)
-		queue_redraw()
-
-	func _process(delta: float) -> void:
-		if UIMotion.reduced_motion or not is_visible_in_tree():
-			return
-		_accum += delta
-		if _accum >= 0.40:
-			_accum = 0.0
-			_frame = 1 - _frame
-			queue_redraw()
-
-	func _draw() -> void:
-		if size.x < 120.0 or size.y < 60.0:
-			return
-		# Floor 1 is an outdoor desert town; only draw wall torches on indoor dungeon floors (Floor 2+)
-		var idx := (_floor_num - 1) % 5
-		if idx == 0:
-			return
-		var flame_col := Color("#F2A842")
-		var tip_col := Color("#FFF4B8")
-		if idx == 1:
-			flame_col = Color("#9E56E0")
-			tip_col = Color("#E0B8FF")
-		elif idx == 2:
-			flame_col = Color("#58C4DD")
-			tip_col = Color("#D6F6FF")
-		elif idx == 4:
-			flame_col = Color("#D868FF")
-			tip_col = Color("#FFD98A")
-
-		var y_base := floorf(size.y * 0.28)
-		for tx in [7.0, size.x - 11.0]:
-			# Iron sconce bracket tucked cleanly against outer wall edge
-			draw_rect(Rect2(Vector2(tx, y_base), Vector2(4, 8)), Color("#30263C"), true)
-			draw_rect(Rect2(Vector2(tx - 1.0, y_base - 2.0), Vector2(6, 2)), Color("#726680"), true)
-			# 2-frame flickering pixel flame + stepped pixel glow (zero vector circles)
-			var f_h := 5.0 if (_frame == 0 or UIMotion.reduced_motion) else 7.0
-			var glow_col := Color(flame_col.r, flame_col.g, flame_col.b, 0.14)
-			var g_r := 8.0 if _frame == 0 else 10.0
-			draw_rect(Rect2(Vector2(tx + 2.0 - g_r, y_base - 4.0 - g_r * 0.6), Vector2(g_r * 2.0, g_r * 1.2)), glow_col, true)
-			draw_rect(Rect2(Vector2(tx + 2.0 - g_r * 0.6, y_base - 4.0 - g_r), Vector2(g_r * 1.2, g_r * 2.0)), glow_col, true)
-			draw_rect(Rect2(Vector2(tx, y_base - f_h - 1.0), Vector2(4, f_h)), flame_col, true)
-			draw_rect(Rect2(Vector2(tx + 1.0, y_base - f_h + 1.0), Vector2(2, maxf(2.0, f_h - 3.0))), tip_col, true)
-
-
-class _ArenaAtmosphereLayer extends Control:
-	var _floor_num: int = 1
-	var _is_fever: bool = false
-	var _is_low_hp: bool = false
-	var _player_statuses: Dictionary = {}
-	var _enemy_statuses: Dictionary = {}
-	var _t: float = 0.0
-
-	func set_biome_floor(floor_num: int) -> void:
-		_floor_num = maxi(1, floor_num)
-		queue_redraw()
-
-	func set_mood(is_fever: bool, is_low_hp: bool, p_st: Dictionary, e_st: Dictionary) -> void:
-		_is_fever = is_fever
-		_is_low_hp = is_low_hp
-		_player_statuses = p_st.duplicate()
-		_enemy_statuses = e_st.duplicate()
-		queue_redraw()
-
-	func _process(delta: float) -> void:
-		if UIMotion.reduced_motion or not is_visible_in_tree():
-			return
-		_t += delta
-		queue_redraw()
-
-	func _draw() -> void:
-		if size.x < 120.0 or size.y < 60.0:
-			return
-		var idx := (_floor_num - 1) % 5
-		# 1. Biome-specific 2x2 pixel weather motes
-		var mote_col := Color(0.95, 0.80, 0.52, 0.42) # F1 warm sand
-		if idx == 1:
-			mote_col = Color(0.72, 0.78, 0.90, 0.40) # F2 crypt ash
-		elif idx == 2:
-			mote_col = Color(0.98, 0.84, 0.36, 0.50) # F3 gold dust
-		elif idx >= 3:
-			mote_col = Color(0.78, 0.45, 0.98, 0.50) # F4-5 abyssal embers
-
-		if not UIMotion.reduced_motion:
-			for i in range(8):
-				var seed_x := float((i * 47 + 19) % int(maxf(32.0, size.x - 16.0))) + 8.0
-				var speed := 10.0 + float(i % 3) * 5.0
-				var px := seed_x + sin(_t * 1.4 + float(i)) * 6.0
-				var py := fposmod(float(i * 29) - _t * speed, size.y - 16.0) + 8.0
-				if idx == 0:
-					px = fposmod(seed_x + _t * speed * 1.3, size.x - 16.0) + 8.0
-					py = 24.0 + float((i * 19) % int(maxf(32.0, size.y - 36.0)))
-				draw_rect(Rect2(floorf(px), floorf(py), 2.0, 2.0), mote_col, true)
-
-		# 2. Fever Overdrive golden border sparks
-		if _is_fever:
-			var f_alpha := 0.22 + 0.12 * sin(_t * 6.0)
-			draw_rect(Rect2(Vector2.ZERO, size), Color(1.0, 0.82, 0.24, f_alpha), false, 3.0)
-			if not UIMotion.reduced_motion:
-				for i in range(6):
-					var fx := 10.0 if i % 2 == 0 else size.x - 12.0
-					var fy := fposmod(float(i * 31) - _t * 28.0, size.y - 12.0) + 6.0
-					draw_rect(Rect2(floorf(fx), floorf(fy), 3.0, 3.0), Color("#FFE278"), true)
-
-		# 3. Low-HP subtle crimson vignette pulse
-		if _is_low_hp:
-			var hp_a := 0.26 + 0.16 * absf(sin(_t * 4.5))
-			draw_rect(Rect2(Vector2(1, 1), size - Vector2(2, 2)), Color(0.88, 0.18, 0.24, hp_a), false, 3.0)
-
-		# 4. Persistent looping status aura sparks around Hero (left) & Enemy (right)
-		_draw_status_sparks(_player_statuses, Vector2(size.x * 0.24, size.y * 0.72))
-		_draw_status_sparks(_enemy_statuses, Vector2(size.x * 0.76, size.y * 0.72))
-
-	func _draw_status_sparks(statuses: Dictionary, center: Vector2) -> void:
-		if statuses.is_empty():
-			return
-		var col := Color("#7CE078")
-		if statuses.has(&"poison"):
-			col = Color("#58D868")
-		elif statuses.has(&"bleed"):
-			col = Color("#E84A5F")
-		elif statuses.has(&"burn"):
-			col = Color("#FF8833")
-		elif statuses.has(&"hex") or statuses.has(&"weakened"):
-			col = Color("#C278FF")
-		elif statuses.has(&"vulnerable"):
-			col = Color("#F5B942")
-		elif statuses.has(&"regen"):
-			col = Color("#9BE3A8")
-		for k in range(3):
-			var ox := -14.0 + float(k) * 14.0
-			var oy := -6.0 - fposmod(_t * 16.0 + float(k * 9), 22.0)
-			draw_rect(Rect2(floorf(center.x + ox), floorf(center.y + oy), 3.0, 3.0), col, true)

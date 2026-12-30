@@ -48,13 +48,18 @@ var _showing_stats_tab: bool = false
 var _active_category_filter: int = -1
 var _filter_buttons: Dictionary = {}
 var _filtered_bag_indices: Array[int] = []
+var _bag_tab_button: Button = null
+var _bag_tray_panel: PanelContainer = null
 
 
 func _ready() -> void:
 	ModalBackdrop.attach(self, "res://assets/sprites/environment/vault_arena_bg.png", 0.70)
+	_setup_pack_ribbon_and_tabs()
 	_apply_styles()
 	if card_panel != null:
-		card_panel.custom_minimum_size = Vector2(336, 520)
+		card_panel.custom_minimum_size = Vector2(336, 540)
+		card_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		card_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		card_panel.clip_contents = true
 	if title_label != null:
 		title_label.clip_text = true
@@ -67,14 +72,27 @@ func _ready() -> void:
 			wrap_lbl.custom_minimum_size.x = 0.0
 	# Place detail card directly under the equipped row (avoids empty gap at bottom).
 	if tooltip_panel != null and equipped_row != null and tooltip_panel.get_parent() == equipped_row.get_parent():
-		tooltip_panel.custom_minimum_size = Vector2(0, 88)
+		tooltip_panel.custom_minimum_size = Vector2(0, 82)
 		tooltip_panel.clip_contents = true
 		tooltip_panel.get_parent().move_child(tooltip_panel, equipped_row.get_index() + 1)
 	UIDesignSystem.configure_touch_scroll(bag_scroll)
 	if bag_scroll != null:
 		bag_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		if bag_scroll.get_parent() != null and _bag_tray_panel == null:
+			var b_parent := bag_scroll.get_parent()
+			var b_idx := bag_scroll.get_index()
+			b_parent.remove_child(bag_scroll)
+			_bag_tray_panel = PanelContainer.new()
+			_bag_tray_panel.name = "PackGridTray"
+			_bag_tray_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			_bag_tray_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			UIDesignSystem.style_grimoire_page(_bag_tray_panel, 8, 8)
+			_bag_tray_panel.add_child(bag_scroll)
+			b_parent.add_child(_bag_tray_panel)
+			b_parent.move_child(_bag_tray_panel, b_idx)
 	if empty_bag_label != null:
-		empty_bag_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		empty_bag_label.size_flags_vertical = Control.SIZE_SHRINK_END
+		empty_bag_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if stats_scroll != null:
 		stats_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		UIDesignSystem.configure_touch_scroll(stats_scroll)
@@ -86,15 +104,70 @@ func _ready() -> void:
 			spad.add_theme_constant_override("margin_right", 14)
 			spad.add_child(stats_vbox)
 			stats_scroll.add_child(spad)
+	bag_grid.columns = 4
+	bag_grid.add_theme_constant_override("h_separation", 6)
+	bag_grid.add_theme_constant_override("v_separation", 6)
 	bag_grid.mouse_filter = Control.MOUSE_FILTER_PASS
 	_setup_equip_buttons()
 	_setup_filter_buttons()
+	if _bag_tab_button != null:
+		_bag_tab_button.pressed.connect(_on_bag_tab_pressed)
 	if toggle_stats_button != null:
+		toggle_stats_button.tooltip_text = ""
 		toggle_stats_button.pressed.connect(_on_toggle_stats_pressed)
+	toggle_relics_button.tooltip_text = ""
 	toggle_relics_button.pressed.connect(_on_toggle_relics_pressed)
 	primary_button.pressed.connect(_on_primary_pressed)
 	secondary_button.pressed.connect(_on_secondary_pressed)
 	close_button.pressed.connect(close_modal)
+
+
+func _setup_pack_ribbon_and_tabs() -> void:
+	if title_label == null or toggle_relics_button == null:
+		return
+	var header_row := title_label.get_parent() as HBoxContainer
+	if header_row == null or header_row.get_parent() == null:
+		return
+	var card_vbox := header_row.get_parent()
+
+	# Row 1: Full-width centered Crimson Ribbon ("Adventurer's Pack")
+	header_row.remove_child(title_label)
+	card_vbox.add_child(title_label)
+	card_vbox.move_child(title_label, 0)
+
+	# Row 2: Fixed 3-Tab Bar (Bag | Stats | Relics) — never jumps positions!
+	header_row.name = "PackTabsRow"
+	header_row.add_theme_constant_override("separation", 4)
+	if bag_count_label != null:
+		bag_count_label.visible = false
+
+	_bag_tab_button = Button.new()
+	_bag_tab_button.name = "BagTabButton"
+	_bag_tab_button.custom_minimum_size = Vector2(44, 44)
+	_bag_tab_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_bag_tab_button.clip_text = true
+	_bag_tab_button.text = "Bag 0/12"
+	UIDesignSystem.apply_number_font(_bag_tab_button, 10)
+	UIDesignSystem.attach_press_feedback(_bag_tab_button)
+	header_row.add_child(_bag_tab_button)
+	header_row.move_child(_bag_tab_button, 0)
+
+	for tb in [toggle_stats_button, toggle_relics_button]:
+		if tb != null:
+			tb.custom_minimum_size = Vector2(44, 44)
+			tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			tb.clip_text = true
+			UIDesignSystem.apply_number_font(tb, 10)
+
+
+func _on_bag_tab_pressed() -> void:
+	_showing_stats_tab = false
+	_showing_relics_tab = false
+	_sel_source = SelectionSource.EQUIPPED
+	_sel_index = 0
+	refresh_view()
+	if _bag_tab_button != null:
+		_bag_tab_button.grab_focus()
 
 
 func _setup_filter_buttons() -> void:
@@ -141,20 +214,30 @@ func set_category_filter(category_id: int) -> void:
 
 func _apply_styles() -> void:
 	UIDesignSystem.style_cabinet_panel(card_panel, 10, 8)
-	UIDesignSystem.style_recessed_box(tooltip_panel, UIPalette.BORDER_IRON_DARK, 8, 6)
+	if title_label != null:
+		title_label.custom_minimum_size = Vector2(0, 32)
+		title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		title_label.add_theme_color_override("font_color", Color("#FFF4D2"))
+		title_label.add_theme_color_override("font_outline_color", Color("#3A0A12"))
+		title_label.add_theme_constant_override("outline_size", 3)
+		title_label.add_theme_stylebox_override("normal", UIDesignSystem.make_crimson_ribbon_box(20, 2))
+	UIDesignSystem.style_recessed_box(tooltip_panel, UIPalette.BORDER_IRON_DARK, 12, 6)
 	bag_count_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	UIDesignSystem.apply_number_font(bag_count_label, 11)
 	tooltip_stats_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	UIDesignSystem.apply_number_font(tooltip_stats_label, 11)
 	tooltip_desc_label.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
+	if _bag_tab_button != null:
+		UIDesignSystem.style_button(_bag_tab_button, &"primary")
 	if toggle_stats_button != null:
 		UIDesignSystem.style_button(toggle_stats_button, &"stone")
 	UIDesignSystem.apply_number_font(toggle_relics_button, 10)
-	UIDesignSystem.style_button(toggle_relics_button, &"selected")
+	UIDesignSystem.style_button(toggle_relics_button, &"stone")
 	UIDesignSystem.style_button(primary_button, &"primary")
 	UIDesignSystem.style_button(secondary_button, &"amber")
 	UIDesignSystem.style_button(close_button, &"danger")
-	for btn in [toggle_stats_button, toggle_relics_button, primary_button, secondary_button, close_button]:
+	for btn in [_bag_tab_button, toggle_stats_button, toggle_relics_button, primary_button, secondary_button, close_button]:
 		if btn != null:
 			UIDesignSystem.attach_press_feedback(btn)
 
@@ -304,12 +387,57 @@ func select_relic_item(rel_idx: int) -> void:
 	_update_selection_visuals_and_tooltip()
 
 
+func _make_empty_bag_socket() -> PanelContainer:
+	var sock := PanelContainer.new()
+	sock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sock.custom_minimum_size = Vector2(62, 50)
+	sock.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sock.add_theme_stylebox_override("panel", UIDesignSystem.make_9slice_box("res://assets/sprites/ui/frames/socket_stone_empty.png", 8.0, 4, 4))
+	var dot := Label.new()
+	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	dot.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	dot.add_theme_font_size_override("font_size", 10)
+	dot.add_theme_color_override("font_color", Color("#4B4058"))
+	dot.text = "·"
+	sock.add_child(dot)
+	return sock
+
+
+func _make_locked_relic_pedestal(rel: RelicData) -> PanelContainer:
+	var sock := PanelContainer.new()
+	sock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sock.custom_minimum_size = Vector2(62, 50)
+	sock.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sock.add_theme_stylebox_override("panel", UIDesignSystem.make_9slice_box("res://assets/sprites/ui/frames/socket_stone_empty.png", 8.0, 6, 6))
+	var ic := TextureRect.new()
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ic.texture = rel.icon if (rel != null and rel.icon != null) else UIDesignSystem.get_ui_icon(&"prism")
+	ic.modulate = Color(0.10, 0.09, 0.14, 0.85)
+	sock.add_child(ic)
+	return sock
+
+
 func refresh_view() -> void:
 	if _inventory == null or _equip_buttons.is_empty():
 		return
 
 	var relic_count := _relic_manager.collected_relics.size() if _relic_manager != null else 0
+	var total_relics := _relic_manager.catalog.get_all_relics().size() if (_relic_manager != null and _relic_manager.catalog != null) else 16
 	bag_count_label.text = "Bag %d/%d" % [_inventory.backpack.size(), _inventory.max_backpack_size]
+
+	# Keep the 3 fixed spatial tabs synced on every view
+	if _bag_tab_button != null:
+		_bag_tab_button.text = "Bag %d/%d" % [_inventory.backpack.size(), _inventory.max_backpack_size]
+		UIDesignSystem.style_button(_bag_tab_button, &"primary" if (not _showing_stats_tab and not _showing_relics_tab) else &"stone")
+	if toggle_stats_button != null:
+		toggle_stats_button.text = "Stats"
+		UIDesignSystem.style_button(toggle_stats_button, &"primary" if _showing_stats_tab else &"stone")
+	toggle_relics_button.text = "Relics %d/%d" % [relic_count, total_relics]
+	UIDesignSystem.style_button(toggle_relics_button, &"primary" if _showing_relics_tab else &"stone")
 
 	for child in bag_grid.get_children():
 		bag_grid.remove_child(child)
@@ -318,11 +446,6 @@ func refresh_view() -> void:
 
 	if _showing_stats_tab:
 		title_label.text = "Hero Stats"
-		if toggle_stats_button != null:
-			toggle_stats_button.text = "Bag"
-			UIDesignSystem.style_button(toggle_stats_button, &"amber")
-		toggle_relics_button.text = "Relics (%d)" % relic_count
-		UIDesignSystem.style_button(toggle_relics_button, &"stone")
 		equip_section_label.visible = false
 		equipped_row.visible = false
 		bag_section_label.visible = false
@@ -330,6 +453,8 @@ func refresh_view() -> void:
 			filter_row.visible = false
 		empty_bag_label.visible = false
 		bag_scroll.visible = false
+		if _bag_tray_panel != null:
+			_bag_tray_panel.visible = false
 		tooltip_panel.visible = false
 		primary_button.visible = false
 		secondary_button.visible = false
@@ -340,34 +465,31 @@ func refresh_view() -> void:
 
 	if stats_scroll != null:
 		stats_scroll.visible = false
+	if _bag_tray_panel != null:
+		_bag_tray_panel.visible = true
 	bag_section_label.visible = true
 	tooltip_panel.visible = true
-	if toggle_stats_button != null:
-		toggle_stats_button.text = "Stats"
-		UIDesignSystem.style_button(toggle_stats_button, &"stone")
-	UIDesignSystem.style_button(toggle_relics_button, &"amber" if _showing_relics_tab else &"selected")
 
 	if _showing_relics_tab:
-		var total_relics := _relic_manager.catalog.get_all_relics().size() if _relic_manager != null else 12
-		title_label.text = "Relics (%d/%d)" % [relic_count, total_relics]
-		toggle_relics_button.text = "Bag"
+		title_label.text = "Relic Vault (%d/%d)" % [relic_count, total_relics]
 		equip_section_label.visible = false
 		equipped_row.visible = false
 		if filter_row != null:
 			filter_row.visible = false
 		bag_section_label.text = "Bound Artifacts (%d/%d):" % [relic_count, total_relics]
 
-		var has_relics := relic_count > 0
-		empty_bag_label.visible = not has_relics
-		empty_bag_label.text = "No relics bound yet. Defeat Elites, Bosses, or visit Relic Shrines."
-		bag_scroll.visible = has_relics
+		empty_bag_label.visible = false
+		bag_scroll.visible = true
 
+		var owned_ids: Dictionary = {}
 		if _relic_manager != null:
 			for r_idx in range(_relic_manager.collected_relics.size()):
 				var rel := _relic_manager.collected_relics[r_idx]
+				owned_ids[rel.relic_id] = true
 				var btn := Button.new()
 				btn.name = "RelicBtn%d" % r_idx
-				btn.custom_minimum_size = Vector2(68, 46)
+				btn.custom_minimum_size = Vector2(62, 50)
+				btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				btn.focus_mode = Control.FOCUS_ALL
 				btn.mouse_filter = Control.MOUSE_FILTER_PASS
 				btn.icon = rel.icon
@@ -378,6 +500,11 @@ func refresh_view() -> void:
 				btn.pressed.connect(func() -> void: select_relic_item(r_idx))
 				bag_grid.add_child(btn)
 				_bag_buttons.append(btn)
+			# Fill remaining pedestals with shadowed ??? silhouettes (eliminates empty brick void!)
+			if _relic_manager.catalog != null:
+				for all_rel in _relic_manager.catalog.get_all_relics():
+					if not owned_ids.has(all_rel.relic_id):
+						bag_grid.add_child(_make_locked_relic_pedestal(all_rel))
 
 		_sel_source = SelectionSource.RELIC
 		if _sel_index >= relic_count:
@@ -385,16 +512,15 @@ func refresh_view() -> void:
 		_update_selection_visuals_and_tooltip()
 		return
 
-	title_label.text = "Loadout & Bag"
-	toggle_relics_button.text = "Relics (%d)" % relic_count
+	title_label.text = "Adventurer's Pack"
 	equip_section_label.visible = true
 	equipped_row.visible = true
 	if filter_row != null:
 		filter_row.visible = true
 		for fid in _filter_buttons.keys():
 			UIDesignSystem.style_button(_filter_buttons[fid], &"selected" if fid == _active_category_filter else &"stone")
-	bag_section_label.text = "Backpack Items:"
-	empty_bag_label.text = "No matching items in backpack." if _active_category_filter != -1 else "Backpack is empty. Win battles or open chests to collect gear."
+	bag_section_label.text = "Backpack Slots (%d/%d):" % [_inventory.backpack.size(), _inventory.max_backpack_size]
+	empty_bag_label.text = "No matching items in backpack." if _active_category_filter != -1 else "Win battles or open chests to fill your backpack."
 
 	var short_tags := ["W", "A", "R1", "R2", "C"]
 	for idx in range(_equip_buttons.size()):
@@ -418,7 +544,8 @@ func refresh_view() -> void:
 		_filtered_bag_indices.append(b_idx)
 		var btn := Button.new()
 		btn.name = "BagItemBtn%d" % b_idx
-		btn.custom_minimum_size = Vector2(68, 46)
+		btn.custom_minimum_size = Vector2(62, 50)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.focus_mode = Control.FOCUS_ALL
 		btn.mouse_filter = Control.MOUSE_FILTER_PASS
 		btn.icon = item.icon
@@ -430,9 +557,14 @@ func refresh_view() -> void:
 		bag_grid.add_child(btn)
 		_bag_buttons.append(btn)
 
-	var has_bag_items := not _filtered_bag_indices.is_empty()
-	empty_bag_label.visible = not has_bag_items
-	bag_scroll.visible = has_bag_items
+	# Pad with carved empty backpack sockets so the pack ALWAYS looks like a 12-slot RPG inventory!
+	var target_slots := _inventory.max_backpack_size if _active_category_filter == -1 else maxi(8, _filtered_bag_indices.size())
+	var empty_needed := maxi(0, target_slots - _filtered_bag_indices.size())
+	for _s in range(empty_needed):
+		bag_grid.add_child(_make_empty_bag_socket())
+
+	empty_bag_label.visible = false
+	bag_scroll.visible = true
 
 	if _sel_source == SelectionSource.BACKPACK:
 		if _inventory.backpack.is_empty():
@@ -605,7 +737,8 @@ func _style_slot_button(btn: Button, item: ItemData, is_selected: bool) -> void:
 		var box := UIDesignSystem.make_active_gold_socket_box(4, 4)
 		btn.add_theme_stylebox_override("normal", box)
 		btn.add_theme_stylebox_override("hover", box)
-		btn.add_theme_color_override("font_color", Color("#1C1018"))
+		btn.add_theme_color_override("font_color", Color("#FFF4D2"))
+		btn.add_theme_color_override("font_focus_color", Color("#FFF4D2"))
 	elif item != null:
 		var border := item.get_rarity_color() if item.rarity > ItemData.Rarity.COMMON else UIPalette.BORDER_IRON_DARK
 		var tint := border.lerp(Color.WHITE, 0.50) if border != UIPalette.BORDER_IRON_DARK else Color.WHITE
@@ -700,6 +833,10 @@ func _rebuild_stats_panel() -> void:
 	bhbox.add_theme_constant_override("separation", 8)
 	banner.add_child(bhbox)
 
+	var portrait_frame := PanelContainer.new()
+	portrait_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	portrait_frame.custom_minimum_size = Vector2(44, 44)
+	portrait_frame.add_theme_stylebox_override("panel", UIDesignSystem.make_active_gold_socket_box(4, 4))
 	var portrait := TextureRect.new()
 	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	portrait.custom_minimum_size = Vector2(36, 36)
@@ -712,7 +849,8 @@ func _rebuild_stats_panel() -> void:
 		atlas.atlas = sheet
 		atlas.region = Rect2(0, 0, sheet.get_width() / 4.0, sheet.get_height())
 		portrait.texture = atlas
-	bhbox.add_child(portrait)
+	portrait_frame.add_child(portrait)
+	bhbox.add_child(portrait_frame)
 
 	var binfo := VBoxContainer.new()
 	binfo.mouse_filter = Control.MOUSE_FILTER_IGNORE

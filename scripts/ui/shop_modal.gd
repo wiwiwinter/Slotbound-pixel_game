@@ -34,6 +34,9 @@ var mode: ShopMode = ShopMode.BUY
 var selected_index: int = 0
 var _entry_buttons: Array[Button] = []
 var _stock_grid: GridContainer = null
+var _storefront_banner: PanelContainer = null
+var _broker_bark_label: Label = null
+var _favor_label: Label = null
 var _last_action_note: String = "Visited the Wandering Broker."
 
 
@@ -64,20 +67,27 @@ func _ready() -> void:
 func _apply_styles() -> void:
 	# Carved warm dark-oak & riveted antique-brass merchant frame (matches UI Art Direction Sheet 1 Right)
 	UIDesignSystem.style_cabinet_panel(card_panel, 10, 8)
-	UIDesignSystem.style_recessed_box(tooltip_panel, UIPalette.BORDER_IRON_DARK, 8, 5)
+	if card_panel != null:
+		card_panel.custom_minimum_size = Vector2(336, 514)
+	_ensure_storefront_banner()
+	UIDesignSystem.style_recessed_box(tooltip_panel, UIPalette.BORDER_IRON_DARK, 10, 6)
+	if tooltip_panel != null:
+		tooltip_panel.custom_minimum_size = Vector2(0, 70)
 	# Painted royal crimson & gold forked ribbon banner behind WANDERING BROKER title
 	if title_label != null:
+		title_label.custom_minimum_size = Vector2(0, 32)
 		title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		title_label.add_theme_color_override("font_color", Color("#FFF4D2"))
 		title_label.add_theme_color_override("font_outline_color", Color("#3A0A12"))
 		title_label.add_theme_constant_override("outline_size", 3)
-		title_label.add_theme_stylebox_override("normal", UIDesignSystem.make_crimson_ribbon_box(26, 6))
+		title_label.add_theme_stylebox_override("normal", UIDesignSystem.make_crimson_ribbon_box(24, 2))
 	# Recessed dark-iron brass coin pill for Gold display
 	gold_label.add_theme_color_override("font_color", Color("#FFD966"))
 	UIDesignSystem.apply_number_font(gold_label, 11)
 	gold_label.add_theme_stylebox_override(
 		"normal",
-		UIDesignSystem.make_9slice_box("res://assets/sprites/ui/frames/panel_recessed_well.png", 12.0, 8, 4)
+		UIDesignSystem.make_9slice_box("res://assets/sprites/ui/frames/panel_recessed_well.png", 12.0, 12, 6)
 	)
 	discount_label.add_theme_color_override("font_color", Color("#9BE3A8"))
 	UIDesignSystem.apply_number_font(discount_label, 10)
@@ -88,8 +98,8 @@ func _apply_styles() -> void:
 	UIDesignSystem.apply_number_font(sell_tab_button, 10)
 	UIDesignSystem.apply_number_font(action_button, 10)
 	UIDesignSystem.apply_number_font(restock_button, 10)
-	UIDesignSystem.style_button(action_button, &"danger")
-	UIDesignSystem.style_button(restock_button, &"amber")
+	UIDesignSystem.style_button(action_button, &"primary")
+	UIDesignSystem.style_button(restock_button, &"stone")
 	UIDesignSystem.style_button(leave_button, &"danger")
 	for btn in [buy_tab_button, sell_tab_button, action_button, restock_button, leave_button]:
 		UIDesignSystem.attach_press_feedback(btn)
@@ -117,6 +127,7 @@ func open_shop(floor_num: int, shop_title: String = "Wandering Broker") -> void:
 	selected_index = 0
 	_last_action_note = "Visited %s." % shop_title
 	feedback_label.text = "Buy gear, relics, upgrades, or sell spare backpack items."
+	_set_broker_bark("\"Finest wares on Floor %d, traveler...\"" % maxi(1, floor_num))
 	visible = true
 	refresh_view()
 	UIMotion.pop_in(card_panel)
@@ -164,7 +175,7 @@ func refresh_view() -> void:
 
 
 func _style_mode_tab(btn: Button, is_active: bool) -> void:
-	UIDesignSystem.style_button(btn, &"selected" if is_active else &"stone")
+	UIDesignSystem.style_button(btn, &"primary" if is_active else &"stone")
 
 
 func _rebuild_entry_buttons() -> void:
@@ -190,8 +201,9 @@ func _rebuild_entry_buttons() -> void:
 			var entry: Dictionary = entries[idx]
 			var is_sold := bool(entry.get("sold", false))
 			var price := int(entry.get("price", 0))
+			var is_deal := bool(entry.get("is_featured_deal", false)) and not is_sold
 			var btn := Button.new()
-			btn.custom_minimum_size = Vector2(84, 70)
+			btn.custom_minimum_size = Vector2(84, 72)
 			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			btn.focus_mode = Control.FOCUS_ALL
 			btn.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -200,9 +212,31 @@ func _rebuild_entry_buttons() -> void:
 			btn.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 			btn.expand_icon = true
 			btn.icon = _resolve_shop_entry_icon(entry)
-			UIDesignSystem.apply_number_font(btn, 10)
-			btn.text = "SOLD" if is_sold else ("%dG" % price)
+			UIDesignSystem.apply_number_font(btn, 9)
+			var tag := _build_card_micro_tag(entry)
+			if is_sold:
+				btn.text = "SOLD"
+			elif is_deal:
+				btn.text = "%s\n%dG (-25%%)" % [tag, price]
+			else:
+				btn.text = "%s\n%dG" % [tag, price]
 			btn.clip_text = true
+			if is_deal:
+				var deal_badge := Label.new()
+				deal_badge.name = "DealBadge"
+				deal_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				deal_badge.position = Vector2(4.0, 2.0)
+				deal_badge.size = Vector2(36.0, 13.0)
+				deal_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				UIDesignSystem.apply_number_font(deal_badge, 8)
+				deal_badge.text = "HOT!"
+				deal_badge.add_theme_color_override("font_color", Color("#FFF4D2"))
+				var db_sb := StyleBoxFlat.new()
+				db_sb.bg_color = Color("#B82538")
+				db_sb.border_color = Color("#FFD966")
+				db_sb.set_border_width_all(1)
+				deal_badge.add_theme_stylebox_override("normal", db_sb)
+				btn.add_child(deal_badge)
 			var e_item := entry.get("item") as ItemData
 			var e_rel := entry.get("relic") as RelicData
 			if e_item != null:
@@ -294,18 +328,22 @@ func _refresh_selection_visuals() -> void:
 			var sel_box := UIDesignSystem.make_active_gold_socket_box(6, 5)
 			btn.add_theme_stylebox_override("normal", sel_box)
 			btn.add_theme_stylebox_override("hover", sel_box)
-			btn.add_theme_color_override("font_color", Color("#1C1018"))
-			btn.add_theme_color_override("font_focus_color", Color("#1C1018"))
+			btn.add_theme_color_override("font_color", Color("#FFF4D2"))
+			btn.add_theme_color_override("font_focus_color", Color("#FFF4D2"))
+			btn.add_theme_color_override("font_hover_color", Color("#FFF4D2"))
 		elif is_sold:
-			var sold_box := UIDesignSystem.make_9slice_box("res://assets/sprites/ui/frames/panel_recessed_well.png", 12.0, 6, 5)
+			var sold_box := UIDesignSystem.make_9slice_box("res://assets/sprites/ui/frames/panel_recessed_well.png", 12.0, 6, 5, Color(0.62, 0.58, 0.56, 0.85))
 			btn.add_theme_stylebox_override("normal", sold_box)
 			btn.add_theme_color_override("font_color", UIPalette.TEXT_MUTED)
 			btn.add_theme_color_override("font_focus_color", UIPalette.TEXT_MUTED)
 		else:
 			var rarity_border := UIPalette.BORDER_IRON_DARK
 			var font_col := Color("#FFE28A")
+			var gold := _player.gold if _player != null else 0
+			var cant_afford := false
 			if mode == ShopMode.BUY and _shop_manager != null and idx < _shop_manager.stock_entries.size():
 				var ent: Dictionary = _shop_manager.stock_entries[idx]
+				cant_afford = gold < int(ent.get("price", 0))
 				var it := ent.get("item") as ItemData
 				var rel := ent.get("relic") as RelicData
 				if it != null and it.rarity >= ItemData.Rarity.UNCOMMON:
@@ -319,9 +357,14 @@ func _refresh_selection_visuals() -> void:
 				if b_it != null and b_it.rarity >= ItemData.Rarity.UNCOMMON:
 					rarity_border = b_it.get_rarity_color()
 					font_col = b_it.get_rarity_color().lightened(0.25)
-			var tint := rarity_border.lerp(Color.WHITE, 0.55) if rarity_border != UIPalette.BORDER_IRON_DARK else Color.WHITE
-			btn.add_theme_stylebox_override("normal", UIDesignSystem.make_socket_box(6, 5, tint))
-			btn.add_theme_stylebox_override("hover", UIDesignSystem.make_socket_box(6, 5, Color(1.16, 1.12, 1.02, 1.0)))
+			if cant_afford:
+				font_col = Color("#F28B82")
+			# Dark-Oak Tavern Card textured with seamless dark oak planks
+			var tint := rarity_border.lerp(Color.WHITE, 0.68) if rarity_border != UIPalette.BORDER_IRON_DARK else Color.WHITE
+			var oak_norm := UIDesignSystem.make_9slice_box("res://assets/sprites/ui/frames/panel_cabinet_wood.png", 12.0, 6, 5, tint)
+			var oak_hov := UIDesignSystem.make_9slice_box("res://assets/sprites/ui/frames/panel_cabinet_wood.png", 12.0, 6, 5, Color(1.18, 1.12, 1.02, 1.0))
+			btn.add_theme_stylebox_override("normal", oak_norm)
+			btn.add_theme_stylebox_override("hover", oak_hov)
 			btn.add_theme_color_override("font_color", font_col)
 			btn.add_theme_color_override("font_focus_color", font_col)
 
@@ -329,8 +372,19 @@ func _refresh_selection_visuals() -> void:
 func _refresh_tooltip_and_actions() -> void:
 	var gold := _player.gold if _player != null else 0
 	var restock_cost := _shop_manager.get_restock_cost() if _shop_manager != null else 12
-	restock_button.text = "Restock (%dG)" % restock_cost
+	var is_free_restock := _shop_manager != null and _shop_manager.free_restock_ready
+	restock_button.visible = (mode == ShopMode.BUY)
+	restock_button.text = "FREE Restock!" if is_free_restock else ("Restock (%dG)" % restock_cost)
 	restock_button.disabled = gold < restock_cost
+	UIDesignSystem.style_button(restock_button, &"emerald" if is_free_restock else &"stone")
+	if _favor_label != null and _shop_manager != null:
+		if _shop_manager.free_restock_ready:
+			_favor_label.text = "★ BROKER'S FAVOR: FREE RESTOCK READY! ★"
+			_favor_label.add_theme_color_override("font_color", Color("#6AE88A"))
+		else:
+			var pips := "◆ ◇" if _shop_manager.visit_buys >= 1 else "◇ ◇"
+			_favor_label.text = "Favor %s  •  Buy %d more for FREE Restock" % [pips, maxi(1, 2 - _shop_manager.visit_buys)]
+			_favor_label.add_theme_color_override("font_color", Color("#FFD966"))
 
 	if mode == ShopMode.BUY:
 		if _shop_manager == null or selected_index < 0 or selected_index >= _shop_manager.stock_entries.size():
@@ -425,9 +479,11 @@ func _on_action_pressed() -> void:
 	if bool(res.get("ok", false)):
 		_last_action_note = msg
 		feedback_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+		_set_broker_bark("\"A shrewd bargain!\" " if mode == ShopMode.BUY else "\"I'll take that off your hands.\"")
 		transaction_completed.emit(msg)
 	else:
 		feedback_label.add_theme_color_override("font_color", UIPalette.TEXT_HP)
+		_set_broker_bark("\"Coin talks, traveler...\"")
 	refresh_view()
 
 
@@ -440,9 +496,106 @@ func _on_restock_pressed() -> void:
 	if bool(res.get("ok", false)):
 		_last_action_note = msg
 		feedback_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+		_set_broker_bark("\"Fresh crates just arrived!\"")
 		mode = ShopMode.BUY
 		selected_index = 0
 		transaction_completed.emit(msg)
 	else:
 		feedback_label.add_theme_color_override("font_color", UIPalette.TEXT_HP)
+		_set_broker_bark("\"Not enough coin for a fresh crate.\"")
 	refresh_view()
+
+
+func _ensure_storefront_banner() -> void:
+	if _storefront_banner != null or card_panel == null:
+		return
+	var main_vb := card_panel.get_child(0) as VBoxContainer if card_panel.get_child_count() > 0 else null
+	if main_vb == null:
+		return
+	var tex := UIDesignSystem.get_kit_tex("shop_storefront_banner.png")
+	if tex == null:
+		return
+	_storefront_banner = PanelContainer.new()
+	_storefront_banner.name = "StorefrontBanner"
+	_storefront_banner.custom_minimum_size = Vector2(0, 96)
+	_storefront_banner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("#120C18")
+	sb.border_color = Color("#C99A44")
+	sb.set_border_width_all(1)
+	sb.set_content_margin_all(0)
+	_storefront_banner.add_theme_stylebox_override("panel", sb)
+
+	var tr := TextureRect.new()
+	tr.name = "StorefrontArt"
+	tr.texture = tex
+	tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	tr.custom_minimum_size = Vector2(0, 94)
+	tr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_storefront_banner.add_child(tr)
+
+	_broker_bark_label = Label.new()
+	_broker_bark_label.name = "BrokerBarkLabel"
+	_broker_bark_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	_broker_bark_label.offset_top = -18.0
+	_broker_bark_label.offset_bottom = -2.0
+	_broker_bark_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_broker_bark_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	UIDesignSystem.apply_number_font(_broker_bark_label, 9)
+	_broker_bark_label.add_theme_color_override("font_color", Color("#FFF3D0"))
+	_broker_bark_label.add_theme_color_override("font_outline_color", Color("#180C10"))
+	_broker_bark_label.add_theme_constant_override("outline_size", 2)
+	_broker_bark_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_broker_bark_label.text = "\"Finest wares in the dungeon...\""
+	tr.add_child(_broker_bark_label)
+
+	main_vb.add_child(_storefront_banner)
+	# Place storefront diorama right below header row (index 1), above Buy/Sell counter tabs
+	main_vb.move_child(_storefront_banner, mini(1, main_vb.get_child_count() - 1))
+
+	# Broker's Favor loyalty stamp bar right beneath the counter ledge
+	_favor_label = Label.new()
+	_favor_label.name = "BrokerFavorLabel"
+	_favor_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UIDesignSystem.apply_number_font(_favor_label, 9)
+	_favor_label.add_theme_color_override("font_color", Color("#FFD966"))
+	_favor_label.add_theme_color_override("font_outline_color", Color("#140D12"))
+	_favor_label.add_theme_constant_override("outline_size", 2)
+	_favor_label.text = "Favor ◇ ◇  •  Buy 2 for FREE Restock"
+	main_vb.add_child(_favor_label)
+	main_vb.move_child(_favor_label, mini(2, main_vb.get_child_count() - 1))
+
+
+func _build_card_micro_tag(entry: Dictionary) -> String:
+	var kind: StringName = entry.get("kind", &"")
+	if kind == &"item":
+		var it := entry.get("item") as ItemData
+		if it != null:
+			if it.is_consumable():
+				return "USE"
+			if it.bonus_attack > 0:
+				return "+%d Atk" % it.bonus_attack
+			if it.bonus_defense > 0:
+				return "+%d Def" % it.bonus_defense
+			if it.bonus_max_hp > 0:
+				return "+%d HP" % it.bonus_max_hp
+			if it.bonus_crit_chance > 0.0:
+				return "+%d%% Crit" % roundi(it.bonus_crit_chance * 100.0)
+		return "GEAR"
+	if kind == &"relic":
+		return "RELIC"
+	if kind == &"service_heal":
+		return "HEAL"
+	if kind == &"service_weight":
+		return "TUNE"
+	if kind == &"service_symbol_upgrade":
+		return "UPG"
+	return "PERK"
+
+
+func _set_broker_bark(line: String) -> void:
+	if _broker_bark_label != null:
+		_broker_bark_label.text = line

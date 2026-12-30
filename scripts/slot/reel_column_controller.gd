@@ -574,24 +574,24 @@ class _CellArtOverlay extends Control:
 		var h := size.y
 		if w < 10.0 or h < 10.0:
 			return
-		# Distinct non-color-only corner shapes for Skull (pixel brackets) and Wild (pixel 4-point diamonds)
+		# Subtle non-color-only corner cues for Skull (pixel ticks) and Wild (pixel sparkles)
 		if _symbol_id == &"skull":
-			var sc := Color("#4D1A20", 0.90)
+			var sc := Color("#4D1A20", 0.45)
 			var wi := floorf(w)
 			var hi := floorf(h)
-			draw_rect(Rect2(2, 2, 6, 2), sc, true)
-			draw_rect(Rect2(2, 2, 2, 6), sc, true)
-			draw_rect(Rect2(wi - 8, 2, 6, 2), sc, true)
-			draw_rect(Rect2(wi - 4, 2, 2, 6), sc, true)
-			draw_rect(Rect2(2, hi - 4, 6, 2), sc, true)
-			draw_rect(Rect2(2, hi - 8, 2, 6), sc, true)
-			draw_rect(Rect2(wi - 8, hi - 4, 6, 2), sc, true)
-			draw_rect(Rect2(wi - 4, hi - 8, 2, 6), sc, true)
+			draw_rect(Rect2(2, 2, 4, 1), sc, true)
+			draw_rect(Rect2(2, 2, 1, 4), sc, true)
+			draw_rect(Rect2(wi - 6, 2, 4, 1), sc, true)
+			draw_rect(Rect2(wi - 3, 2, 1, 4), sc, true)
+			draw_rect(Rect2(2, hi - 3, 4, 1), sc, true)
+			draw_rect(Rect2(2, hi - 6, 1, 4), sc, true)
+			draw_rect(Rect2(wi - 6, hi - 3, 4, 1), sc, true)
+			draw_rect(Rect2(wi - 3, hi - 6, 1, 4), sc, true)
 		elif _symbol_id == &"wild":
-			var wc := Color("#F2C45A", 0.95)
+			var wc := Color("#F2C45A", 0.55)
 			for pt in [Vector2(4, 4), Vector2(floorf(w) - 4, 4), Vector2(4, floorf(h) - 4), Vector2(floorf(w) - 4, floorf(h) - 4)]:
-				draw_rect(Rect2(pt.x - 1, pt.y - 3, 2, 6), wc, true)
-				draw_rect(Rect2(pt.x - 3, pt.y - 1, 6, 2), wc, true)
+				draw_rect(Rect2(pt.x, pt.y - 2, 1, 5), wc, true)
+				draw_rect(Rect2(pt.x - 2, pt.y, 5, 1), wc, true)
 
 		# 3-frame pixel hazard overlays (Burn flames, Frost icicles, Curse glyphs)
 		if _hazard_kind.is_empty():

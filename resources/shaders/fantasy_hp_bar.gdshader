@@ -44,6 +44,17 @@ void fragment() {
 		if (is_divider) {
 			col.rgb *= 0.42;
 		}
+		// Subtle left-end orb bleed from the inlaid crest gem/orb
+		if (uv.x < 0.12) {
+			float orb_bleed = smoothstep(0.12, 0.0, uv.x);
+			col.rgb += c_top.rgb * 0.30 * orb_bleed;
+		}
+		// Crisp 1px bright liquid-meniscus glow at the leading edge of the fill
+		if (fill_ratio > 0.02 && fill_ratio < 0.995 && abs(uv.x - fill_ratio) < 0.025) {
+			float edge_t = 1.0 - (abs(uv.x - fill_ratio) / 0.025);
+			vec3 meniscus_tint = mix(vec3(0.46, 0.52, 0.38), vec3(0.56, 0.28, 0.24), is_low);
+			col.rgb += meniscus_tint * smoothstep(0.0, 1.0, edge_t);
+		}
 	} else if (uv.x <= ghost_ratio) {
 		col = ghost_col;
 		if (is_divider) {

@@ -192,7 +192,9 @@ func _test_animated_reels_and_ui() -> void:
 	bs.top_hud.guide_button.pressed.emit()
 	await process_frame
 	_assert_cond(bs.guide_overlay.visible, "GuideButton must open Paytable & Odds modal")
-	_assert_cond(bs.guide_body_label.text.contains("Sword 18%") and bs.guide_body_label.text.contains("Wild 5%"), "Guide modal must display live configured symbol odds")
+	var sw_pct := roundi(panel.probability_config.get_probability_percent(&"sword"))
+	var wd_pct := roundi(panel.probability_config.get_probability_percent(&"wild"))
+	_assert_cond(bs.guide_body_label.text.contains("Sword %d%%" % sw_pct) and bs.guide_body_label.text.contains("Wild %d%%" % wd_pct), "Guide modal must display live configured symbol odds")
 	bs.close_guide_button.pressed.emit()
 	await process_frame
 	evidence.append("Guide modal -> verified dynamic configured symbol probabilities rendered cleanly")

@@ -8,8 +8,8 @@ const RADIAL_RING_STEP: float = 84.0
 const RADIAL_CANVAS_MARGIN: float = 84.0
 
 static func get_radial_ring_count(floor_num: int) -> int:
-	# Floor 1 starts with 5 rings, scaling +1 ring per floor up to 8 rings max on Floor 4+.
-	return clampi(4 + maxi(1, floor_num), 5, 8)
+	# Floor 1 starts with 3 rings (22 rooms) for snappy 2D roguelike pacing, scaling +1 ring per floor up to 5 rings max on Floor 3+.
+	return clampi(2 + maxi(1, floor_num), 3, 5)
 
 
 static func get_radial_canvas_size(ring_count: int) -> float:

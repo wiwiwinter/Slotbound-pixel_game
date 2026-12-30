@@ -1,7 +1,7 @@
 class_name UIDesignSystem
 extends RefCounted
 
-# Centralized 3D-bevel dark-fantasy pixel-art UI design system for SLOTBOUND.
+# Centralized 3D-bevel dark-fantasy pixel-art UI design system for Devil's Gamble.
 
 const FONT_BODY := 12
 const FONT_CAPTION := 11
@@ -42,8 +42,8 @@ static func make_9slice_box(
 	sb.content_margin_right = pad_h
 	sb.content_margin_top = pad_v
 	sb.content_margin_bottom = pad_v
-	sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
-	sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+	sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+	sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
 	sb.modulate_color = modulate_col
 	return sb
 
@@ -52,6 +52,12 @@ static func style_parchment_panel(panel: PanelContainer, pad_h: int = 4, pad_v: 
 	if panel == null:
 		return
 	panel.add_theme_stylebox_override("panel", make_9slice_box("res://assets/sprites/ui/frames/panel_parchment_scroll.png", 12.0, pad_h, pad_v))
+
+
+static func style_grimoire_page(panel: PanelContainer, pad_h: int = 10, pad_v: int = 8) -> void:
+	if panel == null:
+		return
+	panel.add_theme_stylebox_override("panel", make_9slice_box("res://assets/sprites/ui/frames/panel_grimoire_page.png", 12.0, pad_h, pad_v))
 
 
 static func style_cabinet_panel(panel: PanelContainer, pad_h: int = 10, pad_v: int = 8) -> void:
@@ -84,7 +90,7 @@ static func get_kit_tex(filename: String) -> Texture2D:
 	return _get_frame_tex("res://assets/sprites/ui/kit/" + filename)
 
 
-static func make_crimson_ribbon_box(pad_h: int = 16, pad_v: int = 6) -> StyleBox:
+static func make_crimson_ribbon_box(pad_h: int = 16, pad_v: int = 2) -> StyleBox:
 	var tex := get_kit_tex("ribbon_crimson_banner.png")
 	if tex == null:
 		return make_3d_pixel_box(Color("#8F1D2C"), Color("#E6A832"), pad_h, pad_v, false)
@@ -92,19 +98,64 @@ static func make_crimson_ribbon_box(pad_h: int = 16, pad_v: int = 6) -> StyleBox
 	sb.texture = tex
 	sb.texture_margin_left = 28.0
 	sb.texture_margin_right = 28.0
-	sb.texture_margin_top = 8.0
-	sb.texture_margin_bottom = 8.0
+	sb.texture_margin_top = 6.0
+	sb.texture_margin_bottom = 14.0
 	sb.content_margin_left = pad_h
 	sb.content_margin_right = pad_h
 	sb.content_margin_top = pad_v
-	sb.content_margin_bottom = pad_v
+	sb.content_margin_bottom = pad_v + 9
 	sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
 	sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
 	return sb
 
 
 static func make_active_gold_socket_box(pad_h: int = 4, pad_v: int = 4) -> StyleBox:
-	return make_9slice_box("res://assets/sprites/ui/frames/socket_gold_active.png", 8.0, pad_h, pad_v)
+	return make_9slice_box("res://assets/sprites/ui/frames/socket_gold_active.png", 10.0, pad_h, pad_v)
+
+
+static func make_round_bronze_socket_box(pad_h: int = 8, pad_v: int = 8, modulate_col: Color = Color.WHITE) -> StyleBox:
+	var tex := _get_frame_tex("res://assets/sprites/ui/frames/socket_round_bronze.png")
+	if tex == null:
+		return make_socket_box(pad_h, pad_v, modulate_col)
+	var sb := StyleBoxTexture.new()
+	sb.texture = tex
+	sb.texture_margin_left = 0.0
+	sb.texture_margin_right = 0.0
+	sb.texture_margin_top = 0.0
+	sb.texture_margin_bottom = 0.0
+	sb.content_margin_left = float(pad_h)
+	sb.content_margin_right = float(pad_h)
+	sb.content_margin_top = float(pad_v)
+	sb.content_margin_bottom = float(pad_v)
+	sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+	sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+	sb.modulate_color = modulate_col
+	return sb
+
+
+static func attach_ornate_hp_bar(bar: ProgressBar, is_enemy: bool = false) -> NinePatchRect:
+	if bar == null:
+		return null
+	var existing := bar.get_node_or_null("OrnateHpBezel") as NinePatchRect
+	if existing != null:
+		existing.modulate = Color(1.06, 0.86, 0.88, 1.0) if is_enemy else Color.WHITE
+		return existing
+	var bezel_tex := get_kit_tex("hp_bar_bezel.png")
+	if bezel_tex == null:
+		return null
+	var bezel := NinePatchRect.new()
+	bezel.name = "OrnateHpBezel"
+	bezel.texture = bezel_tex
+	bezel.draw_center = false
+	bezel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bezel.patch_margin_left = 8
+	bezel.patch_margin_right = 10
+	bezel.patch_margin_top = 4
+	bezel.patch_margin_bottom = 4
+	bezel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bezel.modulate = Color(1.06, 0.86, 0.88, 1.0) if is_enemy else Color.WHITE
+	bar.add_child(bezel)
+	return bezel
 
 
 static func get_number_font() -> Font:
@@ -123,9 +174,9 @@ static func style_modal_card(panel: PanelContainer, title_label: Label = null, p
 	if panel != null:
 		style_cabinet_panel(panel, pad_h, pad_v)
 	if title_label != null:
-		title_label.custom_minimum_size = Vector2(0, 30)
+		title_label.custom_minimum_size = Vector2(0, 32)
 		title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		title_label.add_theme_stylebox_override("normal", make_crimson_ribbon_box(16, 7))
+		title_label.add_theme_stylebox_override("normal", make_crimson_ribbon_box(16, 2))
 		title_label.add_theme_color_override("font_color", Color("#FFF3D6"))
 		title_label.add_theme_color_override("font_outline_color", Color("#3A0A12"))
 		title_label.add_theme_constant_override("outline_size", 3)
@@ -241,10 +292,17 @@ static func style_recessed_box(
 ) -> void:
 	if panel == null:
 		return
-	if border_color == UIPalette.BORDER_IRON_DARK and _get_frame_tex("res://assets/sprites/ui/frames/panel_recessed_well.png") != null:
+	var tex_path := "res://assets/sprites/ui/frames/panel_recessed_well.png"
+	if border_color != UIPalette.BORDER_IRON_DARK:
+		# Pick textured Brass-Oak or Crimson-Oak instead of falling back to flat solid purple!
+		if border_color.r > 0.72 and border_color.g < 0.58 and border_color.b < 0.58:
+			tex_path = "res://assets/sprites/ui/frames/panel_recessed_well_crimson.png"
+		else:
+			tex_path = "res://assets/sprites/ui/frames/panel_recessed_well_gold.png"
+	if _get_frame_tex(tex_path) != null:
 		panel.add_theme_stylebox_override(
 			"panel",
-			make_9slice_box("res://assets/sprites/ui/frames/panel_recessed_well.png", 12.0, pad_h, pad_v)
+			make_9slice_box(tex_path, 12.0, pad_h, pad_v)
 		)
 		return
 	var box := UIPalette.make_pixel_box(UIPalette.BG_CABINET_RECESSED, border_color, 2, 2, pad_h, pad_v)
@@ -252,14 +310,14 @@ static func style_recessed_box(
 	panel.add_theme_stylebox_override("panel", box)
 
 
-static func _make_plaque_9slice(tex_path: String, pad_h: int, pad_v: int, modulate_col: Color) -> StyleBox:
+static func _make_plaque_9slice(tex_path: String, pad_h: int, pad_v: int, modulate_col: Color, side_slice: float = 8.0) -> StyleBox:
 	var tex := _get_frame_tex(tex_path)
 	if tex == null:
 		return make_3d_pixel_box(UIPalette.BG_HUD, UIPalette.FOCUS_GOLD, pad_h, pad_v, false)
 	var sb := StyleBoxTexture.new()
 	sb.texture = tex
-	sb.texture_margin_left = 16.0
-	sb.texture_margin_right = 16.0
+	sb.texture_margin_left = side_slice
+	sb.texture_margin_right = side_slice
 	sb.texture_margin_top = 10.0
 	sb.texture_margin_bottom = 10.0
 	sb.content_margin_left = pad_h
@@ -279,7 +337,8 @@ static func style_button(btn: Button, variant: StringName = &"stone") -> void:
 	var hov_tex := "res://assets/sprites/ui/frames/btn_stone_hover.png"
 	var prs_tex := "res://assets/sprites/ui/frames/btn_stone_pressed.png"
 	var font_col := UIPalette.TEXT_PRIMARY
-	var use_hex := false
+	var plaque_pad_h := 10
+	var side_slice := 8.0
 
 	match variant:
 		&"menu_plaque":
@@ -287,41 +346,43 @@ static func style_button(btn: Button, variant: StringName = &"stone") -> void:
 			hov_tex = "res://assets/sprites/ui/frames/btn_hex_stone_hover.png"
 			prs_tex = "res://assets/sprites/ui/frames/btn_hex_stone_pressed.png"
 			font_col = UIPalette.TEXT_PRIMARY
-			use_hex = true
+			plaque_pad_h = 12
+			side_slice = 16.0
 		&"menu_plaque_gold":
 			base_tex = "res://assets/sprites/ui/frames/btn_hex_gold_normal.png"
 			hov_tex = "res://assets/sprites/ui/frames/btn_hex_gold_hover.png"
 			prs_tex = "res://assets/sprites/ui/frames/btn_hex_gold_pressed.png"
 			font_col = Color("#1C1018")
-			use_hex = true
+			plaque_pad_h = 12
+			side_slice = 16.0
 		&"primary", &"amber":
-			base_tex = "res://assets/sprites/ui/frames/btn_gold_normal.png"
-			hov_tex = "res://assets/sprites/ui/frames/btn_gold_hover.png"
-			prs_tex = "res://assets/sprites/ui/frames/btn_gold_pressed.png"
+			base_tex = "res://assets/sprites/ui/frames/btn_gold_ruby_normal.png"
+			hov_tex = "res://assets/sprites/ui/frames/btn_gold_ruby_hover.png"
+			prs_tex = "res://assets/sprites/ui/frames/btn_gold_ruby_pressed.png"
 			font_col = Color("#1C1018")
-		&"selected":
-			base_tex = "res://assets/sprites/ui/frames/btn_arcane_normal.png"
-			hov_tex = "res://assets/sprites/ui/frames/btn_arcane_normal.png"
-			prs_tex = "res://assets/sprites/ui/frames/btn_arcane_pressed.png"
+		&"selected", &"arcane":
+			base_tex = "res://assets/sprites/ui/frames/btn_cyan_diamond_normal.png"
+			hov_tex = "res://assets/sprites/ui/frames/btn_cyan_diamond_hover.png"
+			prs_tex = "res://assets/sprites/ui/frames/btn_cyan_diamond_pressed.png"
 			font_col = Color("#FFF4D2")
 		&"emerald":
-			base_tex = "res://assets/sprites/ui/frames/btn_emerald_normal.png"
-			hov_tex = "res://assets/sprites/ui/frames/btn_emerald_normal.png"
-			prs_tex = "res://assets/sprites/ui/frames/btn_emerald_pressed.png"
-			font_col = Color("#D6FFE6")
+			base_tex = "res://assets/sprites/ui/frames/btn_emerald_bronze_normal.png"
+			hov_tex = "res://assets/sprites/ui/frames/btn_emerald_bronze_hover.png"
+			prs_tex = "res://assets/sprites/ui/frames/btn_emerald_bronze_pressed.png"
+			font_col = Color("#E6FFF0")
 		&"danger":
-			base_tex = "res://assets/sprites/ui/frames/btn_crimson_normal.png"
-			hov_tex = "res://assets/sprites/ui/frames/btn_crimson_normal.png"
-			prs_tex = "res://assets/sprites/ui/frames/btn_crimson_pressed.png"
+			base_tex = "res://assets/sprites/ui/frames/btn_crimson_iron_normal.png"
+			hov_tex = "res://assets/sprites/ui/frames/btn_crimson_iron_hover.png"
+			prs_tex = "res://assets/sprites/ui/frames/btn_crimson_iron_pressed.png"
 			font_col = UIPalette.TEXT_ON_CRIMSON
 		_:
 			pass
 
-	var norm: StyleBox = _make_plaque_9slice(base_tex, 10, 5, Color.WHITE) if use_hex else make_9slice_box(base_tex, 8.0, 8, 5)
-	var hov: StyleBox = _make_plaque_9slice(hov_tex, 10, 5, Color(1.08, 1.08, 1.08, 1.0)) if use_hex else make_9slice_box(hov_tex, 8.0, 8, 5, Color(1.08, 1.08, 1.08, 1.0))
-	var prs: StyleBox = _make_plaque_9slice(prs_tex, 10, 6, Color.WHITE) if use_hex else make_9slice_box(prs_tex, 8.0, 8, 6)
-	var dis := make_9slice_box("res://assets/sprites/ui/frames/panel_recessed_well.png", 12.0, 8, 5, Color(0.85, 0.85, 0.90, 0.90))
-	var foc: StyleBox = _make_plaque_9slice(hov_tex, 10, 5, Color(1.12, 1.08, 0.96, 1.0)) if use_hex else make_9slice_box(hov_tex, 8.0, 8, 5, Color(1.12, 1.08, 0.96, 1.0))
+	var norm: StyleBox = _make_plaque_9slice(base_tex, plaque_pad_h, 5, Color.WHITE, side_slice)
+	var hov: StyleBox = _make_plaque_9slice(hov_tex, plaque_pad_h, 5, Color(1.06, 1.06, 1.06, 1.0), side_slice)
+	var prs: StyleBox = _make_plaque_9slice(prs_tex, plaque_pad_h, 6, Color.WHITE, side_slice)
+	var dis: StyleBox = _make_plaque_9slice("res://assets/sprites/ui/frames/btn_stone_normal.png", plaque_pad_h, 5, Color(0.56, 0.54, 0.60, 0.82), 8.0)
+	var foc: StyleBox = _make_plaque_9slice(hov_tex, plaque_pad_h, 5, Color(1.12, 1.08, 0.96, 1.0), side_slice)
 
 	btn.add_theme_stylebox_override("normal", norm)
 	btn.add_theme_stylebox_override("hover", hov)
@@ -332,7 +393,48 @@ static func style_button(btn: Button, variant: StringName = &"stone") -> void:
 	btn.add_theme_color_override("font_hover_color", font_col)
 	btn.add_theme_color_override("font_focus_color", font_col)
 	btn.add_theme_color_override("font_pressed_color", font_col)
-	btn.add_theme_color_override("font_disabled_color", Color("#7D7584"))
+	btn.add_theme_color_override("font_disabled_color", Color("#C4BDD0"))
+
+
+static func style_icon_button(btn: Button, variant: StringName = &"stone") -> void:
+	# Family B — Compact 44..48px square/round icon buttons (never uses wide 16px gem-end-cap plaques).
+	if btn == null:
+		return
+	var tex_path := "res://assets/sprites/ui/frames/socket_stone_empty.png"
+	var font_col := UIPalette.TEXT_PRIMARY
+	var slice_px := 10.0
+	var pad := 6
+	match variant:
+		&"gold", &"primary", &"amber":
+			tex_path = "res://assets/sprites/ui/frames/socket_gold_active.png"
+			font_col = Color("#FFF4D2")
+		&"crimson", &"danger":
+			tex_path = "res://assets/sprites/ui/frames/socket_crimson_square.png"
+			font_col = UIPalette.TEXT_ON_CRIMSON
+		&"emerald":
+			tex_path = "res://assets/sprites/ui/frames/socket_emerald_square.png"
+			font_col = Color("#E6FFF0")
+		&"round":
+			tex_path = "res://assets/sprites/ui/frames/socket_round_bronze.png"
+			font_col = Color("#FFF4D2")
+			slice_px = 0.0
+			pad = 8
+		_:
+			pass
+	var norm: StyleBox = make_round_bronze_socket_box(pad, pad, Color.WHITE) if variant == &"round" else make_9slice_box(tex_path, slice_px, pad, pad, Color.WHITE)
+	var hov: StyleBox = make_round_bronze_socket_box(pad, pad, Color(1.14, 1.10, 1.04, 1.0)) if variant == &"round" else make_9slice_box(tex_path, slice_px, pad, pad, Color(1.14, 1.10, 1.04, 1.0))
+	var prs: StyleBox = make_round_bronze_socket_box(pad, pad, Color(0.84, 0.80, 0.76, 1.0)) if variant == &"round" else make_9slice_box(tex_path, slice_px, pad, pad, Color(0.84, 0.80, 0.76, 1.0))
+	var dis: StyleBox = make_round_bronze_socket_box(pad, pad, Color(0.56, 0.54, 0.60, 0.80)) if variant == &"round" else make_9slice_box(tex_path, slice_px, pad, pad, Color(0.56, 0.54, 0.60, 0.80))
+	btn.add_theme_stylebox_override("normal", norm)
+	btn.add_theme_stylebox_override("hover", hov)
+	btn.add_theme_stylebox_override("pressed", prs)
+	btn.add_theme_stylebox_override("disabled", dis)
+	btn.add_theme_stylebox_override("focus", hov)
+	btn.add_theme_color_override("font_color", font_col)
+	btn.add_theme_color_override("font_hover_color", font_col)
+	btn.add_theme_color_override("font_focus_color", font_col)
+	btn.add_theme_color_override("font_pressed_color", font_col)
+	btn.add_theme_color_override("font_disabled_color", Color("#C4BDD0"))
 
 
 static func style_badge(panel: PanelContainer, label: Label, accent: Color) -> void:

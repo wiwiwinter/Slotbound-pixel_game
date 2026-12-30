@@ -13,6 +13,8 @@ var discount_level: int = 0
 var extra_stock_slots: int = 0
 var tri_line_unlocked: bool = false
 var restocks_this_visit: int = 0
+var visit_buys: int = 0
+var free_restock_ready: bool = false
 var stock_entries: Array[Dictionary] = []
 
 var total_gold_spent: int = 0
@@ -39,6 +41,8 @@ func reset_for_new_run() -> void:
 	extra_stock_slots = 0
 	tri_line_unlocked = false
 	restocks_this_visit = 0
+	visit_buys = 0
+	free_restock_ready = false
 	stock_entries.clear()
 	total_gold_spent = 0
 	total_gold_earned_from_sales = 0
@@ -54,6 +58,8 @@ func get_discount_ratio() -> float:
 
 
 func get_restock_cost() -> int:
+	if free_restock_ready:
+		return 0
 	if economy_config == null:
 		return 12
 	return economy_config.compute_restock_price(restocks_this_visit, get_discount_ratio())
@@ -66,6 +72,8 @@ func open_merchant_visit(
 ) -> Array[Dictionary]:
 	current_floor = maxi(1, floor_num)
 	restocks_this_visit = 0
+	visit_buys = 0
+	free_restock_ready = false
 	return _roll_stock(inventory, relic_manager)
 
 
@@ -223,6 +231,17 @@ func _roll_stock(
 			"sold": false,
 		})
 
+	# 5. Featured Deal of the Visit (-25% OFF on 1 item/relic to hook spending!)
+	for entry in stock_entries:
+		var k: StringName = entry.get("kind", &"")
+		if k == &"item" or k == &"relic":
+			var orig := int(entry.get("price", 0))
+			if orig >= 8:
+				entry["original_price"] = orig
+				entry["price"] = maxi(4, roundi(float(orig) * 0.75))
+				entry["is_featured_deal"] = true
+			break
+
 	shop_updated.emit()
 	return stock_entries
 
@@ -322,6 +341,9 @@ func buy_stock_entry(
 	player.gold_changed.emit(player.gold)
 	total_gold_spent += price
 	items_bought_count += 1
+	visit_buys += 1
+	if visit_buys >= 2 and not free_restock_ready:
+		free_restock_ready = true
 	entry["sold"] = true
 
 	shop_updated.emit()
@@ -334,16 +356,22 @@ func _reprice_remaining_stock() -> void:
 		if bool(entry.get("sold", false)):
 			continue
 		var kind: StringName = entry.get("kind", &"")
+		var base_p := int(entry.get("price", 0))
 		if kind == &"item":
-			entry["price"] = economy_config.compute_item_buy_price(entry.get("item") as ItemData, current_floor, disc)
+			base_p = economy_config.compute_item_buy_price(entry.get("item") as ItemData, current_floor, disc)
 		elif kind == &"relic":
-			entry["price"] = economy_config.compute_relic_buy_price(entry.get("relic") as RelicData, current_floor, disc)
+			base_p = economy_config.compute_relic_buy_price(entry.get("relic") as RelicData, current_floor, disc)
 		elif kind == &"service_heal":
-			entry["price"] = economy_config.compute_service_price(economy_config.heal_service_base_cost, current_floor, disc)
+			base_p = economy_config.compute_service_price(economy_config.heal_service_base_cost, current_floor, disc)
 		elif kind == &"service_weight":
-			entry["price"] = economy_config.compute_service_price(economy_config.weight_service_base_cost, current_floor, disc)
+			base_p = economy_config.compute_service_price(economy_config.weight_service_base_cost, current_floor, disc)
 		elif kind == &"service_symbol_upgrade":
-			entry["price"] = economy_config.compute_service_price(24, current_floor, disc)
+			base_p = economy_config.compute_service_price(24, current_floor, disc)
+		if bool(entry.get("is_featured_deal", false)):
+			entry["original_price"] = base_p
+			entry["price"] = maxi(4, roundi(float(base_p) * 0.75))
+		else:
+			entry["price"] = base_p
 
 
 func sell_backpack_item(
@@ -383,9 +411,14 @@ func restock_shop(
 	if player.gold < cost:
 		return {"ok": false, "message": "Need %dG to restock." % cost, "cost": 0}
 
+	var was_free := free_restock_ready
+	if was_free:
+		free_restock_ready = false
+		visit_buys = 0
 	player.gold -= cost
 	player.gold_changed.emit(player.gold)
 	total_gold_spent += cost
 	restocks_this_visit += 1
 	_roll_stock(inventory, relic_manager)
-	return {"ok": true, "message": "Merchant restocked inventory (-%dG)." % cost, "cost": cost}
+	var r_msg := "Broker's Favor! Free restock!" if was_free else ("Merchant restocked inventory (-%dG)." % cost)
+	return {"ok": true, "message": r_msg, "cost": cost}

@@ -245,7 +245,19 @@ func _refresh_tab_styles() -> void:
 		else:
 			occupied = _inventory != null and not _inventory.backpack.is_empty()
 
-		# Clean riveted socket boxes inside the blank modular equipment rail
+		# Circular antique-bronze medallion frame for SlotBtn5 (Bag)
+		if idx == InventoryManager.EQUIP_SLOT_COUNT:
+			var bag_norm := UIDesignSystem.make_round_bronze_socket_box(8, 8, Color(1.18, 1.12, 0.92, 1.0) if is_active else Color.WHITE)
+			var bag_hov := UIDesignSystem.make_round_bronze_socket_box(8, 8, Color(1.22, 1.16, 0.96, 1.0))
+			var bag_prs := UIDesignSystem.make_round_bronze_socket_box(8, 8, Color(0.92, 0.88, 0.84, 1.0))
+			btn.add_theme_stylebox_override("normal", bag_norm)
+			btn.add_theme_stylebox_override("hover", bag_hov)
+			btn.add_theme_stylebox_override("pressed", bag_prs)
+			btn.add_theme_stylebox_override("focus", bag_hov)
+			btn.add_theme_color_override("font_color", UIPalette.TAB_AMBER_INK if is_active else UIPalette.TEXT_PRIMARY)
+			continue
+
+		# Clean riveted filigree socket boxes inside the blank modular equipment rail
 		if is_active:
 			var active_box := UIDesignSystem.make_active_gold_socket_box(3, 3)
 			btn.add_theme_stylebox_override("normal", active_box)

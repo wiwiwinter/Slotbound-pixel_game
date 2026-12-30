@@ -56,6 +56,10 @@ var current_layout_mode: LayoutMode = LayoutMode.PORTRAIT_COMPACT
 var _active_codex_chapter: int = 0
 var _codex_tab_buttons: Array[Button] = []
 var choice_buttons: Array[Button] = []
+var _reward_cards_row: HBoxContainer = null
+var _reward_card_slots: Array[Dictionary] = []
+var _reward_draft_active: bool = false
+var _reward_highlighted_idx: int = -1
 var consumable_confirm_overlay: ColorRect = null
 var _consumable_confirm_card: PanelContainer = null
 var _consumable_confirm_icon: TextureRect = null
@@ -100,6 +104,10 @@ func _ready() -> void:
 	ModalBackdrop.attach(guide_overlay, "res://assets/sprites/environment/crypt_arena_bg.png", 0.72)
 	var guide_title := guide_card.find_child("TitleLabel", true, false) as Label if guide_card != null else null
 	UIDesignSystem.style_modal_card(guide_card, guide_title, 10, 10)
+	if guide_card != null:
+		guide_card.custom_minimum_size = Vector2(336, 512)
+		guide_card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		guide_card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_coin_tex = load("res://assets/sprites/ui/icon_coin.png") as Texture2D
 	_setup_codex_tabs()
 	_setup_bestiary_container()
@@ -947,7 +955,6 @@ func _on_modal_choices_ready(
 	button_entries: Array
 ) -> void:
 	_sync_hud_only()
-	UIDesignSystem.style_cabinet_panel(outcome_card, 12, 10)
 	outcome_title_label.text = title
 	outcome_title_label.add_theme_color_override("font_color", Color("#FFF4D2"))
 	outcome_body_label.text = body
@@ -959,34 +966,50 @@ func _on_modal_choices_ready(
 		_run_summary_box.visible = false
 	if outcome_body_label != null:
 		outcome_body_label.visible = true
-	if outcome_card != null:
-		outcome_card.custom_minimum_size = Vector2(324, 296)
 	choice_buttons_box.visible = true
 
 	var first_focus_btn: Button = null
-	for idx in range(choice_buttons.size()):
-		var btn := choice_buttons[idx]
-		if idx < button_entries.size():
-			var entry: Dictionary = button_entries[idx]
-			var lbl_text := String(entry.get("label", "Select"))
-			btn.visible = true
-			btn.text = lbl_text
-			btn.icon = _resolve_progression_choice_icon(lbl_text)
-			btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			btn.disabled = not bool(entry.get("enabled", true))
-			var variant := &"primary" if (lbl_text.contains("[Boss]") or lbl_text.contains("Blood Altar")) else (&"amber" if lbl_text.contains("[Treasure]") or lbl_text.contains("[Merchant]") else &"stone")
-			UIDesignSystem.style_button(btn, variant)
-			_apply_reward_rarity_border(btn, lbl_text)
-			UIDesignSystem.attach_press_feedback(btn)
-			if first_focus_btn == null and not btn.disabled:
-				first_focus_btn = btn
-		else:
-			btn.visible = false
+	var use_3card_draft := (
+		step == RunProgressionController.RunStep.REWARD_SELECTION
+		and button_entries.size() == 3
+		and choice_buttons.size() >= 3
+	)
+	if use_3card_draft:
+		first_focus_btn = _present_reward_3card_draft(button_entries)
+	else:
+		_restore_vertical_choice_buttons()
+		UIDesignSystem.style_cabinet_panel(outcome_card, 12, 10)
+		if outcome_card != null:
+			outcome_card.custom_minimum_size = Vector2(324, 296)
+		if outcome_body_label != null:
+			outcome_body_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		for idx in range(choice_buttons.size()):
+			var btn := choice_buttons[idx]
+			if idx < button_entries.size():
+				var entry: Dictionary = button_entries[idx]
+				var lbl_text := String(entry.get("label", "Select"))
+				btn.visible = true
+				btn.text = lbl_text
+				btn.icon = _resolve_progression_choice_icon(lbl_text)
+				btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+				btn.disabled = not bool(entry.get("enabled", true))
+				var variant := &"primary" if (lbl_text.contains("[Boss]") or lbl_text.contains("Blood Altar")) else (&"amber" if lbl_text.contains("[Treasure]") or lbl_text.contains("[Merchant]") else &"stone")
+				UIDesignSystem.style_button(btn, variant)
+				_apply_reward_rarity_border(btn, lbl_text)
+				UIDesignSystem.attach_press_feedback(btn)
+				if first_focus_btn == null and not btn.disabled:
+					first_focus_btn = btn
+			else:
+				btn.visible = false
 
 	outcome_overlay.visible = true
 	UIMotion.pop_in(outcome_card)
 	if first_focus_btn != null:
 		first_focus_btn.grab_focus()
+		if use_3card_draft:
+			var f_idx := choice_buttons.find(first_focus_btn)
+			if f_idx >= 0:
+				_set_reward_card_highlight(f_idx)
 
 	if step == RunProgressionController.RunStep.PATH_SELECTION and progression_controller.current_map != null and progression_controller.stage_index > 1:
 		_sync_map_fog_state()
@@ -994,6 +1017,320 @@ func _on_modal_choices_ready(
 
 	if step == RunProgressionController.RunStep.REWARD_SELECTION:
 		slot_machine_panel.sfx_hooks.play_cue(&"battle_victory")
+
+
+func _ensure_reward_cards_row() -> void:
+	if _reward_cards_row != null:
+		return
+	_reward_cards_row = HBoxContainer.new()
+	_reward_cards_row.name = "RewardCardsRow"
+	_reward_cards_row.visible = false
+	_reward_cards_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_reward_cards_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_reward_cards_row.add_theme_constant_override("separation", 6)
+	choice_buttons_box.add_child(_reward_cards_row)
+
+	_reward_card_slots.clear()
+	for idx in range(3):
+		var card := PanelContainer.new()
+		card.name = "RewardDraftCard%d" % idx
+		card.custom_minimum_size = Vector2(104, 212)
+		card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		card.clip_contents = true
+		card.mouse_filter = Control.MOUSE_FILTER_PASS
+
+		var vbox := VBoxContainer.new()
+		vbox.name = "CardInnerVBox"
+		vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		vbox.add_theme_constant_override("separation", 5)
+		card.add_child(vbox)
+
+		# 1. Compact Title Plate
+		var title_plate := PanelContainer.new()
+		title_plate.name = "TitlePlate"
+		title_plate.custom_minimum_size = Vector2(0, 32)
+		title_plate.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		title_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		title_plate.add_theme_stylebox_override(
+			"panel",
+			UIPalette.make_pixel_box(Color("#140E1C"), Color("#5C4A6B"), 1, 0, 3, 2)
+		)
+		var title_lbl := Label.new()
+		title_lbl.name = "CardTitleLabel"
+		title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		title_lbl.max_lines_visible = 2
+		title_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		title_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		title_lbl.add_theme_font_override("font", UIDesignSystem.get_number_font())
+		title_lbl.add_theme_font_size_override("font_size", 12)
+		title_plate.add_child(title_lbl)
+		vbox.add_child(title_plate)
+
+		# 2. 44x44 Circular Gold-Framed Icon Medallion
+		var med_center := CenterContainer.new()
+		med_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var medallion := PanelContainer.new()
+		medallion.name = "IconMedallion"
+		medallion.custom_minimum_size = Vector2(44, 44)
+		medallion.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		medallion.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		medallion.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var icon_rect := TextureRect.new()
+		icon_rect.name = "CardIcon"
+		icon_rect.custom_minimum_size = Vector2(28, 28)
+		icon_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		medallion.add_child(icon_rect)
+		med_center.add_child(medallion)
+		vbox.add_child(med_center)
+
+		# 3. Pros & Cons Lines
+		var stats_box := VBoxContainer.new()
+		stats_box.name = "StatsBox"
+		stats_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		stats_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		stats_box.alignment = BoxContainer.ALIGNMENT_CENTER
+		stats_box.add_theme_constant_override("separation", 2)
+		stats_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+		var pros_lbl := Label.new()
+		pros_lbl.name = "ProsLabel"
+		pros_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		pros_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		pros_lbl.max_lines_visible = 3
+		pros_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		pros_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pros_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pros_lbl.add_theme_font_override("font", UIDesignSystem.get_number_font())
+		pros_lbl.add_theme_font_size_override("font_size", 12)
+		stats_box.add_child(pros_lbl)
+
+		var cons_lbl := Label.new()
+		cons_lbl.name = "ConsLabel"
+		cons_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cons_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		cons_lbl.max_lines_visible = 2
+		cons_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		cons_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cons_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cons_lbl.add_theme_font_override("font", UIDesignSystem.get_number_font())
+		cons_lbl.add_theme_font_size_override("font_size", 11)
+		cons_lbl.add_theme_color_override("font_color", Color("#FF6E7A"))
+		stats_box.add_child(cons_lbl)
+		vbox.add_child(stats_box)
+
+		# 4. Button Host (bottom of card)
+		var btn_host := VBoxContainer.new()
+		btn_host.name = "ButtonHost"
+		btn_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		vbox.add_child(btn_host)
+
+		var card_idx := idx
+		card.mouse_entered.connect(func() -> void:
+			if _reward_draft_active:
+				_set_reward_card_highlight(card_idx)
+		)
+
+		_reward_cards_row.add_child(card)
+		_reward_card_slots.append({
+			"card": card,
+			"title_lbl": title_lbl,
+			"medallion": medallion,
+			"icon_rect": icon_rect,
+			"pros_lbl": pros_lbl,
+			"cons_lbl": cons_lbl,
+			"btn_host": btn_host,
+			"rarity": 0,
+		})
+
+	for idx in range(mini(3, choice_buttons.size())):
+		var btn := choice_buttons[idx]
+		var card_idx := idx
+		btn.focus_entered.connect(func() -> void:
+			if _reward_draft_active:
+				_set_reward_card_highlight(card_idx)
+		)
+		btn.mouse_entered.connect(func() -> void:
+			if _reward_draft_active:
+				_set_reward_card_highlight(card_idx)
+		)
+
+
+func _make_reward_card_box(rarity: int, highlighted: bool) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	var rar_col := UIDesignSystem.get_rarity_color(rarity)
+	if highlighted:
+		box.bg_color = Color("#281938")
+		box.border_color = Color("#F05CFF") if rarity >= 3 else Color("#FFD859")
+		box.border_width_left = 3
+		box.border_width_right = 3
+		box.border_width_top = 3
+		box.border_width_bottom = 4
+		box.shadow_color = Color("#E84CFF", 0.50) if rarity < 3 else Color("#FFD859", 0.55)
+		box.shadow_size = 3
+		box.shadow_offset = Vector2(0, 1)
+	else:
+		box.bg_color = Color("#1B1424")
+		box.border_color = Color("#8E6E3E") if rarity == 0 else rar_col.darkened(0.18)
+		box.border_width_left = 2
+		box.border_width_right = 2
+		box.border_width_top = 2
+		box.border_width_bottom = 3
+		box.shadow_color = Color(0.03, 0.02, 0.05, 0.72)
+		box.shadow_size = 0
+		box.shadow_offset = Vector2(0, 2)
+	box.set_corner_radius_all(0)
+	box.content_margin_left = 6
+	box.content_margin_right = 6
+	box.content_margin_top = 6
+	box.content_margin_bottom = 6
+	box.anti_aliasing = false
+	return box
+
+
+func _make_medallion_box(rarity: int, highlighted: bool) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color("#191124") if not highlighted else Color("#2B1A3D")
+	box.border_color = Color("#FFD859") if highlighted else (Color("#D9A33A") if rarity < 3 else UIDesignSystem.get_rarity_color(rarity))
+	box.set_border_width_all(2)
+	box.set_corner_radius_all(22)
+	box.content_margin_left = 6
+	box.content_margin_right = 6
+	box.content_margin_top = 6
+	box.content_margin_bottom = 6
+	box.anti_aliasing = false
+	return box
+
+
+func _set_reward_card_highlight(active_idx: int) -> void:
+	_reward_highlighted_idx = active_idx
+	for i in range(_reward_card_slots.size()):
+		var slot: Dictionary = _reward_card_slots[i]
+		var is_hi := (i == active_idx)
+		var rar := int(slot["rarity"])
+		(slot["card"] as PanelContainer).add_theme_stylebox_override("panel", _make_reward_card_box(rar, is_hi))
+		(slot["medallion"] as PanelContainer).add_theme_stylebox_override("panel", _make_medallion_box(rar, is_hi))
+		if i < choice_buttons.size():
+			UIDesignSystem.style_button(choice_buttons[i], &"primary" if is_hi else &"stone")
+
+
+func _present_reward_3card_draft(button_entries: Array) -> Button:
+	_ensure_reward_cards_row()
+	_reward_draft_active = true
+	UIDesignSystem.style_cabinet_panel(outcome_card, 10, 10)
+	if outcome_card != null:
+		outcome_card.custom_minimum_size = Vector2(344, 0)
+	if outcome_body_label != null:
+		outcome_body_label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+
+	_reward_cards_row.visible = true
+	var first_focus_btn: Button = null
+
+	for idx in range(3):
+		var entry: Dictionary = button_entries[idx]
+		var slot: Dictionary = _reward_card_slots[idx]
+		var lbl_text := String(entry.get("label", "Option"))
+		var card_title := String(entry.get("title", ""))
+		if card_title.is_empty():
+			card_title = lbl_text
+		var pros := String(entry.get("pros", ""))
+		var cons := String(entry.get("cons", ""))
+		var rarity := clampi(int(entry.get("rarity", 0)), 0, 4)
+		var icon_val = entry.get("icon", null)
+		var icon_tex: Texture2D = null
+		if icon_val is Texture2D:
+			icon_tex = icon_val as Texture2D
+		elif icon_val is String and not String(icon_val).is_empty() and ResourceLoader.exists(String(icon_val)):
+			icon_tex = load(String(icon_val)) as Texture2D
+		if icon_tex == null:
+			icon_tex = _resolve_progression_choice_icon(lbl_text)
+
+		slot["rarity"] = rarity
+		var title_lbl := slot["title_lbl"] as Label
+		title_lbl.text = card_title
+		title_lbl.add_theme_color_override("font_color", Color("#FFF4D2") if rarity == 0 else UIDesignSystem.get_rarity_color(rarity))
+
+		var icon_rect := slot["icon_rect"] as TextureRect
+		icon_rect.texture = icon_tex
+		UIDesignSystem.apply_legendary_shine(icon_rect, rarity >= 4)
+
+		var pros_lbl := slot["pros_lbl"] as Label
+		pros_lbl.text = pros
+		pros_lbl.visible = not pros.is_empty()
+		var is_gold_pro := pros.contains("G") or pros.contains("Gold") or rarity >= 4
+		pros_lbl.add_theme_color_override("font_color", Color("#F5C76B") if is_gold_pro else Color("#7CE89B"))
+
+		var cons_lbl := slot["cons_lbl"] as Label
+		cons_lbl.text = cons
+		cons_lbl.visible = not cons.is_empty()
+
+		var btn := choice_buttons[idx]
+		var btn_host := slot["btn_host"] as Control
+		if btn.get_parent() != btn_host:
+			_reparent_control(btn, btn_host)
+		btn.visible = true
+		btn.text = "CHOOSE"
+		btn.tooltip_text = String(entry.get("label", ""))
+		btn.icon = null
+		btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		btn.custom_minimum_size = Vector2(92, 44)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.focus_mode = Control.FOCUS_ALL
+		btn.clip_text = true
+		btn.autowrap_mode = TextServer.AUTOWRAP_OFF
+		btn.disabled = not bool(entry.get("enabled", true))
+		UIDesignSystem.style_button(btn, &"stone")
+		UIDesignSystem.attach_press_feedback(btn)
+		if first_focus_btn == null and not btn.disabled:
+			first_focus_btn = btn
+
+	for idx in range(3, choice_buttons.size()):
+		var extra_btn := choice_buttons[idx]
+		if extra_btn.get_parent() != choice_buttons_box:
+			_reparent_control(extra_btn, choice_buttons_box)
+		extra_btn.visible = false
+
+	# Wire left/right gamepad & keyboard focus across the 3 cards
+	for idx in range(3):
+		var b := choice_buttons[idx]
+		b.focus_neighbor_left = b.get_path_to(choice_buttons[(idx + 2) % 3])
+		b.focus_neighbor_right = b.get_path_to(choice_buttons[(idx + 1) % 3])
+
+	_set_reward_card_highlight(0)
+	return first_focus_btn
+
+
+func _restore_vertical_choice_buttons() -> void:
+	_reward_draft_active = false
+	_reward_highlighted_idx = -1
+	if _reward_cards_row != null:
+		_reward_cards_row.visible = false
+	for idx in range(choice_buttons.size()):
+		var btn := choice_buttons[idx]
+		if btn.get_parent() != choice_buttons_box:
+			_reparent_control(btn, choice_buttons_box)
+		choice_buttons_box.move_child(btn, idx)
+		btn.custom_minimum_size = Vector2(308, 54)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.add_theme_constant_override("h_separation", 10)
+		UIDesignSystem.apply_number_font(btn, 11)
+		btn.clip_text = false
+		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		btn.focus_mode = Control.FOCUS_ALL
+		btn.focus_neighbor_left = NodePath("")
+		btn.focus_neighbor_right = NodePath("")
+	if outcome_card != null:
+		outcome_card.custom_minimum_size = Vector2(334, 0)
 
 
 func _resolve_progression_choice_icon(label_text: String) -> Texture2D:
@@ -1799,8 +2136,9 @@ func _setup_codex_tabs() -> void:
 	_codex_tab_buttons.clear()
 	for idx in range(CODEX_DATA.CHAPTER_TITLES.size()):
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(0, 44)
+		btn.custom_minimum_size = Vector2(44, 44)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.clip_text = true
 		btn.add_theme_font_size_override("font_size", 10)
 		btn.text = CODEX_DATA.CHAPTER_TITLES[idx]
 		btn.pressed.connect(func() -> void: show_codex_chapter(idx))
@@ -1815,19 +2153,34 @@ func show_codex_chapter(chapter_idx: int) -> void:
 		UIDesignSystem.style_button(_codex_tab_buttons[i], &"selected" if i == _active_codex_chapter else &"stone")
 	var is_bestiary := _active_codex_chapter == 4
 	var is_odds := _active_codex_chapter == 0
-	var odds_scroll := guide_card.get_node_or_null("CardVBox/OddsScroll") as ScrollContainer if guide_card != null else null
+	var is_cards := _active_codex_chapter in [1, 2, 3]
+	var odds_scroll := guide_card.find_child("OddsScroll", true, false) as ScrollContainer if guide_card != null else null
+	var cards_scroll := guide_card.find_child("CodexCardsScroll", true, false) as ScrollContainer if guide_card != null else null
+	var cards_vbox := guide_card.find_child("CodexCardsVBox", true, false) as VBoxContainer if guide_card != null else null
 	if bestiary_scroll != null:
 		bestiary_scroll.visible = is_bestiary
 	if odds_scroll != null:
 		odds_scroll.visible = is_odds
+	if cards_scroll != null:
+		cards_scroll.visible = is_cards
 	if guide_body_label != null:
-		guide_body_label.visible = (not is_bestiary) and (not is_odds)
+		guide_body_label.visible = (not is_bestiary) and (not is_odds) and (not is_cards)
 	if is_bestiary:
 		_rebuild_bestiary_list()
 	elif is_odds:
 		_refresh_guide_odds_text()
 	else:
-		guide_body_label.text = CODEX_DATA.get_chapter_text(_active_codex_chapter)
+		# Keep guide_body_label.text synced for headless Codex text assertions.
+		if guide_body_label != null:
+			guide_body_label.text = CODEX_DATA.get_chapter_text(_active_codex_chapter)
+		if cards_vbox != null:
+			if _active_codex_chapter == 1:
+				var cfg := slot_machine_panel.probability_config if slot_machine_panel != null else null
+				CodexViewHelper.rebuild_symbols_view(cards_vbox, cfg)
+			elif _active_codex_chapter == 2:
+				CodexViewHelper.rebuild_classes_view(cards_vbox, save_manager)
+			elif _active_codex_chapter == 3:
+				CodexViewHelper.rebuild_bosses_view(cards_vbox, save_manager)
 
 
 func _setup_bestiary_container() -> void:
@@ -1838,44 +2191,92 @@ func _setup_bestiary_container() -> void:
 	var dup_row := parent_vbox.get_node_or_null("SettingsRow") as Control
 	if dup_row != null:
 		dup_row.visible = false
+	# Unify Close Codex button onto Rounded Beveled Stone Tablet (fixes flat grey bar!)
+	if close_guide_button != null:
+		close_guide_button.custom_minimum_size = Vector2(0, 44)
+		close_guide_button.text = "Close Codex (Esc)"
+		UIDesignSystem.style_button(close_guide_button, &"stone")
+		UIDesignSystem.attach_press_feedback(close_guide_button)
+
+	# Recessed dark-vellum Grimoire Page wrapping all Codex content (zero noisy bricks behind bars/text)
+	var page_panel := PanelContainer.new()
+	page_panel.name = "GrimoirePagePanel"
+	page_panel.custom_minimum_size = Vector2(288, 260)
+	page_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	page_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	UIDesignSystem.style_grimoire_page(page_panel, 10, 8)
+
+	var insert_idx := guide_body_label.get_index()
+	parent_vbox.remove_child(guide_body_label)
+	parent_vbox.add_child(page_panel)
+	parent_vbox.move_child(page_panel, insert_idx)
+
+	var page_vb := VBoxContainer.new()
+	page_vb.name = "GrimoirePageVBox"
+	page_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	page_vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	page_panel.add_child(page_vb)
+
 	guide_body_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	guide_body_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	UIDesignSystem.apply_number_font(guide_body_label, 10)
+	page_vb.add_child(guide_body_label)
+
 	var odds_scroll := ScrollContainer.new()
 	odds_scroll.name = "OddsScroll"
-	odds_scroll.custom_minimum_size = Vector2(288, 220)
+	odds_scroll.custom_minimum_size = Vector2(268, 220)
+	odds_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	odds_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	odds_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	odds_scroll.visible = false
 	UIDesignSystem.configure_touch_scroll(odds_scroll)
 	var odds_pad := MarginContainer.new()
 	odds_pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	odds_pad.add_theme_constant_override("margin_right", 14)
+	odds_pad.add_theme_constant_override("margin_right", 10)
 	var odds_vbox := VBoxContainer.new()
 	odds_vbox.name = "OddsVBox"
 	odds_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	odds_vbox.add_theme_constant_override("separation", 4)
+	odds_vbox.add_theme_constant_override("separation", 5)
 	odds_pad.add_child(odds_vbox)
 	odds_scroll.add_child(odds_pad)
-	parent_vbox.add_child(odds_scroll)
-	parent_vbox.move_child(odds_scroll, guide_body_label.get_index() + 1)
+	page_vb.add_child(odds_scroll)
+
+	var cards_scroll := ScrollContainer.new()
+	cards_scroll.name = "CodexCardsScroll"
+	cards_scroll.custom_minimum_size = Vector2(268, 220)
+	cards_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cards_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	cards_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	cards_scroll.visible = false
+	UIDesignSystem.configure_touch_scroll(cards_scroll)
+	var cards_pad := MarginContainer.new()
+	cards_pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cards_pad.add_theme_constant_override("margin_right", 10)
+	var cards_vbox := VBoxContainer.new()
+	cards_vbox.name = "CodexCardsVBox"
+	cards_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cards_vbox.add_theme_constant_override("separation", 6)
+	cards_pad.add_child(cards_vbox)
+	cards_scroll.add_child(cards_pad)
+	page_vb.add_child(cards_scroll)
 
 	bestiary_scroll = ScrollContainer.new()
 	bestiary_scroll.name = "BestiaryScroll"
-	bestiary_scroll.custom_minimum_size = Vector2(288, 220)
+	bestiary_scroll.custom_minimum_size = Vector2(268, 220)
+	bestiary_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bestiary_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	bestiary_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	bestiary_scroll.visible = false
 	UIDesignSystem.configure_touch_scroll(bestiary_scroll)
 	var bestiary_pad := MarginContainer.new()
 	bestiary_pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bestiary_pad.add_theme_constant_override("margin_right", 14)
+	bestiary_pad.add_theme_constant_override("margin_right", 10)
 	bestiary_vbox = VBoxContainer.new()
 	bestiary_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bestiary_vbox.add_theme_constant_override("separation", 5)
+	bestiary_vbox.add_theme_constant_override("separation", 6)
 	bestiary_pad.add_child(bestiary_vbox)
 	bestiary_scroll.add_child(bestiary_pad)
-	parent_vbox.add_child(bestiary_scroll)
-	parent_vbox.move_child(bestiary_scroll, guide_body_label.get_index() + 1)
+	page_vb.add_child(bestiary_scroll)
 
 
 func _rebuild_bestiary_list() -> void:

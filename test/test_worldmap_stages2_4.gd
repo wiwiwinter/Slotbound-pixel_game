@@ -73,14 +73,14 @@ func _test_stage4_branching_map_and_visual_view() -> void:
 	var gen := DungeonGenerator.new()
 	var map := DungeonMapManager.generate_floor_map(1, 8, rng, gen, true)
 
-	_assert_cond(map.is_radial and map.rows.size() == 6 and map.nodes.size() == 39, "Floor 1 circular map must have 5 rings (6 rows) and 39 rooms, got rows=%d nodes=%d" % [map.rows.size(), map.nodes.size()])
+	_assert_cond(map.is_radial and map.rows.size() == 4 and map.nodes.size() == 22, "Floor 1 circular map must have 3 rings (4 rows) and 22 rooms, got rows=%d nodes=%d" % [map.rows.size(), map.nodes.size()])
 	_assert_cond(map.get_current_node() != null and map.get_current_node().row == 0, "Start node must be Center Ring 0 CURRENT")
 	var avail := map.get_available_nodes()
 	_assert_cond(avail.size() >= 2, "Ring 1 must offer >=2 branching available nodes (got %d)" % avail.size())
 
-	# Verify higher floors scale up to 8 rings max (6-10 nodes per ring)
+	# Verify higher floors scale up to 5 rings max (6-10 nodes per ring)
 	var f5_map := DungeonMapManager.generate_floor_map(5, 8, rng, gen, true)
-	_assert_cond(f5_map.rows.size() == 9 and f5_map.nodes.size() == 68, "Floor 5+ circular map must scale to 8 rings max (9 rows, 68 rooms), got rows=%d nodes=%d" % [f5_map.rows.size(), f5_map.nodes.size()])
+	_assert_cond(f5_map.rows.size() == 6 and f5_map.nodes.size() == 39, "Floor 5+ circular map must scale to 5 rings max (6 rows, 39 rooms), got rows=%d nodes=%d" % [f5_map.rows.size(), f5_map.nodes.size()])
 	for r_i in range(1, f5_map.rows.size()):
 		var rc: int = f5_map.rows[r_i].size()
 		_assert_cond(rc >= 6 and rc <= 10, "Ring %d must have 6-10 nodes (got %d)" % [r_i, rc])

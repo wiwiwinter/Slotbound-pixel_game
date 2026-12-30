@@ -13,7 +13,7 @@
   <img src="docs/media/slot_spin_demo.gif" alt="Devil's Gamble Slot Machine Spin & Jackpot Animation" />
 </p>
 
-Version: `2.10.0` (Android Portrait Ready)
+Version: `2.11.0` (Android Portrait Ready)
 
 ---
 
@@ -186,7 +186,7 @@ Run all automated checks from the project root:
 # Run all 48 headless automated test suites:
 powershell -ExecutionPolicy Bypass -File tools/run_tests.ps1
 
-# Lint all 192 pixel-art PNG assets (dimensions, alpha, import sidecars):
+# Lint all 299 pixel-art PNG assets (dimensions, alpha, import sidecars):
 python tools/art_lint.py
 
 # Run headless 729-combination odds & 200-fight balance simulation:
@@ -213,10 +213,11 @@ Android export presets are pre-configured in `export_presets.cfg` (App ID `com.s
 
 ## Development Roadmap
 
-All 11 core development phases and 10 post-launch expansion releases (`v1.5.0` through `v2.10.0`) are complete:
+All 11 core development phases and 11 post-launch expansion releases (`v1.5.0` through `v2.11.0`) are complete:
 
 - **Phases 1-11 (Completed):** Portrait mobile architecture, 3-reel mechanical slot machine, turn-based RPG combat, branching dungeon progression, equipment & potions, relics & synergies, multi-phase bosses, merchant economy, crash-safe separated JSON saves, pixel art & chiptune audio, and Android export pipeline.
 - **`v1.5.0` - `v2.3.0`:** 5 Hero Classes & Ultimates, Quick-Use Potions, Symbol Upgrades, Daily Runs & House Rules, Cabinet Skins, 2D Illustrated Map, Casino High-Low Mini-Game, Save Backup & Custom Seeds, 729-combo live odds, Elite Affixes, Boss Reel Locks, and Colorblind Palettes.
 - **`v2.4.0` - `v2.6.0`:** 3x3 Grid Patterns & Cell Hazards (`Burn`/`Frost`/`Curse`), Fog of War, 5 Biomes + Floor 6+ Endless Modifiers, 3-Room Hidden Side Area Vaults, 9 Mystery Events, and expanded enemy roster.
 - **`v2.7.0` - `v2.8.0`:** Combatant FX shaders, enemy action sheets, parallax backdrops & wall torches, `art_lint.py`, Arcane Energy Tube Ultimate Meter, 3 high-floor Apex foes (*Dread Harvester*, *Abyssal Juggernaut*, *The Slotbound Sovereign*), Tap-to-Hold reels, calmer Top HUD, and locked non-rescaling modals.
-- **`v2.9.0` - `v2.10.0`:** Rebranded to **Devil's Gamble**, full 9-Slice Dark-Fantasy RPG UI revamp + torchlit dungeon-gate title screen, unified **Silkscreen** typography, custom Sanctuary icons & faceted rank gems, **Symbol Enchanting & Reel Smith**, **Devil's Boss Pacts & Curses**, **Trigger-Based Class Level-Up Perks**, **Combo Fever Overdrive**, **Challenge Mutators**, **Bestiary/Event/Flawless Bounties**, and **Material & Low-HP Heartbeat SFX** verified across **48** automated test suites.
+- **`v2.9.0` - `v2.10.0`:** Rebranded to **Devil's Gamble**, full 9-Slice Dark-Fantasy RPG UI revamp + torchlit dungeon-gate title screen, unified typography, custom Sanctuary icons & faceted rank gems, **Symbol Enchanting & Reel Smith**, **Devil's Boss Pacts & Curses**, **Trigger-Based Class Level-Up Perks**, **Combo Fever Overdrive**, **Challenge Mutators**, **Bestiary/Event/Flawless Bounties**, and **Material & Low-HP Heartbeat SFX**.
+- **`v2.11.0`:** Full RPG UI & Overworld overhaul — **Textured Obsidian-Slate, Dark-Oak (Iron/Brass/Crimson), & Grimoire Vellum UI Kit**, unified **Rounded Beveled Stone Tablet** buttons across all modals & Slot Action Deck, **12-frame hand-pixelled Slot Lever**, zero-PNG **Forged Blade RPG HP Bars**, **Wandering Broker Storefront** (`HOT! -25%` Featured Deal & Broker's Favor), **5-Floor RPG Overworld Terrain + Seamless Warcraft Circular Bayer-Dithered Fog of War**, **7 Hand-Pixelled 16-Bit RPG Map Landmarks** & subtle stepping-stone trails, **Sanctuary Hall RPG Hub** (Hero Portrait Crest, Brass-Oak Shard Treasury, fixed Blacksmith category filters, dedicated animated Training Dummy tab), **Illustrated RPG Codex** (Odds/Symbols/Classes/Bosses/Bestiary), **Adventurer's Pack** (`Bag 12-socket | Stats | Relics 16-pedestal`), **Pause & Settings RPG Mixer** (Emerald toggles, 4-segment volume gauge, classic bottom footer), and a new **16-bit Horned Crowned Skull & Crossed Swords Android App Icon**.

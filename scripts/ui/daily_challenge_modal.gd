@@ -31,7 +31,6 @@ func _build_ui() -> void:
 	card_panel.name = "DailyChallengeCard"
 	card_panel.custom_minimum_size = Vector2(328, 336)
 	card_panel.clip_contents = true
-	UIDesignSystem.style_card(card_panel, UIPalette.FOCUS_GOLD, UIPalette.BG_HUD, 12, 10)
 	center.add_child(card_panel)
 
 	var vbox := VBoxContainer.new()
@@ -39,11 +38,9 @@ func _build_ui() -> void:
 	card_panel.add_child(vbox)
 
 	var title := Label.new()
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 12)
-	title.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	title.text = "DAILY CHALLENGE"
 	vbox.add_child(title)
+	UIDesignSystem.style_modal_card(card_panel, title, 12, 10)
 
 	date_label = Label.new()
 	date_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

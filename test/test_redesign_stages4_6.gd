@@ -145,7 +145,9 @@ func _test_stage5_sanctuary_and_codex() -> void:
 
 	hub.set_tab(HubModal.HubTab.SHRINE)
 	await process_frame
-	_assert_cond(hub.content_list.get_child_count() == RelicCatalog.ALL_RELIC_PATHS.size(), "Sanctuary Relic Shrine must list all %d artifacts" % RelicCatalog.ALL_RELIC_PATHS.size())
+	var shrine_grid := hub.content_list.find_child("RelicVaultGrid", true, false)
+	var shrine_count := shrine_grid.get_child_count() if shrine_grid != null else hub.content_list.get_child_count()
+	_assert_cond(shrine_count == RelicCatalog.ALL_RELIC_PATHS.size(), "Sanctuary Relic Shrine must list all %d artifacts" % RelicCatalog.ALL_RELIC_PATHS.size())
 	hub.close_hub()
 
 	# Categorized Help Codex

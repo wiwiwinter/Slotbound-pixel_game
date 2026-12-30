@@ -112,19 +112,19 @@ text = "<"
 
 [node name="LeverButton" type="Button" parent="CabinetVBox/MachineBodyRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(48, 122)
+custom_minimum_size = Vector2(54, 122)
 layout_mode = 2
 focus_mode = 2
 tooltip_text = "Pull Lever to Spin Reels"
 theme_override_font_sizes/font_size = 10
-text = "Pull"
+text = ""
 
 [node name="LeverAnimation" parent="CabinetVBox/MachineBodyRow/LeverButton" instance=ExtResource("3_lever_anim")]
 unique_name_in_owner = true
-offset_left = 2.0
-offset_top = 4.0
-offset_right = 46.0
-offset_bottom = 96.0
+offset_left = 1.0
+offset_top = 3.0
+offset_right = 53.0
+offset_bottom = 115.0
 
 [node name="HoldRow" type="HBoxContainer" parent="CabinetVBox"]
 unique_name_in_owner = true

@@ -171,7 +171,7 @@ func _test_live_inventory_ui_and_loot_drops() -> void:
 	await process_frame
 
 	_assert_cond(inv.get_equipped_item(InventoryManager.EquipSlot.ACCESSORY_1) != null, "Equip button must equip Copper Coin Charm into Accessory 1")
-	_assert_cond(cfg.get_probability_percent(&"gold") > 18.0, "Equipping Copper Coin Charm must raise live Gold probability above 18%")
+	_assert_cond(cfg.get_probability_percent(&"gold") > 16.5, "Equipping Copper Coin Charm must raise live Gold probability above 16.5%")
 	_assert_cond(bs.bottom_equipment_bar.capacity_label.text == "4/5", "BottomEquipmentBar capacity must update to 4/5")
 	evidence.append("Live InventoryModal Equip -> equipped Copper Coin Charm, Gold probability rose to %.1f%%, capacity updated to 4/5" % cfg.get_probability_percent(&"gold"))
 
@@ -268,7 +268,8 @@ func _test_live_inventory_ui_and_loot_drops() -> void:
 
 	cfg.clear_weight_override(&"skull")
 	_assert_cond(bs.progression_controller.step == RunProgressionController.RunStep.REWARD_SELECTION, "Stage 1 victory must open Reward Selection")
-	_assert_cond(bs.choice_buttons[0].text.begins_with("Item: ["), "First reward option must offer a collectible item drop, got: " + bs.choice_buttons[0].text)
+	var first_label: String = bs.choice_buttons[0].tooltip_text if bs.choice_buttons[0].text == "CHOOSE" else bs.choice_buttons[0].text
+	_assert_cond(first_label.begins_with("Item: ["), "First reward option must offer a collectible item drop, got: " + first_label)
 	var bag_before := inv.backpack.size()
 	bs.choice_buttons[0].pressed.emit()
 	await process_frame

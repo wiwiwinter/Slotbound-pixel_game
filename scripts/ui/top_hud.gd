@@ -1,6 +1,8 @@
 extends PanelContainer
 class_name TopHud
 
+const ProceduralRpgHpBar = preload("res://scripts/ui/procedural_rpg_hp_bar.gd")
+
 signal guide_requested
 signal sanctuary_requested
 signal settings_requested
@@ -44,6 +46,7 @@ var _hero_portrait: TextureRect = null
 var _shield_floor_label: Label = null
 var _hp_shader_rect: ColorRect = null
 var _hp_shader_mat: ShaderMaterial = null
+var _proc_hp_bar: Control = null
 
 
 class _SegmentedHpOverlay extends Control:
@@ -66,24 +69,14 @@ class _SegmentedHpOverlay extends Control:
 
 func _ready() -> void:
 	_apply_styles()
-	_hp_ghost_bar = UIMotion.attach_ghost_bar(hp_bar)
 	if hp_bar != null:
-		var hp_sh := load("res://resources/shaders/fantasy_hp_bar.gdshader") as Shader
-		if hp_sh != null:
-			_hp_shader_mat = ShaderMaterial.new()
-			_hp_shader_mat.shader = hp_sh
-			_hp_shader_mat.set_shader_parameter("segments", 10.0)
-			_hp_shader_mat.set_shader_parameter("reduced_motion", 1.0 if UIMotion.reduced_motion else 0.0)
-			_hp_shader_rect = ColorRect.new()
-			_hp_shader_rect.name = "FantasyHpShaderFill"
-			_hp_shader_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			_hp_shader_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-			_hp_shader_rect.material = _hp_shader_mat
-			hp_bar.add_child(_hp_shader_rect)
-		else:
-			var seg_ov := _SegmentedHpOverlay.new()
-			seg_ov.name = "SegmentedHpOverlay"
-			hp_bar.add_child(seg_ov)
+		hp_bar.add_theme_stylebox_override("background", StyleBoxEmpty.new())
+		hp_bar.add_theme_stylebox_override("fill", StyleBoxEmpty.new())
+		_proc_hp_bar = ProceduralRpgHpBar.new()
+		_proc_hp_bar.name = "ProceduralPlayerHpBar"
+		_proc_hp_bar.is_enemy = false
+		_proc_hp_bar.segment_count = 5
+		hp_bar.add_child(_proc_hp_bar)
 	_build_hero_portrait_crest()
 	_build_collapsed_menu_button()
 	sanctuary_button.pressed.connect(func() -> void: sanctuary_requested.emit())
@@ -110,8 +103,10 @@ func _exit_tree() -> void:
 
 
 func _apply_styles() -> void:
-	# Unified riveted bronze-and-iron Top HUD bar (matches Battle UI Mockup!)
-	var hud_bar_tex := UIDesignSystem.get_kit_tex("top_hud_bar.png")
+	# Textured Hewn Obsidian-Slate & Brass-Riveted Top HUD bar (matches Slot Cabinet & Modals!)
+	var hud_bar_tex := UIDesignSystem.get_kit_tex("slot_cabinet_chassis.png")
+	if hud_bar_tex == null:
+		hud_bar_tex = UIDesignSystem.get_kit_tex("top_hud_bar.png")
 	if hud_bar_tex != null:
 		var bar_sb := StyleBoxTexture.new()
 		bar_sb.texture = hud_bar_tex
@@ -121,10 +116,10 @@ func _apply_styles() -> void:
 		bar_sb.texture_margin_bottom = 10.0
 		bar_sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
 		bar_sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
-		bar_sb.content_margin_left = 5.0
-		bar_sb.content_margin_right = 5.0
-		bar_sb.content_margin_top = 3.0
-		bar_sb.content_margin_bottom = 3.0
+		bar_sb.content_margin_left = 6.0
+		bar_sb.content_margin_right = 6.0
+		bar_sb.content_margin_top = 4.0
+		bar_sb.content_margin_bottom = 4.0
 		add_theme_stylebox_override("panel", bar_sb)
 	else:
 		add_theme_stylebox_override("panel", StyleBoxEmpty.new())
@@ -179,8 +174,14 @@ func _apply_styles() -> void:
 		if n != null:
 			n.visible = false
 	if hp_bar != null:
-		hp_bar.custom_minimum_size = Vector2(68, 13)
-	# Crisp recessed dark-iron pills for Gold & Block inside the clean blank Top HUD bar
+		hp_bar.custom_minimum_size = Vector2(118, 16)
+		hp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var hp_icon := get_node_or_null("Row/StripPanel/StatsBox/HpRow/Icon") as TextureRect
+	if hp_icon != null:
+		hp_icon.visible = false
+	if hp_caption != null:
+		hp_caption.visible = false
+	# Textured Dark-Oak recessed mini-plaques for Gold & Block inside the Top HUD bar
 	for grp_path in ["Row/StripPanel/StatsBox/TopStats/GoldGroup", "Row/StripPanel/StatsBox/TopStats/BlockGroup"]:
 		var grp := get_node_or_null(grp_path) as HBoxContainer
 		if grp != null and grp.get_parent() != null and not (grp.get_parent() is PanelContainer):
@@ -189,7 +190,7 @@ func _apply_styles() -> void:
 			p_parent.remove_child(grp)
 			var pill := PanelContainer.new()
 			pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			pill.add_theme_stylebox_override("panel", UIPalette.make_pixel_box(Color("#1A141E"), Color("#8C6834"), 1, 0, 5, 1))
+			UIDesignSystem.style_recessed_box(pill, UIPalette.BORDER_IRON_DARK, 12, 3)
 			pill.add_child(grp)
 			p_parent.add_child(pill)
 			p_parent.move_child(pill, p_idx)
@@ -221,13 +222,14 @@ func _apply_styles() -> void:
 func _style_primary_sanctuary_button(btn: Button) -> void:
 	if btn == null:
 		return
-	btn.custom_minimum_size = Vector2(56, 48)
+	btn.custom_minimum_size = Vector2(58, 48)
 	btn.text = "Sanctuary"
 	btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	btn.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-	btn.add_theme_font_size_override("font_size", 11)
+	btn.expand_icon = false
+	btn.add_theme_font_size_override("font_size", 9)
 	btn.tooltip_text = "Open Sanctuary Hall"
-	UIDesignSystem.style_button(btn, &"emerald")
+	UIDesignSystem.style_icon_button(btn, &"emerald")
 
 
 func _style_secondary_nav_button(btn: Button, bg: Color, border: Color, font_col: Color) -> void:
@@ -277,14 +279,17 @@ func _build_collapsed_menu_button() -> void:
 	var row := guide_button.get_parent()
 	menu_button = Button.new()
 	menu_button.name = "HudMenuButton"
-	menu_button.custom_minimum_size = Vector2(46, 48)
+	menu_button.custom_minimum_size = Vector2(48, 48)
 	menu_button.focus_mode = Control.FOCUS_ALL
 	menu_button.text = ""
 	menu_button.tooltip_text = "Open Guide & Codex or Settings"
 	menu_button.icon = load("res://assets/sprites/ui/icon_settings_gear.png") as Texture2D if ResourceLoader.exists("res://assets/sprites/ui/icon_settings_gear.png") else null
 	menu_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu_button.expand_icon = true
-	_style_secondary_nav_button(menu_button, Color("#2A2230"), Color("#A67A36"), Color("#FFE68A"))
+	menu_button.add_theme_stylebox_override("normal", UIDesignSystem.make_round_bronze_socket_box(11, 11, Color.WHITE))
+	menu_button.add_theme_stylebox_override("hover", UIDesignSystem.make_round_bronze_socket_box(11, 11, Color(1.14, 1.08, 0.96, 1.0)))
+	menu_button.add_theme_stylebox_override("pressed", UIDesignSystem.make_round_bronze_socket_box(11, 11, Color(0.90, 0.86, 0.82, 1.0)))
+	menu_button.add_theme_stylebox_override("focus", UIDesignSystem.make_round_bronze_socket_box(11, 11, Color(1.18, 1.12, 0.94, 1.0)))
 	UIDesignSystem.attach_press_feedback(menu_button)
 	menu_button.pressed.connect(_open_hud_menu_popup)
 	row.add_child(menu_button)
@@ -352,15 +357,17 @@ func refresh_palette() -> void:
 
 func _set_hp_fill(is_low: bool) -> void:
 	_hp_low_style = is_low
-	var fill_col: Color = (
-		UIPalette.semantic_color(&"hp")
-		if (is_low and UIPalette.colorblind_mode != UIPalette.ColorblindMode.OFF)
-		else (HP_FILL_LOW if is_low else (UIPalette.semantic_color(&"heal") if UIPalette.colorblind_mode != UIPalette.ColorblindMode.OFF else HP_FILL_OK))
-	)
-	hp_bar.add_theme_stylebox_override(
-		"fill",
-		UIPalette.make_pixel_box(fill_col, UIPalette.BORDER_IRON_DARK, 1, 0, 0, 0)
-	)
+	if _hp_shader_rect == null:
+		var fill_col: Color = (
+			UIPalette.semantic_color(&"hp")
+			if (is_low and UIPalette.colorblind_mode != UIPalette.ColorblindMode.OFF)
+			else (HP_FILL_LOW if is_low else (UIPalette.semantic_color(&"heal") if UIPalette.colorblind_mode != UIPalette.ColorblindMode.OFF else HP_FILL_OK))
+		)
+		if _proc_hp_bar == null:
+			hp_bar.add_theme_stylebox_override(
+				"fill",
+				UIPalette.make_pixel_box(fill_col, UIPalette.BORDER_IRON_DARK, 1, 0, 0, 0)
+			)
 	if _hp_low_pulse_tween != null and _hp_low_pulse_tween.is_valid():
 		_hp_low_pulse_tween.kill()
 		_hp_low_pulse_tween = null
@@ -410,12 +417,8 @@ func update_combat_stats(gold: int, hp: int, max_hp: int, block_amt: int, luck_p
 		hp_bar.value = hp
 	UIMotion.update_ghost_bar(_hp_ghost_bar, float(hp), float(maxi(1, max_hp)))
 	var is_low := max_hp > 0 and float(hp) <= float(max_hp) * 0.30
-	if _hp_shader_mat != null:
-		var r := clampf(float(hp) / float(maxi(1, max_hp)), 0.0, 1.0)
-		_hp_shader_mat.set_shader_parameter("fill_ratio", r)
-		_hp_shader_mat.set_shader_parameter("ghost_ratio", r)
-		_hp_shader_mat.set_shader_parameter("is_low", 1.0 if is_low else 0.0)
-		_hp_shader_mat.set_shader_parameter("reduced_motion", 1.0 if UIMotion.reduced_motion else 0.0)
+	if _proc_hp_bar != null:
+		_proc_hp_bar.set_hp_values(float(hp), float(maxi(1, max_hp)), is_inside_tree())
 	if is_low != _hp_low_style:
 		_set_hp_fill(is_low)
 	block_label.text = str(block_amt)

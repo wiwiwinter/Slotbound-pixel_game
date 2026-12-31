@@ -976,9 +976,7 @@ func apply_meta_bonuses_to_new_run(
 func export_meta_backup_code() -> String:
 	if auto_save_enabled:
 		save_meta_profile()
-	var raw := JsonStore.read_json_safe(get_meta_path())
-	if raw.is_empty():
-		raw = _build_meta_payload()
+	var raw := _build_meta_payload()
 	return "SB1:" + Marshalls.utf8_to_base64(JSON.stringify(raw))
 
 

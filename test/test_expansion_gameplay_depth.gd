@@ -103,6 +103,9 @@ func _test_classes_heat_daily_haptics_and_ui_bounds() -> void:
 	_assert_cond(main_node.daily_challenge_modal.visible, "Daily button must open DailyChallengeModal preview card")
 	main_node.daily_challenge_modal.start_button.pressed.emit()
 	await process_frame
+	if main_node.confirm_dialog != null and main_node.confirm_dialog.visible:
+		main_node.confirm_dialog._confirm_btn.pressed.emit()
+		await process_frame
 	_assert_cond(bs.progression_controller.is_daily_run, "Start Daily must launch a Daily Challenge run")
 	_assert_cond(bs.progression_controller.heat_level == 0, "Daily Challenge must lock Heat to 0 for fair comparison")
 	_assert_cond(bs.combat_controller.player_state.display_name == "Stormcaller", "Stormcaller class must apply hero name and kit")

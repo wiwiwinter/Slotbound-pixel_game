@@ -139,12 +139,12 @@ func bind_node(node: DungeonMapNode, allow_selection: bool = true, revealed: boo
 	match node.state:
 		DungeonMapNode.NodeState.COMPLETED:
 			_visual_state = _VisualState.COMPLETED
-			icon = _medallion_for_type(node.encounter_type, false)
-			modulate = Color(0.76, 0.78, 0.76, 0.94)
+			icon = _start_waypoint_tex(true) if node.row == 0 else _medallion_for_type(node.encounter_type, false)
+			modulate = Color(0.84, 0.86, 0.84, 0.96)
 		DungeonMapNode.NodeState.CURRENT:
 			_visual_state = _VisualState.CURRENT
-			# HeroMapToken stands directly on the carved stone compass waypoint dais!
-			icon = null
+			# HeroMapToken stands atop the 16-bit isometric runic stone waypoint pedestal!
+			icon = _start_waypoint_tex(false)
 			modulate = Color.WHITE
 		DungeonMapNode.NodeState.AVAILABLE:
 			_visual_state = _VisualState.BOSS_AVAILABLE if is_boss else _VisualState.AVAILABLE
@@ -175,7 +175,9 @@ func _draw() -> void:
 		return
 	if _visual_state == _VisualState.COMPLETED:
 		# Planted Emerald & Gold conquered pennant at bottom-right of cleared landmark
-		_draw_conquered_flag(Vector2(floorf(size.x - 13.0), floorf(size.y - 17.0)))
+		# (Row 0 starting plinth uses landmark_start_cleared.png which already carries its own emerald banner)
+		if map_node.row > 0:
+			_draw_conquered_flag(Vector2(floorf(size.x - 13.0), floorf(size.y - 17.0)))
 	elif _can_click_visual and (_visual_state == _VisualState.AVAILABLE or _visual_state == _VisualState.BOSS_AVAILABLE or _visual_state == _VisualState.SPECIAL):
 		# Subtle bobbing golden/violet pixel chevron above reachable landmarks (replaces noisy NEXT text!)
 		var bob := 0.0 if UIMotion.reduced_motion else floorf(sin(_aura_phase * TAU) * 2.0)
@@ -299,19 +301,12 @@ class _SpikedMedallionFrame extends Control:
 		var pulse := 0.85 if UIMotion.reduced_motion else (0.72 + 0.28 * sin(_phase * TAU))
 
 		# 1. Grounded elliptical pixel drop shadow anchoring the landmark onto the terrain
-		_draw_pixel_ellipse(Vector2(cx, ground_y + 1.0), rx + 2.0, ry + 1.0, Color(0.05, 0.03, 0.08, 0.42))
+		_draw_pixel_ellipse(Vector2(cx, ground_y + 1.0), rx + 3.0, ry + 2.0, Color(0.03, 0.02, 0.05, 0.52))
 
-		# 2. Current Hero Location: carved stone & brass compass waypoint dais under Hero's boots
+		# 2. Current Hero Location: subtle warm runic aura beneath the isometric stone waypoint pedestal
 		if _state == _VisualState.CURRENT:
-			_draw_pixel_ellipse(Vector2(cx, ground_y), rx + 1.0, ry + 1.0, Color("#140F1C"))
-			_draw_pixel_ellipse(Vector2(cx, ground_y), rx - 1.0, ry - 1.0, Color("#4D455C"))
-			_draw_pixel_ellipse(Vector2(cx, ground_y - 1.0), rx - 3.0, ry - 2.0, Color("#7A708C"))
-			_draw_pixel_ellipse_ring(Vector2(cx, ground_y), rx + 2.0, ry + 2.0, Color("#FFE07A", 0.82 * pulse))
-			# Golden cardinal compass ticks
-			draw_rect(Rect2(cx - 2.0, ground_y - ry - 2.0, 4.0, 2.0), Color("#FFD966"), true)
-			draw_rect(Rect2(cx - 2.0, ground_y + ry, 4.0, 2.0), Color("#FFD966"), true)
-			draw_rect(Rect2(cx - rx - 3.0, ground_y - 1.0, 3.0, 2.0), Color("#FFD966"), true)
-			draw_rect(Rect2(cx + rx, ground_y - 1.0, 3.0, 2.0), Color("#FFD966"), true)
+			_draw_pixel_ellipse(Vector2(cx, ground_y), rx + 3.0, ry + 2.0, Color("#D98626", 0.32 * pulse))
+			_draw_pixel_ellipse_ring(Vector2(cx, ground_y), rx + 2.0, ry + 1.0, Color("#FFE07A", 0.82 * pulse))
 			return
 
 		# 3. Reachable Landmarks: flat pulsing ground-level compass ring beneath the structure (zero cog teeth!)
@@ -384,6 +379,16 @@ func _accent_for_type(et: EncounterNodeData.EncounterType) -> Color:
 			return Color("#C278FF")
 		_:
 			return UIPalette.FOCUS_GOLD
+
+
+func _start_waypoint_tex(cleared: bool = false) -> Texture2D:
+	var p := "res://assets/sprites/map/nodes/landmark_start_cleared.png" if cleared else "res://assets/sprites/map/nodes/landmark_start.png"
+	if ResourceLoader.exists(p):
+		return load(p) as Texture2D
+	var fallback := "res://assets/sprites/map/nodes/landmark_start.png"
+	if ResourceLoader.exists(fallback):
+		return load(fallback) as Texture2D
+	return _medallion_for_type(EncounterNodeData.EncounterType.NORMAL, false)
 
 
 func _medallion_for_type(et: EncounterNodeData.EncounterType, fogged: bool = false) -> Texture2D:

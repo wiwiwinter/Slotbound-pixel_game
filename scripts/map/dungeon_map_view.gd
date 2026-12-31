@@ -149,7 +149,7 @@ func _on_preview_enter_requested(n: DungeonMapNode) -> void:
 	if encounter_preview != null:
 		encounter_preview.visible = false
 	var start_pos := _hero_marker.position
-	var target_pos: Vector2 = (_node_centers[n.node_id] as Vector2) - Vector2(12.0, 34.0)
+	var target_pos: Vector2 = (_node_centers[n.node_id] as Vector2) - Vector2(16.0, 22.0)
 	var mid_pos := (start_pos + target_pos) * 0.5 + Vector2(0.0, -14.0)
 	if _hero_bob_tween != null and _hero_bob_tween.is_valid():
 		_hero_bob_tween.kill()
@@ -540,7 +540,7 @@ func _place_hero_marker() -> void:
 	if p_tex == null:
 		p_tex = load("res://assets/sprites/characters/player_knight.png") as Texture2D
 	_hero_marker.texture = p_tex
-	var base_pos := cur_pos - Vector2(16.0, 14.0)
+	var base_pos := cur_pos - Vector2(16.0, 22.0)
 	_hero_marker.position = base_pos
 	map_canvas.add_child(_hero_marker)
 	if is_inside_tree() and not UIMotion.reduced_motion:
@@ -708,34 +708,22 @@ class _MapPathCanvas extends Control:
 				if _centers.has(root_id):
 					center = _centers[root_id]
 			var ring_cnt := maxi(1, _map.rows.size() - 1)
-			# Pixelated cardinal crosshairs radiating from starting shrine
 			var max_r_px := DungeonMapManager.RADIAL_BASE_RADIUS + float(ring_cnt - 1) * DungeonMapManager.RADIAL_RING_STEP
-			var axis_col := Color(frame_col.r, frame_col.g, frame_col.b, 0.14)
-			var ax_step := 44.0
-			while ax_step <= max_r_px + 12.0:
-				draw_rect(Rect2(Vector2(floorf(center.x - 1.0), floorf(center.y - ax_step)), Vector2(2, 4)), axis_col, true)
-				draw_rect(Rect2(Vector2(floorf(center.x - 1.0), floorf(center.y + ax_step)), Vector2(2, 4)), axis_col, true)
-				draw_rect(Rect2(Vector2(floorf(center.x - ax_step), floorf(center.y - 1.0)), Vector2(4, 2)), axis_col, true)
-				draw_rect(Rect2(Vector2(floorf(center.x + ax_step), floorf(center.y - 1.0)), Vector2(4, 2)), axis_col, true)
-				ax_step += 12.0
-			# Subtle weathered sepia-ink concentric ring tracks (non-distracting behind circular medallions)
-			for r_i in range(ring_cnt):
-				var r_px := DungeonMapManager.RADIAL_BASE_RADIUS + float(r_i) * DungeonMapManager.RADIAL_RING_STEP
-				var ring_alpha := 0.22 if (r_i % 2 == 0) else 0.14
-				_draw_pixel_ring(center, r_px, Color(frame_col.r, frame_col.g, frame_col.b, ring_alpha), 2.0, 3)
-				# Subtle cardinal pixel studs on each ring
-				for card_i in range(8):
-					var cang := float(card_i) * (TAU / 8.0)
-					var cp := Vector2(floorf(center.x + cos(cang) * r_px), floorf(center.y + sin(cang) * r_px))
-					draw_rect(Rect2(cp - Vector2(1, 1), Vector2(3, 3)), Color(landmark_hi.r, landmark_hi.g, landmark_hi.b, 0.32), true)
-			# Scattered handcrafted pixel-art biome landmarks & terrain patches (placed clear of node medallions)
 			var max_lrad := max_r_px + 28.0
-			for _k in range(34 + ring_cnt * 10):
+			var placed_props: Array[Vector2] = []
+			for _k in range(20 + ring_cnt * 7):
 				var lang := _landmark_rng.randf() * TAU
-				var lrad := _landmark_rng.randf_range(46.0, max_lrad)
+				var lrad := _landmark_rng.randf_range(50.0, max_lrad)
 				var lpos := Vector2(floorf(center.x + cos(lang) * lrad), floorf(center.y + sin(lang) * lrad))
-				if lpos.x > 22.0 and lpos.x < size.x - 22.0 and lpos.y > 22.0 and lpos.y < size.y - 22.0 and _is_clear_of_nodes(lpos, 38.0):
-					_draw_biome_landmark(lpos, floor_idx, landmark_col, landmark_hi, _landmark_rng.randi_range(0, 4))
+				if lpos.x > 24.0 and lpos.x < size.x - 24.0 and lpos.y > 24.0 and lpos.y < size.y - 24.0 and _is_clear_of_nodes(lpos, 46.0):
+					var too_close := false
+					for prev_p in placed_props:
+						if prev_p.distance_squared_to(lpos) < 900.0:
+							too_close = true
+							break
+					if not too_close:
+						placed_props.append(lpos)
+						_draw_biome_landmark(lpos, floor_idx, landmark_col, landmark_hi, _landmark_rng.randi_range(0, 4))
 		else:
 			var ly := 64.0
 			while ly < size.y - 54.0:
@@ -1057,14 +1045,15 @@ class _MapPathCanvas extends Control:
 			var t := float(i) / float(stone_count)
 			var omt := 1.0 - t
 			var pt := omt * omt * a + 2.0 * omt * t * mid + t * t * b
-			if pt.distance_squared_to(a) < 576.0 or pt.distance_squared_to(b) < 576.0:
+			if pt.distance_squared_to(a) < 676.0 or pt.distance_squared_to(b) < 676.0:
 				continue
 			var snap := Vector2(floorf(pt.x), floorf(pt.y))
 			if is_active:
-				draw_rect(Rect2(snap.x - 1.0, snap.y + 1.0, 3.0, 1.0), sh_col, true)
-				draw_rect(Rect2(snap.x - 1.0, snap.y - 1.0, 3.0, 2.0), body_col, true)
+				draw_rect(Rect2(snap.x - 2.0, snap.y, 4.0, 2.0), Color("#140F1C", 0.42), true)
+				draw_rect(Rect2(snap.x - 1.0, snap.y - 1.0, 3.0, 2.0), Color("#D6B26A", 0.72), true)
 			else:
-				draw_rect(Rect2(snap.x - 1.0, snap.y, 2.0, 2.0), body_col, true)
+				draw_rect(Rect2(snap.x - 1.0, snap.y + 1.0, 3.0, 1.0), sh_col, true)
+				draw_rect(Rect2(snap.x - 1.0, snap.y, 3.0, 1.0), body_col, true)
 
 		if animate_flow and not UIMotion.reduced_motion:
 			var ft := _anim_phase

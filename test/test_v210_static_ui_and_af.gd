@@ -103,6 +103,8 @@ func run_tests() -> void:
 	record_evidence("Category D -> verified Sanctuary Bounty Board (+50 Shards across 3 contracts, deduplicated)")
 
 	# 6. Categories E & F: Kill-Cam Shatter & One-Handed Lever Swap
+	UIMotion.reduced_motion = false
+	bs.battle_arena.reduced_screen_shake = false
 	var vfx_before := bs.battle_arena.vfx_layer.get_child_count()
 	bs.battle_arena.play_kill_cam_shatter(true)
 	assert_true(bs.battle_arena.vfx_layer.get_child_count() >= vfx_before + 10, "Kill-Cam shatter must spawn pixel shards on VfxLayer")

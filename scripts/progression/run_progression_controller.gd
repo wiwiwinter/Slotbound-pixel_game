@@ -800,6 +800,15 @@ func _format_equip_diff_vs_equipped(item: ItemData) -> String:
 	return "(%s vs Eq)" % ", ".join(diffs)
 
 
+func _load_symbol_icon(sym_id_raw: Variant, fallback_ui_id: StringName = &"upgrade") -> Texture2D:
+	var sid := String(sym_id_raw).to_lower().strip_edges()
+	if not sid.is_empty():
+		var sym_path := "res://assets/sprites/symbols/sym_%s.png" % sid
+		if ResourceLoader.exists(sym_path):
+			return load(sym_path) as Texture2D
+	return UIDesignSystem.get_ui_icon(fallback_ui_id)
+
+
 func _extract_option_card_meta(opt: Dictionary, label_text: String) -> Dictionary:
 	var kind: StringName = opt.get("kind", &"")
 	var cost := int(opt.get("cost", 0))
@@ -814,44 +823,45 @@ func _extract_option_card_meta(opt: Dictionary, label_text: String) -> Dictionar
 			var amt := int(opt.get("amount", 1))
 			title = "Whetstone"
 			pros = "+%d Atk" % amt
-			icon = UIDesignSystem.get_ui_icon(&"normal")
+			icon = _load_symbol_icon("sword", &"normal")
 			rarity = 0 if amt <= 1 else (1 if amt == 2 else 2)
 		&"defense":
 			var amt := int(opt.get("amount", 1))
 			title = "Iron Plating"
 			pros = "+%d Def" % amt
-			icon = load("res://assets/sprites/ui/icon_shield.png") as Texture2D if ResourceLoader.exists("res://assets/sprites/ui/icon_shield.png") else UIDesignSystem.get_ui_icon(&"forge")
+			icon = _load_symbol_icon("shield", &"forge")
 			rarity = 0 if amt <= 1 else (1 if amt == 2 else 2)
 		&"max_hp":
 			var amt := int(opt.get("amount", 6))
 			title = "Vitality"
 			pros = "+%d Max HP" % amt
-			icon = load("res://assets/sprites/ui/icon_heart.png") as Texture2D if ResourceLoader.exists("res://assets/sprites/ui/icon_heart.png") else UIDesignSystem.get_ui_icon(&"heal")
+			icon = _load_symbol_icon("heart", &"heal")
 			rarity = 1
 		&"heal":
 			var amt := int(opt.get("amount", 14))
 			title = "Poultice"
 			pros = "+%d HP" % amt
-			icon = UIDesignSystem.get_ui_icon(&"heal")
+			icon = _load_symbol_icon("potion", &"heal")
 			rarity = 0
 		&"crit":
 			var pct := roundi(float(opt.get("amount", 0.04)) * 100.0)
 			title = "Eagle Sigil"
 			pros = "+%d%% Crit" % pct
-			icon = UIDesignSystem.get_ui_icon(&"upgrade")
+			icon = _load_symbol_icon("diamond", &"upgrade")
 			rarity = 1
 		&"gold":
 			var amt := int(opt.get("amount", 15))
 			title = "Gold Cache"
 			pros = "+%dG" % amt
-			icon = UIDesignSystem.get_ui_icon(&"treasure")
+			icon = _load_symbol_icon("gold", &"treasure")
 			rarity = 1
 		&"symbol_weight":
 			var sname := String(opt.get("symbol_name", "Reel"))
+			var sid := String(opt.get("symbol_id", sname))
 			var amt := float(opt.get("amount", 4.0))
 			title = "%s Gear" % sname
 			pros = "+%.0f %s Wt" % [amt, sname]
-			icon = UIDesignSystem.get_ui_icon(&"upgrade")
+			icon = _load_symbol_icon(sid, &"upgrade")
 			rarity = 1
 		&"item_drop":
 			var item := opt.get("item") as ItemData
@@ -863,12 +873,12 @@ func _extract_option_card_meta(opt: Dictionary, label_text: String) -> Dictionar
 				var diff_str := _format_equip_diff_vs_equipped(item)
 				if not diff_str.is_empty():
 					pros = "%s\n%s" % [pros, diff_str]
-				icon = item.icon if item.icon != null else UIDesignSystem.get_ui_icon(&"forge")
+				icon = item.icon if item.icon != null else _load_symbol_icon("sword", &"forge")
 				rarity = clampi(int(item.rarity), 0, 4)
 			else:
 				title = "Gear Drop"
 				pros = "+1 Item"
-				icon = UIDesignSystem.get_ui_icon(&"forge")
+				icon = _load_symbol_icon("sword", &"forge")
 		&"relic_drop":
 			var rel := opt.get("relic") as RelicData
 			if rel != null:
@@ -883,16 +893,18 @@ func _extract_option_card_meta(opt: Dictionary, label_text: String) -> Dictionar
 				rarity = 2
 		&"symbol_upgrade":
 			var sname := String(opt.get("symbol_name", "Symbol"))
+			var sid := String(opt.get("symbol_id", sname))
 			var hp_cost := int(opt.get("hp_cost", 0))
 			title = "%s Lv+" % sname
 			pros = "+25% Power"
 			if hp_cost > 0:
 				cons = "-%d Max HP" % hp_cost
-			icon = UIDesignSystem.get_ui_icon(&"upgrade")
+			icon = _load_symbol_icon(sid, &"upgrade")
 			rarity = 2
 		&"symbol_enchant":
 			var sname := String(opt.get("symbol_name", "Reel"))
 			var ename := String(opt.get("enchant_name", "Rune"))
+			var sid := String(opt.get("symbol_id", sname))
 			title = "%s %s" % [ename, sname]
 			var p_open := label_text.find("(")
 			var p_close := label_text.rfind(")")

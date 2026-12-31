@@ -1012,7 +1012,7 @@ func _on_modal_choices_ready(
 	var first_focus_btn: Button = null
 	var use_3card_draft := (
 		step == RunProgressionController.RunStep.REWARD_SELECTION
-		and button_entries.size() == 3
+		and button_entries.size() >= 3
 		and choice_buttons.size() >= 3
 	)
 	_sync_event_portrait_medallion(step, use_3card_draft)
@@ -1125,7 +1125,7 @@ func _ensure_reward_cards_row() -> void:
 		medallion.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var icon_rect := TextureRect.new()
 		icon_rect.name = "CardIcon"
-		icon_rect.custom_minimum_size = Vector2(28, 28)
+		icon_rect.custom_minimum_size = Vector2(32, 32)
 		icon_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -1147,12 +1147,12 @@ func _ensure_reward_cards_row() -> void:
 		pros_lbl.name = "ProsLabel"
 		pros_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		pros_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		pros_lbl.max_lines_visible = 3
+		pros_lbl.max_lines_visible = 5
 		pros_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		pros_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		pros_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pros_lbl.add_theme_font_override("font", UIDesignSystem.get_number_font())
-		pros_lbl.add_theme_font_size_override("font_size", 12)
+		pros_lbl.add_theme_font_size_override("font_size", 10)
 		stats_box.add_child(pros_lbl)
 
 		var cons_lbl := Label.new()
@@ -1206,49 +1206,39 @@ func _ensure_reward_cards_row() -> void:
 		)
 
 
-func _make_reward_card_box(rarity: int, highlighted: bool) -> StyleBoxFlat:
+func _make_reward_card_box(rarity: int, highlighted: bool) -> StyleBox:
+	if highlighted:
+		var gold_tex := "res://assets/sprites/ui/frames/panel_recessed_well_gold.png"
+		if ResourceLoader.exists(gold_tex):
+			return UIDesignSystem.make_9slice_box(gold_tex, 12.0, 6, 6)
+	var base_tex := "res://assets/sprites/ui/frames/panel_recessed_well_crimson.png" if rarity >= 4 else "res://assets/sprites/ui/frames/panel_recessed_well.png"
+	if ResourceLoader.exists(base_tex):
+		return UIDesignSystem.make_9slice_box(base_tex, 12.0, 6, 6)
 	var box := StyleBoxFlat.new()
 	var rar_col := UIDesignSystem.get_rarity_color(rarity)
-	if highlighted:
-		box.bg_color = Color("#281938")
-		box.border_color = Color("#F05CFF") if rarity >= 3 else Color("#FFD859")
-		box.border_width_left = 3
-		box.border_width_right = 3
-		box.border_width_top = 3
-		box.border_width_bottom = 4
-		box.shadow_color = Color("#E84CFF", 0.50) if rarity < 3 else Color("#FFD859", 0.55)
-		box.shadow_size = 3
-		box.shadow_offset = Vector2(0, 1)
-	else:
-		box.bg_color = Color("#1B1424")
-		box.border_color = Color("#8E6E3E") if rarity == 0 else rar_col.darkened(0.18)
-		box.border_width_left = 2
-		box.border_width_right = 2
-		box.border_width_top = 2
-		box.border_width_bottom = 3
-		box.shadow_color = Color(0.03, 0.02, 0.05, 0.72)
-		box.shadow_size = 0
-		box.shadow_offset = Vector2(0, 2)
-	box.set_corner_radius_all(0)
+	box.bg_color = Color("#241914") if highlighted else Color("#18131E")
+	box.border_color = Color("#FFD859") if highlighted else rar_col.darkened(0.18)
+	box.set_border_width_all(2)
 	box.content_margin_left = 6
 	box.content_margin_right = 6
 	box.content_margin_top = 6
 	box.content_margin_bottom = 6
-	box.anti_aliasing = false
 	return box
 
 
-func _make_medallion_box(rarity: int, highlighted: bool) -> StyleBoxFlat:
+func _make_medallion_box(rarity: int, highlighted: bool) -> StyleBox:
+	var sock_tex := "res://assets/sprites/ui/frames/socket_gold_active.png" if highlighted else "res://assets/sprites/ui/frames/socket_stone_empty.png"
+	if ResourceLoader.exists(sock_tex):
+		return UIDesignSystem.make_9slice_box(sock_tex, 8.0, 5, 5)
 	var box := StyleBoxFlat.new()
-	box.bg_color = Color("#191124") if not highlighted else Color("#2B1A3D")
-	box.border_color = Color("#FFD859") if highlighted else (Color("#D9A33A") if rarity < 3 else UIDesignSystem.get_rarity_color(rarity))
+	box.bg_color = Color("#191124") if not highlighted else Color("#342416")
+	box.border_color = Color("#FFD859") if highlighted else UIDesignSystem.get_rarity_color(rarity)
 	box.set_border_width_all(2)
-	box.set_corner_radius_all(22)
-	box.content_margin_left = 6
-	box.content_margin_right = 6
-	box.content_margin_top = 6
-	box.content_margin_bottom = 6
-	box.anti_aliasing = false
+	box.set_corner_radius_all(4)
+	box.content_margin_left = 5
+	box.content_margin_right = 5
+	box.content_margin_top = 5
+	box.content_margin_bottom = 5
 	return box
 
 
@@ -1274,6 +1264,7 @@ func _present_reward_3card_draft(button_entries: Array) -> Button:
 		outcome_body_label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 
 	_reward_cards_row.visible = true
+	choice_buttons_box.move_child(_reward_cards_row, 0)
 	var first_focus_btn: Button = null
 
 	for idx in range(3):
@@ -1338,7 +1329,21 @@ func _present_reward_3card_draft(button_entries: Array) -> Button:
 		var extra_btn := choice_buttons[idx]
 		if extra_btn.get_parent() != choice_buttons_box:
 			_reparent_control(extra_btn, choice_buttons_box)
-		extra_btn.visible = false
+		if idx < button_entries.size():
+			var e_extra: Dictionary = button_entries[idx]
+			extra_btn.visible = true
+			extra_btn.text = String(e_extra.get("label", "Option"))
+			extra_btn.icon = load("res://assets/sprites/symbols/sym_wild.png") as Texture2D if extra_btn.text.contains("Gamble") else _resolve_progression_choice_icon(extra_btn.text)
+			extra_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
+			extra_btn.custom_minimum_size = Vector2(308, 44)
+			extra_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			extra_btn.clip_text = false
+			extra_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			extra_btn.disabled = not bool(e_extra.get("enabled", true))
+			UIDesignSystem.style_button(extra_btn, &"danger" if extra_btn.text.contains("Gamble") else &"stone")
+			UIDesignSystem.attach_press_feedback(extra_btn)
+		else:
+			extra_btn.visible = false
 
 	# Wire left/right gamepad & keyboard focus across the 3 cards
 	for idx in range(3):

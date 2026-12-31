@@ -247,6 +247,9 @@ func open_map(map_data: DungeonMapData, selectable: bool = true, show_close: boo
 
 
 func close_map() -> void:
+	if _hero_bob_tween != null and _hero_bob_tween.is_valid():
+		_hero_bob_tween.kill()
+		_hero_bob_tween = null
 	if not visible:
 		return
 	visible = false
@@ -540,7 +543,7 @@ func _place_hero_marker() -> void:
 	var base_pos := cur_pos - Vector2(16.0, 14.0)
 	_hero_marker.position = base_pos
 	map_canvas.add_child(_hero_marker)
-	if is_inside_tree():
+	if is_inside_tree() and not UIMotion.reduced_motion:
 		_hero_bob_tween = _hero_marker.create_tween().set_loops()
 		_hero_bob_tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		_hero_bob_tween.tween_property(_hero_marker, "position:y", base_pos.y - 2.0, 0.55)

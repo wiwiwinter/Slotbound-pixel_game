@@ -28,6 +28,7 @@ var partner_intent: Dictionary = {}
 var boss_overclock_active: bool = false
 var boss_velvet_drum_active: bool = false
 var active_heat_level: int = 0
+var hunter_damage_bonus: float = 0.0
 var relic_manager: RelicManager = null
 var prob_config: SlotProbabilityConfig = null
 var rng := RandomNumberGenerator.new()
@@ -40,6 +41,7 @@ var total_damage_dealt: int = 0
 var gold_earned_this_battle: int = 0
 var fever_turns: int = 0
 var _block_stale: bool = false
+var _partner_spawned_this_turn: bool = false
 
 
 func _ready() -> void:
@@ -147,6 +149,7 @@ func spawn_mid_battle_partner(partner_stats: CombatStatsData) -> CombatantState:
 		return null
 	var partner := CombatantState.new(partner_stats)
 	enemies.append(partner)
+	_partner_spawned_this_turn = true
 	partner_intent = EnemyBehaviorAI.choose_intent(partner, turn_number, player_state)
 	partner_spawned.emit(partner)
 	return partner
@@ -160,11 +163,13 @@ func _begin_initialized_battle() -> void:
 	boss_overclock_active = false
 	boss_velvet_drum_active = false
 	_block_stale = false
+	_partner_spawned_this_turn = false
 	partner_intent = {}
 	if enemies.size() >= 2 and enemies[1] != null:
 		partner_intent = EnemyBehaviorAI.choose_intent(enemies[1], turn_number, player_state)
 	if player_state != null:
 		player_state.battle_damage_taken = 0
+		player_state.fever_turns = 0
 	phase = BattlePhase.PLAYER_READY
 	_sync_cursed_reels_hazard()
 	if relic_manager != null and relic_manager.get_battle_start_block() > 0:
@@ -206,11 +211,23 @@ func resolve_reroll_spin(spin_result: SlotSpinResult, is_nudge: bool = false) ->
 		_block_stale = false
 
 	_ensure_living_target()
+	if fever_turns > 0 and not player_state.is_in_fever():
+		player_state.fever_turns = fever_turns
+	var pre_fever_turns := player_state.fever_turns
+	var was_fever := player_state.is_in_fever()
 	var pre_target_hp := enemy_state.current_hp if enemy_state != null else 0
 	var player_report := SlotCombatResolver.resolve_player_spin(
 		spin_result, player_state, enemy_state, rng, relic_manager
 	)
 	player_report.combat_log_line = ("[Nudge] " if is_nudge else "[Reroll] ") + player_report.combat_log_line
+	if hunter_damage_bonus > 0.0 and player_report.enemy_hp_lost > 0 and enemy_state != null and enemy_state.is_alive():
+		var hunter_extra := maxi(1, roundi(float(player_report.enemy_hp_lost) * hunter_damage_bonus))
+		var h_res: Dictionary = enemy_state.apply_damage(hunter_extra, false, true)
+		var h_lost := int(h_res.get("hp_lost", 0))
+		player_report.enemy_hp_lost += h_lost
+		player_report.damage_to_enemy += int(h_res.get("incoming", 0))
+		if h_lost > 0:
+			player_report.combat_log_line += " | Hunter +%d" % h_lost
 	_apply_companion_and_sigil_spin_hooks(spin_result, player_report)
 	if enemies.size() >= 2:
 		var other_idx := 1 if targeted_enemy_idx == 0 else 0
@@ -220,8 +237,8 @@ func resolve_reroll_spin(spin_result: SlotSpinResult, is_nudge: bool = false) ->
 				var aoe_raw := maxi(4, roundi(float(player_report.damage_to_enemy) * 0.70))
 				var aoe_res: Dictionary = other.apply_damage(aoe_raw)
 				player_report.enemy_hp_lost += int(aoe_res.get("hp_lost", 0))
-			elif not enemy_state.is_alive() and player_report.damage_to_enemy > pre_target_hp:
-				var excess := player_report.damage_to_enemy - pre_target_hp
+			elif not enemy_state.is_alive():
+				var excess := player_report.damage_to_enemy - pre_target_hp - player_report.enemy_blocked
 				if excess > 0:
 					var sp_res: Dictionary = other.apply_damage(excess, false, true)
 					var sp_lost := int(sp_res.get("hp_lost", 0))
@@ -245,9 +262,10 @@ func resolve_reroll_spin(spin_result: SlotSpinResult, is_nudge: bool = false) ->
 		battle_ended.emit(false, _build_battle_summary(false))
 		return
 
-	var was_fever := fever_turns > 0
-	if player_state.win_streak >= 3 and fever_turns <= 0:
-		fever_turns = 2
+	if was_fever and player_state.fever_turns == pre_fever_turns:
+		player_state.fever_turns = maxi(0, pre_fever_turns - 1)
+	fever_turns = player_state.fever_turns
+	if not was_fever and player_state.is_in_fever():
 		fever_triggered.emit(fever_turns)
 	if was_fever:
 		# Fever Overdrive grants +1 bonus Ultimate charge and +30% bonus hit damage on winning spins.
@@ -259,7 +277,13 @@ func resolve_reroll_spin(spin_result: SlotSpinResult, is_nudge: bool = false) ->
 			player_report.enemy_hp_lost += dealt
 			total_damage_dealt += dealt
 			player_report.combat_log_line += " | FEVER +%d" % dealt
-		fever_turns = maxi(0, fever_turns - 1)
+			_ensure_living_target()
+			if are_all_enemies_defeated():
+				_clear_cursed_reels_hazard()
+				phase = BattlePhase.VICTORY
+				round_resolved.emit(spin_result, player_report, null)
+				battle_ended.emit(true, _build_battle_summary(true))
+				return
 
 	_check_boss_phase_shift(player_report)
 	_sync_cursed_reels_hazard()
@@ -278,11 +302,22 @@ func resolve_spin_turn(spin_result: SlotSpinResult) -> void:
 		_block_stale = false
 
 	_ensure_living_target()
-	var prev_streak := player_state.win_streak
+	if fever_turns > 0 and not player_state.is_in_fever():
+		player_state.fever_turns = fever_turns
+	var pre_fever_turns := player_state.fever_turns
+	var was_fever := player_state.is_in_fever()
 	var pre_target_hp := enemy_state.current_hp if enemy_state != null else 0
 	var player_report := SlotCombatResolver.resolve_player_spin(
 		spin_result, player_state, enemy_state, rng, relic_manager
 	)
+	if hunter_damage_bonus > 0.0 and player_report.enemy_hp_lost > 0 and enemy_state != null and enemy_state.is_alive():
+		var hunter_extra := maxi(1, roundi(float(player_report.enemy_hp_lost) * hunter_damage_bonus))
+		var h_res: Dictionary = enemy_state.apply_damage(hunter_extra, false, true)
+		var h_lost := int(h_res.get("hp_lost", 0))
+		player_report.enemy_hp_lost += h_lost
+		player_report.damage_to_enemy += int(h_res.get("incoming", 0))
+		if h_lost > 0:
+			player_report.combat_log_line += " | Hunter +%d" % h_lost
 
 	# Milestone 3: F2 Boss High-Roller Overclock (3x combos deal +100% bonus dmg!)
 	if boss_overclock_active and spin_result.combo_type == SlotSpinResult.ComboType.THREE_OF_A_KIND and player_report.enemy_hp_lost > 0 and enemy_state.is_alive():
@@ -306,8 +341,8 @@ func resolve_spin_turn(spin_result: SlotSpinResult) -> void:
 				var aoe_lost := int(aoe_res.get("hp_lost", 0))
 				player_report.enemy_hp_lost += aoe_lost
 				player_report.combat_log_line += " | AoE %s -%d" % [other.display_name, aoe_lost]
-			elif not enemy_state.is_alive() and player_report.damage_to_enemy > pre_target_hp:
-				var excess := player_report.damage_to_enemy - pre_target_hp
+			elif not enemy_state.is_alive():
+				var excess := player_report.damage_to_enemy - pre_target_hp - player_report.enemy_blocked
 				if excess > 0:
 					var sp_res: Dictionary = other.apply_damage(excess, false, true)
 					var sp_lost := int(sp_res.get("hp_lost", 0))
@@ -333,13 +368,10 @@ func resolve_spin_turn(spin_result: SlotSpinResult) -> void:
 		battle_ended.emit(false, _build_battle_summary(false))
 		return
 
-	var was_fever := fever_turns > 0
-	var hit_fever_streak := (
-		player_state.win_streak >= 3
-		or (prev_streak >= 2 and spin_result.is_winning_spin and not spin_result.is_hazard_outcome)
-	)
-	if hit_fever_streak and fever_turns <= 0:
-		fever_turns = 2
+	if was_fever and player_state.fever_turns == pre_fever_turns:
+		player_state.fever_turns = maxi(0, pre_fever_turns - 1)
+	fever_turns = player_state.fever_turns
+	if not was_fever and player_state.is_in_fever():
 		fever_triggered.emit(fever_turns)
 	if was_fever:
 		# Fever Overdrive grants +1 bonus Ultimate charge and +30% bonus hit damage on winning spins.
@@ -351,7 +383,13 @@ func resolve_spin_turn(spin_result: SlotSpinResult) -> void:
 			player_report.enemy_hp_lost += dealt
 			total_damage_dealt += dealt
 			player_report.combat_log_line += " | FEVER +%d" % dealt
-		fever_turns = maxi(0, fever_turns - 1)
+			_ensure_living_target()
+			if are_all_enemies_defeated():
+				_clear_cursed_reels_hazard()
+				phase = BattlePhase.VICTORY
+				round_resolved.emit(spin_result, player_report, null)
+				battle_ended.emit(true, _build_battle_summary(true))
+				return
 
 	_check_boss_phase_shift(player_report)
 
@@ -364,7 +402,7 @@ func resolve_spin_turn(spin_result: SlotSpinResult) -> void:
 	else:
 		enemy_report = CombatActionReport.new()
 	# Milestone 2: Second enemy in Double Battle takes its turn right after Enemy 1!
-	if enemies.size() >= 2 and enemies[1] != null and enemies[1].is_alive() and player_state.is_alive():
+	if enemies.size() >= 2 and enemies[1] != null and enemies[1].is_alive() and player_state.is_alive() and not _partner_spawned_this_turn:
 		var p_rep := SlotCombatResolver.resolve_enemy_intent(
 			partner_intent, enemies[1], player_state, rng, relic_manager
 		)
@@ -372,6 +410,16 @@ func resolve_spin_turn(spin_result: SlotSpinResult) -> void:
 		enemy_report.player_blocked += p_rep.player_blocked
 		enemy_report.player_hp_lost += p_rep.player_hp_lost
 		enemy_report.thorns_damage_to_enemy += p_rep.thorns_damage_to_enemy
+		enemy_report.bonus_holds_restored += p_rep.bonus_holds_restored
+		enemy_report.enemy_was_crit = enemy_report.enemy_was_crit or p_rep.enemy_was_crit
+		if enemy_report.lock_reel_index < 0 and p_rep.lock_reel_index >= 0:
+			enemy_report.lock_reel_index = p_rep.lock_reel_index
+			enemy_report.lock_reel_spins = p_rep.lock_reel_spins
+		if enemy_report.corrupt_cell_kind.is_empty() and not p_rep.corrupt_cell_kind.is_empty():
+			enemy_report.corrupt_cell_kind = p_rep.corrupt_cell_kind
+			enemy_report.corrupt_cell_turns = p_rep.corrupt_cell_turns
+		if enemy_report.sfx_cue.is_empty() and not p_rep.sfx_cue.is_empty():
+			enemy_report.sfx_cue = p_rep.sfx_cue
 		if not p_rep.combat_log_line.is_empty():
 			enemy_report.combat_log_line = (enemy_report.combat_log_line + " | " + p_rep.combat_log_line) if not enemy_report.combat_log_line.is_empty() else p_rep.combat_log_line
 
@@ -412,8 +460,11 @@ func resolve_spin_turn(spin_result: SlotSpinResult) -> void:
 	_check_boss_phase_shift(null)
 
 	turn_number += 1
+	_partner_spawned_this_turn = false
 	# Milestone 5: Shield Squire grants +4 Block every 2nd turn!
 	if player_state != null and player_state.active_companion_id == "shield_squire" and turn_number % 2 == 0:
+		if _block_stale:
+			player_state.clear_block()
 		player_state.add_block(4)
 		_block_stale = false
 	current_enemy_intent = _build_enemy_intent(turn_number)
@@ -543,7 +594,7 @@ func _clear_cursed_reels_hazard() -> void:
 
 
 func _build_enemy_intent(turn_idx: int) -> Dictionary:
-	var primary: CombatantState = enemies[0] if not enemies.is_empty() else enemy_state
+	var primary: CombatantState = enemies[0] if (not enemies.is_empty() and enemies[0] != null and enemies[0].is_alive()) else enemy_state
 	var intent := EnemyBehaviorAI.choose_intent(primary, turn_idx, player_state)
 	if boss_overclock_active and int(intent.get("damage", 0)) > 0:
 		intent["damage"] = roundi(float(int(intent["damage"])) * 1.25)

@@ -332,7 +332,7 @@ static func resolve_player_spin(
 							log_parts.append("Vamp +%d HP" % vh)
 					&"chain_lightning":
 						if enemy != null and enemy.is_alive():
-							var ch_hit := enemy.apply_damage(4, true)
+							var ch_hit := enemy.apply_damage(4, false, true)
 							var ch_lost := int(ch_hit["hp_lost"])
 							report.enemy_hp_lost += ch_lost
 							log_parts.append("Shock +%d" % ch_lost)
@@ -370,7 +370,7 @@ static func resolve_player_spin(
 				log_parts.append("Vampire +%d HP" % vr_h)
 		if player.has_curse(&"glass_cannon_mutator") and report.enemy_hp_lost > 0 and enemy != null and enemy.is_alive():
 			var gc_extra := maxi(1, roundi(float(report.enemy_hp_lost) * 0.50))
-			var gc_hit := enemy.apply_damage(gc_extra, true)
+			var gc_hit := enemy.apply_damage(gc_extra, false, true)
 			report.enemy_hp_lost += int(gc_hit["hp_lost"])
 			log_parts.append("Glass +%d" % int(gc_hit["hp_lost"]))
 

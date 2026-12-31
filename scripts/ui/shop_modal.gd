@@ -294,6 +294,7 @@ func _rebuild_entry_buttons() -> void:
 		selected_index = -1
 	else:
 		selected_index = clampi(selected_index, 0, _entry_buttons.size() - 1)
+	UIDesignSystem.make_scroll_children_pass(list_scroll)
 
 
 func _resolve_shop_entry_icon(entry: Dictionary) -> Texture2D:

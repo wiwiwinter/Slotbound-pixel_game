@@ -62,9 +62,10 @@ func get_discount_ratio() -> float:
 func get_restock_cost() -> int:
 	if free_restock_ready:
 		return 0
-	if economy_config == null:
-		return 12
-	return economy_config.compute_restock_price(restocks_this_visit, get_discount_ratio())
+	var base := 12 if economy_config == null else economy_config.compute_restock_price(restocks_this_visit, get_discount_ratio())
+	if heat_price_multiplier > 1.0:
+		return maxi(1, roundi(float(base) * heat_price_multiplier))
+	return base
 
 
 static func get_companion_display_name(companion_id: String) -> String:
@@ -533,6 +534,12 @@ func _reprice_remaining_stock() -> void:
 			base_p = economy_config.compute_service_price(32, current_floor, disc)
 		elif kind == &"service_reel_tune":
 			base_p = economy_config.compute_service_price(24, current_floor, disc)
+		elif kind == &"forge_purge_skull":
+			base_p = economy_config.compute_service_price(18, current_floor, disc)
+		elif kind == &"upgrade_stock":
+			base_p = economy_config.compute_service_price(economy_config.stock_upgrade_cost, current_floor, disc)
+		elif kind == &"upgrade_triline":
+			base_p = economy_config.compute_service_price(38, current_floor, disc)
 		elif kind == &"companion":
 			base_p = economy_config.compute_service_price(35, current_floor, disc)
 		elif kind == &"sigil_scroll":

@@ -1236,9 +1236,38 @@ func save_active_run(
 		var bstate: Dictionary = {}
 		if combat_ctrl != null:
 			bstate["turn_number"] = combat_ctrl.turn_number
+			bstate["targeted_enemy_idx"] = combat_ctrl.targeted_enemy_idx
+			bstate["boss_overclock_active"] = combat_ctrl.boss_overclock_active
+			bstate["boss_velvet_drum_active"] = combat_ctrl.boss_velvet_drum_active
+			var enemies_ser: Array = []
+			for e_u in combat_ctrl.enemies:
+				if e_u == null:
+					continue
+				var est: Dictionary = {}
+				for sk in e_u.statuses.keys():
+					est[String(sk)] = int(e_u.statuses[sk])
+				enemies_ser.append({
+					"unit_id": String(e_u.stats.unit_id) if e_u.stats != null else "",
+					"hp": e_u.current_hp,
+					"max_hp": e_u.max_hp,
+					"block": e_u.block,
+					"stolen_gold": e_u.stolen_gold,
+					"boss_phase": e_u.boss_phase,
+					"statuses": est,
+				})
+			bstate["enemies"] = enemies_ser
 			if combat_ctrl.enemy_state != null:
 				bstate["enemy_hp"] = combat_ctrl.enemy_state.current_hp
 				bstate["enemy_stolen_gold"] = combat_ctrl.enemy_state.stolen_gold
+			if combat_ctrl.player_state != null:
+				bstate["player_block"] = combat_ctrl.player_state.block
+				bstate["player_win_streak"] = combat_ctrl.player_state.win_streak
+				bstate["player_fever_turns"] = combat_ctrl.player_state.fever_turns
+				bstate["player_battle_damage_taken"] = combat_ctrl.player_state.battle_damage_taken
+				var pst: Dictionary = {}
+				for sk in combat_ctrl.player_state.statuses.keys():
+					pst[String(sk)] = int(combat_ctrl.player_state.statuses[sk])
+				bstate["player_statuses"] = pst
 			bstate["combat_rng_state"] = str(combat_ctrl.rng.state)
 		if slot_panel != null:
 			bstate["hold_charges"] = slot_panel.hold_charges
@@ -1422,6 +1451,8 @@ func apply_active_run(
 	# Restore run class, Heat, Mutator, Daily flag & RNG seed BEFORE restoring player & entering encounter.
 	pc.active_class_id = String(data.get("class_id", "ironclad"))
 	pc.heat_level = clampi(int(data.get("heat_level", 0)), 0, 5)
+	if sm != null:
+		sm.heat_price_multiplier = 1.15 if pc.heat_level >= 4 else 1.0
 	if data.has("mutator_id"):
 		var raw_rmut := String(data.get("mutator_id", "none"))
 		pc.active_mutator_id = raw_rmut if not get_mutator_def(raw_rmut).is_empty() else "none"
@@ -1478,11 +1509,52 @@ func apply_active_run(
 		var bs_dict := raw_bs as Dictionary
 		if combat_ctrl != null:
 			combat_ctrl.turn_number = maxi(1, int(bs_dict.get("turn_number", 1)))
-			if combat_ctrl.enemy_state != null and bs_dict.has("enemy_hp"):
-				combat_ctrl.enemy_state.current_hp = clampi(int(bs_dict["enemy_hp"]), 1, combat_ctrl.enemy_state.max_hp)
-				combat_ctrl.enemy_state.hp_changed.emit(combat_ctrl.enemy_state.current_hp, combat_ctrl.enemy_state.max_hp)
-			if combat_ctrl.enemy_state != null and bs_dict.has("enemy_stolen_gold"):
-				combat_ctrl.enemy_state.stolen_gold = maxi(0, int(bs_dict["enemy_stolen_gold"]))
+			combat_ctrl.boss_overclock_active = bool(bs_dict.get("boss_overclock_active", false))
+			combat_ctrl.boss_velvet_drum_active = bool(bs_dict.get("boss_velvet_drum_active", false))
+			var raw_enemies: Variant = bs_dict.get("enemies", [])
+			if raw_enemies is Array and not (raw_enemies as Array).is_empty():
+				for ei in range(mini((raw_enemies as Array).size(), combat_ctrl.enemies.size())):
+					var ed: Variant = (raw_enemies as Array)[ei]
+					var eu: CombatantState = combat_ctrl.enemies[ei]
+					if ed is Dictionary and eu != null:
+						eu.current_hp = clampi(int((ed as Dictionary).get("hp", eu.current_hp)), 0, eu.max_hp)
+						eu.block = maxi(0, int((ed as Dictionary).get("block", 0)))
+						eu.stolen_gold = maxi(0, int((ed as Dictionary).get("stolen_gold", 0)))
+						eu.boss_phase = clampi(int((ed as Dictionary).get("boss_phase", 1)), 1, 2)
+						eu.statuses.clear()
+						var raw_est: Variant = (ed as Dictionary).get("statuses", {})
+						if raw_est is Dictionary:
+							for sk in (raw_est as Dictionary).keys():
+								eu.statuses[StringName(String(sk))] = maxi(1, int((raw_est as Dictionary)[sk]))
+						eu.hp_changed.emit(eu.current_hp, eu.max_hp)
+				if bs_dict.has("targeted_enemy_idx"):
+					combat_ctrl.set_target_enemy(int(bs_dict["targeted_enemy_idx"]))
+			else:
+				if combat_ctrl.enemy_state != null and bs_dict.has("enemy_hp"):
+					combat_ctrl.enemy_state.current_hp = clampi(int(bs_dict["enemy_hp"]), 1, combat_ctrl.enemy_state.max_hp)
+					combat_ctrl.enemy_state.hp_changed.emit(combat_ctrl.enemy_state.current_hp, combat_ctrl.enemy_state.max_hp)
+				if combat_ctrl.enemy_state != null and bs_dict.has("enemy_stolen_gold"):
+					combat_ctrl.enemy_state.stolen_gold = maxi(0, int(bs_dict["enemy_stolen_gold"]))
+			if combat_ctrl.player_state != null:
+				if bs_dict.has("player_block"):
+					combat_ctrl.player_state.block = maxi(0, int(bs_dict["player_block"]))
+					combat_ctrl.player_state.block_changed.emit(combat_ctrl.player_state.block)
+				if bs_dict.has("player_win_streak"):
+					combat_ctrl.player_state.win_streak = maxi(0, int(bs_dict["player_win_streak"]))
+				if bs_dict.has("player_fever_turns"):
+					combat_ctrl.player_state.fever_turns = maxi(0, int(bs_dict["player_fever_turns"]))
+					combat_ctrl.fever_turns = combat_ctrl.player_state.fever_turns
+				if bs_dict.has("player_battle_damage_taken"):
+					combat_ctrl.player_state.battle_damage_taken = maxi(0, int(bs_dict["player_battle_damage_taken"]))
+				var raw_pst: Variant = bs_dict.get("player_statuses", {})
+				if raw_pst is Dictionary:
+					combat_ctrl.player_state.statuses.clear()
+					for sk in (raw_pst as Dictionary).keys():
+						combat_ctrl.player_state.statuses[StringName(String(sk))] = maxi(1, int((raw_pst as Dictionary)[sk]))
+			combat_ctrl.current_enemy_intent = combat_ctrl._build_enemy_intent(combat_ctrl.turn_number)
+			combat_ctrl.next_intent_preview = combat_ctrl._build_enemy_intent(combat_ctrl.turn_number + 1)
+			if combat_ctrl.enemies.size() >= 2 and combat_ctrl.enemies[1] != null and combat_ctrl.enemies[1].is_alive():
+				combat_ctrl.partner_intent = EnemyBehaviorAI.choose_intent(combat_ctrl.enemies[1], combat_ctrl.turn_number, combat_ctrl.player_state)
 			var c_state_str := String(bs_dict.get("combat_rng_state", ""))
 			if not c_state_str.is_empty():
 				combat_ctrl.rng.state = int(c_state_str)

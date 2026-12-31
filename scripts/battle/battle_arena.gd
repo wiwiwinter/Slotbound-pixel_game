@@ -76,8 +76,6 @@ var _phase_tween: Tween
 var _shake_tween: Tween
 var _summary_tween: Tween
 var _intent_pulse_tween: Tween
-var _enemy_hp_ghost_bar: ProgressBar = null
-var _enemy_hp_shader_mat: ShaderMaterial = null
 var _proc_enemy_hp_bar: Control = null
 var _enemy_dmg_preview: ColorRect = null
 var _boss_phase2_styled: bool = false
@@ -187,7 +185,7 @@ func show_inspect_banner(text: String) -> void:
 	set_combat_banner(text)
 	if vfx_layer == null or text.strip_edges().is_empty():
 		return
-	if _inspect_banner == null:
+	if not is_instance_valid(_inspect_banner) or not is_instance_valid(_inspect_banner_label):
 		_inspect_banner = PanelContainer.new()
 		_inspect_banner.name = "InspectBanner"
 		_inspect_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -217,7 +215,7 @@ func show_inspect_banner(text: String) -> void:
 		_inspect_banner_tween.tween_interval(2.8)
 		_inspect_banner_tween.tween_property(_inspect_banner, "modulate:a", 0.0, 0.25)
 		_inspect_banner_tween.tween_callback(func() -> void:
-			if _inspect_banner != null:
+			if is_instance_valid(_inspect_banner):
 				_inspect_banner.visible = false
 		)
 
@@ -476,6 +474,9 @@ func bind_companion(companion_id: String) -> void:
 		)
 		stage_layer.add_child(_companion_sprite)
 	if companion_id.is_empty():
+		if _companion_bob_tween != null and _companion_bob_tween.is_valid():
+			_companion_bob_tween.kill()
+			_companion_bob_tween = null
 		_companion_sprite.visible = false
 		_last_companion_id = ""
 		return
@@ -1944,15 +1945,20 @@ func _spawn_exchange_floating_numbers(
 func _clear_active_vfx() -> void:
 	if combat_summary_panel != null:
 		combat_summary_panel.visible = false
+	if _inspect_banner_tween != null and _inspect_banner_tween.is_valid():
+		_inspect_banner_tween.kill()
+		_inspect_banner_tween = null
 	if vfx_layer == null:
 		return
 	for child in vfx_layer.get_children():
-		if child.name != "SummaryAnchor":
+		if child.name == "InspectBanner":
+			child.visible = false
+		elif child.name != "SummaryAnchor":
 			child.queue_free()
 
 
 func _kill_arena_tweens() -> void:
-	for tw in [_intro_tween, _feedback_tween, _phase_tween, _shake_tween, _summary_tween, _partner_hit_tween]:
+	for tw in [_intro_tween, _feedback_tween, _phase_tween, _shake_tween, _summary_tween, _partner_hit_tween, _intent_pulse_tween, _companion_bob_tween, _inspect_banner_tween]:
 		if tw != null and tw.is_valid():
 			tw.kill()
 	if stage_layer != null:

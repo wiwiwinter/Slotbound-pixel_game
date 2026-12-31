@@ -75,8 +75,8 @@ func _run_all_tests() -> void:
 	_assert_cond(f4_boss.enemy_stats != null and f4_boss.enemy_stats.unit_id == &"arch_croupier", "Floor 4 Boss must be The Arch-Croupier")
 	var intent := EnemyBehaviorAI.choose_intent(CombatantState.new(f4_boss.enemy_stats), 1)
 	_assert_cond(not String(intent.get("display", "")).is_empty(), "Arch-Croupier Boss AI must produce valid intent")
-	bs.battle_arena.apply_encounter_environment(4, EncounterNodeData.EncounterType.NORMAL)
-	_assert_cond(bs.battle_arena.active_environment_id == &"abyssal" and bs.battle_arena.backdrop_rect.texture != null, "Floor 4 Normal must use Abyssal Vault background")
+	bs.battle_arena.apply_encounter_environment(5, EncounterNodeData.EncounterType.NORMAL)
+	_assert_cond(bs.battle_arena.active_environment_id == &"abyssal" and bs.battle_arena.backdrop_rect.texture != null, "Floor 5 Normal must use Abyssal Void background")
 	_assert_cond(CodexData.BESTIARY_ENTRIES.size() >= 12, "Bestiary must include at least 12 enemies/bosses including The Arch-Croupier")
 	evidence.append("Floor 4 Abyssal & Arch-Croupier -> verified Abyssal background, Arch-Croupier boss stats/AI, and 12-entry Bestiary")
 

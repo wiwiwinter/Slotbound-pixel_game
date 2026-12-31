@@ -586,5 +586,9 @@ func _handle_android_back() -> void:
 		battle_screen.inventory_modal.close_modal()
 	elif battle_screen.guide_overlay.visible:
 		battle_screen.close_guide()
+	elif battle_screen.consumable_confirm_overlay != null and battle_screen.consumable_confirm_overlay.visible:
+		battle_screen._close_consumable_confirm()
+	elif battle_screen.casino_modal != null and battle_screen.casino_modal.visible:
+		battle_screen.casino_modal.cash_out()
 	elif not main_menu.visible:
 		open_settings(false)

@@ -271,8 +271,6 @@ func on_combat_finished(
 	)
 	var cat := _inventory.catalog if _inventory != null else null
 	var defeated_stats := current_encounter.enemy_stats if current_encounter != null else null
-	if _save_manager != null and defeated_stats != null and not defeated_stats.unit_id.is_empty():
-		_save_manager.record_enemy_kill(String(defeated_stats.unit_id))
 	if defeated_stats != null and defeated_stats.refogs_map_on_death:
 		refog_floor_map()
 	if is_daily_run and not daily_streak_credited and enc_type == EncounterNodeData.EncounterType.BOSS and _save_manager != null and not daily_date_key.is_empty():

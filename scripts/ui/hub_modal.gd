@@ -384,6 +384,7 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func close_hub() -> void:
+	_close_altar_confirm()
 	if not visible:
 		return
 	visible = false
@@ -1333,6 +1334,40 @@ func _build_chronicle_ledger_view() -> void:
 		)
 		sub_row.add_child(sbtn)
 	content_list.add_child(sub_row)
+
+	if _save_manager != null and _save_manager.has_method("get_daily_bounties"):
+		var bounties: Array[Dictionary] = _save_manager.get_daily_bounties()
+		if not bounties.is_empty():
+			var bounty_panel := PanelContainer.new()
+			bounty_panel.name = "DailyBountiesPanel"
+			bounty_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			UIDesignSystem.style_recessed_box(bounty_panel, Color("#D8A648"), 12, 6)
+			var bvb := VBoxContainer.new()
+			bvb.add_theme_constant_override("separation", 3)
+			bounty_panel.add_child(bvb)
+
+			var bhdr := Label.new()
+			UIDesignSystem.apply_number_font(bhdr, 10)
+			bhdr.add_theme_color_override("font_color", Color("#FFD966"))
+			bhdr.text = "Daily Contracts (Today):"
+			bvb.add_child(bhdr)
+
+			for b in bounties:
+				var is_done := bool(b.get("done", false))
+				var reward_amt := int(b.get("reward", 25))
+				var blbl := Label.new()
+				blbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				UIDesignSystem.apply_number_font(blbl, 9)
+				var tag := "[DONE]" if is_done else ("+%d Shards" % reward_amt)
+				blbl.text = "%s %s: %s (%s)" % [
+					"◆" if is_done else "◇",
+					String(b.get("title", "Contract")),
+					String(b.get("desc", "")),
+					tag,
+				]
+				blbl.add_theme_color_override("font_color", Color("#6AE88A") if is_done else Color("#E8DEC8"))
+				bvb.add_child(blbl)
+			content_list.add_child(bounty_panel)
 
 	if _history_subtab == "milestones":
 		var done_cnt := _save_manager.unlocked_achievements.size()

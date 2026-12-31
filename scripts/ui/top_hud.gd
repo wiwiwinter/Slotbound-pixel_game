@@ -252,6 +252,14 @@ func set_in_combat(in_combat: bool) -> void:
 	_in_combat = in_combat
 	if sanctuary_button != null:
 		sanctuary_button.visible = not in_combat
+	if in_combat:
+		if _sanctuary_glow_tween != null and _sanctuary_glow_tween.is_valid():
+			_sanctuary_glow_tween.kill()
+			_sanctuary_glow_tween = null
+		if sanctuary_button != null:
+			sanctuary_button.modulate = Color.WHITE
+	else:
+		_start_sanctuary_idle_glow()
 
 
 func _build_hero_portrait_crest() -> void:
@@ -339,6 +347,10 @@ func _start_sanctuary_idle_glow() -> void:
 		return
 	if _sanctuary_glow_tween != null and _sanctuary_glow_tween.is_valid():
 		_sanctuary_glow_tween.kill()
+		_sanctuary_glow_tween = null
+	sanctuary_button.modulate = Color.WHITE
+	if UIMotion.reduced_motion or not sanctuary_button.visible:
+		return
 	_sanctuary_glow_tween = sanctuary_button.create_tween().set_loops()
 	_sanctuary_glow_tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_sanctuary_glow_tween.tween_property(sanctuary_button, "modulate", Color(1.10, 1.07, 0.94, 1.0), 1.35)

@@ -131,7 +131,8 @@ func _run_all_tests() -> void:
 	var env_cases := [
 		[1, EncounterNodeData.EncounterType.NORMAL, &"badlands"],
 		[2, EncounterNodeData.EncounterType.NORMAL, &"crypt"],
-		[3, EncounterNodeData.EncounterType.NORMAL, &"vault"],
+		[3, EncounterNodeData.EncounterType.NORMAL, &"frozen_vault"],
+		[4, EncounterNodeData.EncounterType.NORMAL, &"vault"],
 		[1, EncounterNodeData.EncounterType.BOSS, &"boss"],
 		[1, EncounterNodeData.EncounterType.REST, &"rest"],
 		[1, EncounterNodeData.EncounterType.MERCHANT, &"alcove"],

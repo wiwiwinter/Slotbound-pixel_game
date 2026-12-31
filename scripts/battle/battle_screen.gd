@@ -525,7 +525,10 @@ func open_guide() -> void:
 
 func close_guide() -> void:
 	guide_overlay.visible = false
-	top_hud.guide_button.grab_focus()
+	if top_hud != null and top_hud.menu_button != null and top_hud.menu_button.visible:
+		top_hud.menu_button.grab_focus()
+	elif slot_machine_panel != null and slot_machine_panel.spin_button != null:
+		slot_machine_panel.spin_button.grab_focus()
 	guide_closed.emit()
 
 
@@ -550,7 +553,10 @@ func _on_hub_closed() -> void:
 		outcome_overlay.visible = true
 		restart_battle_button.grab_focus()
 		return
-	top_hud.guide_button.grab_focus()
+	if top_hud != null and top_hud.menu_button != null and top_hud.menu_button.visible:
+		top_hud.menu_button.grab_focus()
+	elif slot_machine_panel != null and slot_machine_panel.spin_button != null:
+		slot_machine_panel.spin_button.grab_focus()
 
 
 func _on_hub_save_run_requested() -> void:
@@ -560,7 +566,9 @@ func _on_hub_save_run_requested() -> void:
 		inventory_manager,
 		relic_manager,
 		shop_manager,
-		slot_machine_panel.probability_config
+		slot_machine_panel.probability_config,
+		combat_controller,
+		slot_machine_panel
 	)
 	hub_modal.show_feedback(
 		"Run progress saved to disk." if ok else "Could not save run right now.",
@@ -1772,6 +1780,10 @@ func _on_battle_started(player: CombatantState, enemy: CombatantState) -> void:
 	var cdef := HeroClassData.get_class_def(progression_controller.active_class_id)
 	var cur_heat := progression_controller.heat_level if progression_controller != null else 0
 	combat_controller.active_heat_level = cur_heat
+	if save_manager != null and enemy != null and enemy.stats != null:
+		combat_controller.hunter_damage_bonus = save_manager.get_bestiary_hunter_bonus(enemy.stats.unit_id)
+	else:
+		combat_controller.hunter_damage_bonus = 0.0
 	if shop_manager != null:
 		shop_manager.heat_price_multiplier = 1.15 if cur_heat >= 4 else 1.0
 	var h3_hold_penalty := 1 if cur_heat >= 3 else 0
@@ -1912,6 +1924,8 @@ func _on_round_resolved(
 	# Live Relic, Elemental Reaction, Companion & Sabotage Trigger Popups + Fever Ignite SFX
 	if player_report != null and not player_report.reaction_callout.is_empty():
 		battle_arena.show_relic_trigger_toast(player_report.reaction_callout, UIDesignSystem.get_ui_icon(&"prism"))
+		if save_manager != null and (player_report.reaction_callout.contains("SHATTER") or player_report.reaction_callout.contains("RIPOSTE")):
+			save_manager.complete_daily_bounty(&"daily_reaction")
 	if player_report != null and not player_report.companion_callout.is_empty():
 		battle_arena.show_relic_trigger_toast(player_report.companion_callout, UIDesignSystem.get_ui_icon(&"forge"))
 	if slot_machine_panel != null and not slot_machine_panel.active_sabotage.is_empty():
@@ -1920,6 +1934,7 @@ func _on_round_resolved(
 				if sym != null and sym.symbol_id == &"gold":
 					combat_controller.player_state.apply_damage(3, false, true)
 					battle_arena.show_relic_trigger_toast("Mimic Coin Trap! -3 HP", UIDesignSystem.get_ui_icon(&"blood_altar"))
+					_sync_hud_only()
 					break
 		slot_machine_panel.clear_enemy_sabotage()
 	if player_report != null and not player_report.combat_log_line.is_empty():
@@ -1986,9 +2001,10 @@ func _check_combat_milestones(
 		_try_award_milestone("high_roller_100")
 	if spin != null and spin.combo_type == SlotSpinResult.ComboType.JACKPOT_WILD:
 		_try_award_milestone("wild_jackpot")
-	if enemy_defeated and combat_controller.enemy_state != null and combat_controller.enemy_state.stats != null and combat_controller.enemy_state.stats.is_boss:
+	var primary_e: CombatantState = combat_controller.enemies[0] if (combat_controller != null and not combat_controller.enemies.is_empty()) else (combat_controller.enemy_state if combat_controller != null else null)
+	if enemy_defeated and primary_e != null and primary_e.stats != null and primary_e.stats.is_boss:
 		_try_award_milestone("first_boss")
-		if combat_controller.enemy_state.stats.unit_id == &"croupier_lich":
+		if primary_e.stats.unit_id == &"croupier_lich":
 			_try_award_milestone("floor3_victor")
 		if progression_controller != null and progression_controller.heat_level >= 3:
 			_try_award_milestone("heat3_clear")
@@ -2043,13 +2059,20 @@ func _on_fever_triggered(turns_left: int) -> void:
 
 func _on_battle_ended(is_victory: bool, summary: Dictionary) -> void:
 	slot_machine_panel.set_combat_locked(true)
-	if is_victory and combat_controller != null and combat_controller.enemy_state != null and combat_controller.enemy_state.stats != null and save_manager != null:
-		var estats := combat_controller.enemy_state.stats
-		var is_el := (not estats.is_boss) and estats.relic_drop_chance >= 0.99
-		var bounty := save_manager.record_enemy_kill_with_bounty(String(estats.unit_id), estats.is_boss, is_el)
-		if bounty > 0 and battle_arena != null:
-			battle_arena.show_relic_trigger_toast("Bestiary New! +%d Shards" % bounty, UIDesignSystem.get_ui_icon(&"treasure"))
-		if estats.is_boss and combat_controller.player_state != null and combat_controller.player_state.battle_damage_taken == 0:
+	if is_victory and combat_controller != null and save_manager != null:
+		var defeated_list: Array[CombatantState] = combat_controller.enemies if not combat_controller.enemies.is_empty() else ([combat_controller.enemy_state] if combat_controller.enemy_state != null else [])
+		if defeated_list.size() >= 2:
+			save_manager.complete_daily_bounty(&"daily_duo_win")
+		var primary_e: CombatantState = defeated_list[0] if not defeated_list.is_empty() else null
+		for foe in defeated_list:
+			if foe != null and foe.stats != null:
+				var is_el := (not foe.stats.is_boss) and foe.stats.relic_drop_chance >= 0.99
+				var bounty := save_manager.record_enemy_kill_with_bounty(String(foe.stats.unit_id), foe.stats.is_boss, is_el)
+				if is_el:
+					save_manager.complete_daily_bounty(&"daily_elite")
+				if bounty > 0 and battle_arena != null:
+					battle_arena.show_relic_trigger_toast("Bestiary New! +%d Shards" % bounty, UIDesignSystem.get_ui_icon(&"treasure"))
+		if primary_e != null and primary_e.stats != null and primary_e.stats.is_boss and combat_controller.player_state != null and combat_controller.player_state.battle_damage_taken == 0:
 			var flaw := save_manager.award_flawless_boss_bounty()
 			if flaw > 0 and battle_arena != null:
 				battle_arena.show_relic_trigger_toast("Flawless Boss! +%d Shards" % flaw, UIDesignSystem.get_ui_icon(&"prism"))
@@ -2217,14 +2240,16 @@ func _on_ultimate_requested() -> void:
 	battle_arena.show_relic_trigger_toast(msg.left(28), UIDesignSystem.get_ui_icon(&"prism"))
 	battle_arena.set_combat_banner(msg)
 	combat_log.add_line("T%d %s" % [combat_controller.turn_number, msg])
-	var killed := e != null and not e.is_alive()
+	var had_duo := combat_controller.has_double_battle()
+	var killed := combat_controller.apply_ultimate(rep)
 	if progression_controller != null and progression_controller.run_stats != null:
 		progression_controller.run_stats.record_round(null, rep, null, killed)
 	_check_combat_milestones(rep, null, killed)
 	battle_arena.play_class_ultimate_vfx(p.hero_class_id)
 	battle_arena.play_exchange_feedback(rep, null, killed, null)
+	if had_duo and rep.damage_to_enemy > 0:
+		battle_arena.play_partner_hit_feedback(maxi(4, roundi(float(rep.damage_to_enemy) * 0.65)), false)
 	_sync_hud_and_arena()
-	combat_controller.apply_ultimate(rep)
 
 
 func sync_hud_and_arena() -> void:
@@ -2511,7 +2536,7 @@ func _build_combat_log_modal() -> void:
 	_combat_log_label.add_theme_font_size_override("font_size", UIDesignSystem.FONT_CAPTION)
 	_combat_log_label.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
 	scroll.add_child(_combat_log_label)
-	UIDesignSystem.make_scroll_children_pass(scroll)
+	UIDesignSystem.configure_touch_scroll(scroll)
 
 	var close_btn := Button.new()
 	close_btn.custom_minimum_size = Vector2(0, 44)

@@ -105,6 +105,9 @@ func _ready() -> void:
 
 	_apply_styles()
 	_rebuild_clean_menu_layout()
+	if boss_preview != null and not boss_preview.visible and boss_animator != null:
+		boss_animator.set_process(false)
+	UIDesignSystem.configure_touch_scroll(menu_scroll)
 	# M7: Hide Exit button on mobile builds where OS handles app switching
 	if OS.has_feature("mobile"):
 		quit_button.visible = false

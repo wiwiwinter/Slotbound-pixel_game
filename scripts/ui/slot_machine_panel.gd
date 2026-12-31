@@ -447,11 +447,15 @@ func update_ultimate_button(charge: int, max_charge: int, class_id: String = "ir
 			status_tag.visible = false
 		if not _was_ult_ready and is_inside_tree():
 			sfx_hooks.play_cue(&"relic_chime", 1.25)
-		if (_ult_pulse_tween == null or not _ult_pulse_tween.is_valid()) and is_inside_tree():
+		if not UIMotion.reduced_motion and (_ult_pulse_tween == null or not _ult_pulse_tween.is_valid()) and is_inside_tree():
 			_ult_pulse_tween = ultimate_button.create_tween().set_loops()
 			_ult_pulse_tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 			_ult_pulse_tween.tween_property(ultimate_button, "modulate", Color(1.14, 1.12, 1.02, 1.0), 0.55)
 			_ult_pulse_tween.tween_property(ultimate_button, "modulate", Color.WHITE, 0.55)
+		elif UIMotion.reduced_motion and _ult_pulse_tween != null and _ult_pulse_tween.is_valid():
+			_ult_pulse_tween.kill()
+			_ult_pulse_tween = null
+			ultimate_button.modulate = Color.WHITE
 	else:
 		if _ult_meter_display != null and _ult_meter_display.material is ShaderMaterial:
 			(_ult_meter_display.material as ShaderMaterial).set_shader_parameter("active", 0.0)
@@ -812,7 +816,15 @@ func set_player_hp_cache(hp: int) -> void:
 
 func request_reroll(source_control: Control = null) -> bool:
 	if reroll_charges <= 0:
-		if _player_hp_cache > BLOOD_REROLL_HP_COST and not is_spinning and not combat_locked and current_state == ViewState.READY:
+		if (
+			_player_hp_cache > BLOOD_REROLL_HP_COST
+			and not is_spinning
+			and not combat_locked
+			and current_state == ViewState.READY
+			and get_staged_hold_count() < reel_controllers.size()
+			and probability_config != null
+			and probability_config.get_total_weight() > 0.0
+		):
 			blood_reroll_requested.emit(BLOOD_REROLL_HP_COST)
 			return _start_spin_sequence(source_control, true)
 		return false

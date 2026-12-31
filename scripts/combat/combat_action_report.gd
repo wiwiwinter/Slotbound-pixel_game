@@ -31,5 +31,4 @@ var sfx_cue: StringName = &""
 var reaction_callout: String = ""
 var is_aoe_hit: bool = false
 var overkill_splash_damage: int = 0
-var sabotage_kind: StringName = &""
 var companion_callout: String = ""

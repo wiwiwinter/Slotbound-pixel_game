@@ -432,11 +432,17 @@ func get_max_rerolls_per_battle() -> int:
 	return total
 
 
+func _scaled_relic_int(rel: RelicData, base_val: int) -> int:
+	if base_val <= 0:
+		return base_val
+	return roundi(float(base_val) * 1.5) if is_relic_awakened(rel.relic_id) else base_val
+
+
 func get_battle_start_block() -> int:
 	var total := 0
 	for rel in collected_relics:
 		if rel != null:
-			total += rel.battle_start_block
+			total += _scaled_relic_int(rel, rel.battle_start_block)
 	return total
 
 
@@ -444,7 +450,7 @@ func get_reroll_block_bonus() -> int:
 	var total := 0
 	for rel in collected_relics:
 		if rel != null:
-			total += rel.reroll_grants_block
+			total += _scaled_relic_int(rel, rel.reroll_grants_block)
 	return total
 
 
@@ -452,7 +458,7 @@ func get_on_crit_heal() -> int:
 	var total := 0
 	for rel in collected_relics:
 		if rel != null:
-			total += rel.on_crit_heal
+			total += _scaled_relic_int(rel, rel.on_crit_heal)
 	if has_synergy(&"storm_executioner"):
 		total += 2
 	return total
@@ -462,7 +468,7 @@ func get_heal_block_bonus() -> int:
 	var total := 0
 	for rel in collected_relics:
 		if rel != null:
-			total += rel.heal_grants_block
+			total += _scaled_relic_int(rel, rel.heal_grants_block)
 	if has_synergy(&"crimson_alchemist"):
 		total += 3
 	return total
@@ -472,7 +478,7 @@ func get_sword_flat_bonus() -> int:
 	var total := 0
 	for rel in collected_relics:
 		if rel != null:
-			total += rel.sword_flat_damage
+			total += _scaled_relic_int(rel, rel.sword_flat_damage)
 	return total
 
 
@@ -480,7 +486,7 @@ func get_lightning_flat_bonus() -> int:
 	var total := 0
 	for rel in collected_relics:
 		if rel != null:
-			total += rel.lightning_flat_damage
+			total += _scaled_relic_int(rel, rel.lightning_flat_damage)
 	return total
 
 
@@ -488,7 +494,7 @@ func get_extra_gold_on_gold_symbol() -> int:
 	var total := 0
 	for rel in collected_relics:
 		if rel != null:
-			total += rel.extra_gold_on_match
+			total += _scaled_relic_int(rel, rel.extra_gold_on_match)
 	return total
 
 

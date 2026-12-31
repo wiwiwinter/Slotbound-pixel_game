@@ -483,6 +483,10 @@ static func apply_choice_effect(
 		&"attack":
 			var amt := int(option.get("amount", 1))
 			player.attack += amt
+			var def_amt := int(option.get("def_amount", 0))
+			if def_amt != 0:
+				player.defense += def_amt
+				return "Attack +%d (Now %d) & Defense +%d (Now %d)." % [amt, player.attack, def_amt, player.defense]
 			return "Attack increased by +%d (Now %d)." % [amt, player.attack]
 		&"defense":
 			var amt := int(option.get("amount", 1))
@@ -531,7 +535,7 @@ static func apply_choice_effect(
 			if prob_config != null:
 				prob_config.add_weight_modifier(&"skull", -2.0)
 			return "Blood Altar pact: -8 Max HP, +%d Attack, and -2 Skull weight." % atk_gain
-		&"cursed_anvil", &"mystery_cashout", &"roulette_gamble", &"cauldron_gulp", &"beggar_blessing", &"forge_dust":
+		&"cursed_anvil", &"mystery_cashout", &"roulette_gamble", &"cauldron_gulp", &"beggar_blessing", &"forge_dust", &"reveal_floor_map":
 			var m_res := MysteryEventCatalog.apply_effect(kind, option, player, prob_config, inventory, relic_mgr)
 			if not m_res.is_empty():
 				return m_res

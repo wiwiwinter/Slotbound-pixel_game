@@ -98,6 +98,7 @@ static func build_options(
 				"label": "Share Bread (Heal +10 HP & +6 Gold)",
 				"kind": &"mystery_cashout",
 				"amount": 6,
+				"heal_amount": 10,
 				"cost": 0,
 			})
 			return opts
@@ -131,6 +132,7 @@ static func build_options(
 				"label": "Oil the Gears (+2 Attack & +1 Defense) [%dG]" % temper_cost,
 				"kind": &"attack",
 				"amount": 2,
+				"def_amount": 1,
 				"cost": temper_cost,
 			})
 			opts.append({
@@ -253,6 +255,7 @@ static func build_options(
 				"label": "Vault Tribute (+45 Gold & Heal +16 HP)",
 				"kind": &"mystery_cashout",
 				"amount": 45,
+				"heal_amount": 16,
 				"cost": 0,
 			})
 			return opts
@@ -312,7 +315,7 @@ static func apply_effect(
 		&"mystery_cashout":
 			var g_amt := int(option.get("amount", 16))
 			player.add_gold(g_amt)
-			var h_amt := player.heal(8)
+			var h_amt := player.heal(int(option.get("heal_amount", 8)))
 			return "Safe Cashout: +%dG and healed +%d HP." % [g_amt, h_amt]
 		&"roulette_gamble":
 			var hp_bet := int(option.get("hp_cost", 8))

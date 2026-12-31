@@ -370,16 +370,25 @@ func refresh_boost_indicators() -> void:
 	_refresh_textures()
 
 
+var _last_tap_msec: int = -1000
+
+
 func _on_cell_gui_input(cell_idx: int, event: InputEvent) -> void:
 	if state != ReelState.IDLE:
 		return
 	var tapped := false
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+	if event is InputEventScreenTouch and event.pressed:
 		tapped = true
-	elif event is InputEventScreenTouch and event.pressed:
-		tapped = true
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		# Avoid double-toggling Hold on Android where emulate_mouse_from_touch fires both ScreenTouch + emulated MouseButton.
+		if event.device != InputEvent.DEVICE_ID_EMULATION:
+			tapped = true
 	if not tapped:
 		return
+	var now_ms := Time.get_ticks_msec()
+	if now_ms - _last_tap_msec < 120:
+		return
+	_last_tap_msec = now_ms
 	if cell_idx >= 1 and cell_idx < _buffer_symbols.size():
 		var sym := _buffer_symbols[cell_idx]
 		if sym != null:

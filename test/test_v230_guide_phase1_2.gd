@@ -1,6 +1,6 @@
 extends SceneTree
 
-# Tests for Slotbound Feature Ideas Guide — Phase 1 (U1-U4 + Heat Codex sync)
+# Tests for DEVIL'S GAMBLE Feature Ideas Guide — Phase 1 (U1-U4 + Heat Codex sync)
 # and Phase 2 (G2 Elite affixes, G3 Boss P2 HEX, G4 Rest symbol upgrade, G5 Next-two intents, A1 Haptics).
 
 var _failures: int = 0

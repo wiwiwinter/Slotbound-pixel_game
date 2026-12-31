@@ -31,43 +31,44 @@ static func evaluate_grid(
 					var tag := "Top" if row_idx == 0 else "Bot"
 					_award_grid_bonus(res, sub_res.matched_symbol, tag, 14 if is_triple else 6, 10 if is_triple else 5, 14 if is_triple else 6, pattern_scale, symbol_levels)
 
-	# 3x3 Grid Patterns (always active): Diagonals / X-Cross, Vertical Column Flushes, and 4-Corners.
+	# 3x3 Grid Patterns (unlocked via Tri-Line Prism): Diagonals / X-Cross, Vertical Column Flushes, and 4-Corners.
 	if reel_windows.size() >= 3 and _grid_is_complete(reel_windows):
-		var diag_a := _eval_pattern_cells(reel_windows, [Vector2i(0, 0), Vector2i(1, 1), Vector2i(2, 2)])
-		var diag_b := _eval_pattern_cells(reel_windows, [Vector2i(0, 2), Vector2i(1, 1), Vector2i(2, 0)])
-		if diag_a != null and diag_b != null:
-			res.grid_pattern_names.append("X-Cross")
-			_add_unique_cells(res.grid_pattern_cells, [Vector2i(0, 0), Vector2i(1, 1), Vector2i(2, 2), Vector2i(0, 2), Vector2i(2, 0)])
-			if diag_a.symbol_id == diag_b.symbol_id:
-				_award_grid_bonus(res, diag_a, "X-Cross", 14, 12, 18, pattern_scale, symbol_levels)
+		if multi_line_enabled:
+			var diag_a := _eval_pattern_cells(reel_windows, [Vector2i(0, 0), Vector2i(1, 1), Vector2i(2, 2)])
+			var diag_b := _eval_pattern_cells(reel_windows, [Vector2i(0, 2), Vector2i(1, 1), Vector2i(2, 0)])
+			if diag_a != null and diag_b != null:
+				res.grid_pattern_names.append("X-Cross")
+				_add_unique_cells(res.grid_pattern_cells, [Vector2i(0, 0), Vector2i(1, 1), Vector2i(2, 2), Vector2i(0, 2), Vector2i(2, 0)])
+				if diag_a.symbol_id == diag_b.symbol_id:
+					_award_grid_bonus(res, diag_a, "X-Cross", 14, 12, 18, pattern_scale, symbol_levels)
+				else:
+					_award_grid_bonus(res, diag_a, "X-Diag \\", 7, 6, 9, pattern_scale, symbol_levels)
+					_award_grid_bonus(res, diag_b, "X-Diag /", 7, 6, 9, pattern_scale, symbol_levels)
 			else:
-				_award_grid_bonus(res, diag_a, "X-Diag \\", 7, 6, 9, pattern_scale, symbol_levels)
-				_award_grid_bonus(res, diag_b, "X-Diag /", 7, 6, 9, pattern_scale, symbol_levels)
-		else:
-			if diag_a != null:
-				res.grid_pattern_names.append("Diag \\")
-				_add_unique_cells(res.grid_pattern_cells, [Vector2i(0, 0), Vector2i(1, 1), Vector2i(2, 2)])
-				_award_grid_bonus(res, diag_a, "Diag \\", 8, 7, 10, pattern_scale, symbol_levels)
-			if diag_b != null:
-				res.grid_pattern_names.append("Diag /")
-				_add_unique_cells(res.grid_pattern_cells, [Vector2i(0, 2), Vector2i(1, 1), Vector2i(2, 0)])
-				_award_grid_bonus(res, diag_b, "Diag /", 8, 7, 10, pattern_scale, symbol_levels)
+				if diag_a != null:
+					res.grid_pattern_names.append("Diag \\")
+					_add_unique_cells(res.grid_pattern_cells, [Vector2i(0, 0), Vector2i(1, 1), Vector2i(2, 2)])
+					_award_grid_bonus(res, diag_a, "Diag \\", 8, 7, 10, pattern_scale, symbol_levels)
+				if diag_b != null:
+					res.grid_pattern_names.append("Diag /")
+					_add_unique_cells(res.grid_pattern_cells, [Vector2i(0, 2), Vector2i(1, 1), Vector2i(2, 0)])
+					_award_grid_bonus(res, diag_b, "Diag /", 8, 7, 10, pattern_scale, symbol_levels)
 
-		for col_idx in range(3):
-			var col_cells: Array[Vector2i] = [Vector2i(col_idx, 0), Vector2i(col_idx, 1), Vector2i(col_idx, 2)]
-			var col_sym := _eval_pattern_cells(reel_windows, col_cells)
-			if col_sym != null:
-				var cname := "Col %d Flush" % (col_idx + 1)
-				res.grid_pattern_names.append(cname)
-				_add_unique_cells(res.grid_pattern_cells, col_cells)
-				_award_grid_bonus(res, col_sym, cname, 7, 6, 9, pattern_scale, symbol_levels)
+			for col_idx in range(3):
+				var col_cells: Array[Vector2i] = [Vector2i(col_idx, 0), Vector2i(col_idx, 1), Vector2i(col_idx, 2)]
+				var col_sym := _eval_pattern_cells(reel_windows, col_cells)
+				if col_sym != null:
+					var cname := "Col %d Flush" % (col_idx + 1)
+					res.grid_pattern_names.append(cname)
+					_add_unique_cells(res.grid_pattern_cells, col_cells)
+					_award_grid_bonus(res, col_sym, cname, 7, 6, 9, pattern_scale, symbol_levels)
 
-		var corner_cells: Array[Vector2i] = [Vector2i(0, 0), Vector2i(2, 0), Vector2i(0, 2), Vector2i(2, 2)]
-		var corner_sym := _eval_pattern_cells(reel_windows, corner_cells)
-		if corner_sym != null:
-			res.grid_pattern_names.append("4-Corners")
-			_add_unique_cells(res.grid_pattern_cells, corner_cells)
-			_award_grid_bonus(res, corner_sym, "4-Corners", 12, 10, 15, pattern_scale, symbol_levels)
+			var corner_cells: Array[Vector2i] = [Vector2i(0, 0), Vector2i(2, 0), Vector2i(0, 2), Vector2i(2, 2)]
+			var corner_sym := _eval_pattern_cells(reel_windows, corner_cells)
+			if corner_sym != null:
+				res.grid_pattern_names.append("4-Corners")
+				_add_unique_cells(res.grid_pattern_cells, corner_cells)
+				_award_grid_bonus(res, corner_sym, "4-Corners", 12, 10, 15, pattern_scale, symbol_levels)
 
 		if not cell_hazards.is_empty():
 			_evaluate_cell_hazards(res, reel_windows, cell_hazards)

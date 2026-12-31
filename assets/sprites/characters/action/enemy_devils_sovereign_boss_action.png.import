@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b71c7dsirt33p"
-path="res://.godot/imported/enemy_slotbound_sovereign_boss_idle.png-0ca1c2378002cfad8edd2e651f6da42c.ctex"
+uid="uid://es5itdcyshna"
+path="res://.godot/imported/enemy_devils_sovereign_boss_action.png-804722a1388fb68fddbe7051aa608e20.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/characters/idle/enemy_slotbound_sovereign_boss_idle.png"
-dest_files=["res://.godot/imported/enemy_slotbound_sovereign_boss_idle.png-0ca1c2378002cfad8edd2e651f6da42c.ctex"]
+source_file="res://assets/sprites/characters/action/enemy_devils_sovereign_boss_action.png"
+dest_files=["res://.godot/imported/enemy_devils_sovereign_boss_action.png-804722a1388fb68fddbe7051aa608e20.ctex"]
 
 [params]
 

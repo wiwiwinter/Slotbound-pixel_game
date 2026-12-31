@@ -10,7 +10,7 @@ $passed = 0
 $failed = 0
 $failedList = @()
 
-Write-Host "=== SLOTBOUND Test Runner ($($testFiles.Count) suites) ==="
+Write-Host "=== DEVIL'S GAMBLE Test Runner ($($testFiles.Count) suites) ==="
 foreach ($file in $testFiles) {
 	$resPath = "res://test/$($file.Name)"
 	Write-Host "== Running $resPath"

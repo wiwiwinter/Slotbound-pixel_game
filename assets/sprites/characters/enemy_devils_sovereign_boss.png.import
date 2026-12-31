@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bu1rs1326umvx"
-path="res://.godot/imported/slotbound_icon_preview.png-76507075e9a1e5db99f63009f927f81d.ctex"
+uid="uid://ddhbaifxgofow"
+path="res://.godot/imported/enemy_devils_sovereign_boss.png-4602022e277147fa0ff83310a0191134.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://docs/media/slotbound_icon_preview.png"
-dest_files=["res://.godot/imported/slotbound_icon_preview.png-76507075e9a1e5db99f63009f927f81d.ctex"]
+source_file="res://assets/sprites/characters/enemy_devils_sovereign_boss.png"
+dest_files=["res://.godot/imported/enemy_devils_sovereign_boss.png-4602022e277147fa0ff83310a0191134.ctex"]
 
 [params]
 

@@ -45,7 +45,9 @@ func _test_grid_patterns() -> void:
 		[ht, sw, lt],
 		[gd, ht, sw],
 	]
-	var r_diag := SlotComboEvaluator.evaluate_grid(g_diag)
+	var r_diag_off := SlotComboEvaluator.evaluate_grid(g_diag, false)
+	_check(r_diag_off.grid_pattern_names.is_empty(), "Center-Row-Only default: Diagonal ignored without Tri-Line Prism")
+	var r_diag := SlotComboEvaluator.evaluate_grid(g_diag, true)
 	_check(r_diag.grid_pattern_names.has("Diag \\"), "Grid: Diagonal \\ detected")
 	_check(r_diag.bonus_line_damage == 8, "Grid: Diagonal \\ Sword awards +8 Dmg (got %d)" % r_diag.bonus_line_damage)
 
@@ -55,10 +57,10 @@ func _test_grid_patterns() -> void:
 		[ht, sw, lt],
 		[sw, ht, sw],
 	]
-	var r_x := SlotComboEvaluator.evaluate_grid(g_x)
+	var r_x := SlotComboEvaluator.evaluate_grid(g_x, true)
 	_check(r_x.grid_pattern_names.has("X-Cross"), "Grid: X-Cross detected when both diagonals match")
 	_check(r_x.grid_pattern_names.has("4-Corners"), "Grid: 4-Corners detected")
-	_check(r_x.bonus_line_damage == 26, "Grid: X-Cross (+14) + 4-Corners (+12) = 26 Dmg (got %d)" % r_x.bonus_line_damage)
+	_check(r_x.bonus_line_damage == 38, "Grid: Top/Bot Pairs (+12) + X-Cross (+14) + 4-Corners (+12) = 38 Dmg (got %d)" % r_x.bonus_line_damage)
 
 	# 3. Vertical Column Flush (Col 1 all Gold)
 	var g_col := [
@@ -66,7 +68,7 @@ func _test_grid_patterns() -> void:
 		[sw, sh, ht],
 		[lt, sw, sh],
 	]
-	var r_col := SlotComboEvaluator.evaluate_grid(g_col)
+	var r_col := SlotComboEvaluator.evaluate_grid(g_col, true)
 	_check(r_col.grid_pattern_names.has("Col 1 Flush"), "Grid: Col 1 Flush detected")
 	_check(r_col.bonus_line_gold == 9, "Grid: Col 1 Gold Flush awards +9G (got %d)" % r_col.bonus_line_gold)
 

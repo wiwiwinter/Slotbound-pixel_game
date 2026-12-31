@@ -17,7 +17,7 @@ func _init() -> void:
 
 
 func _run() -> void:
-	print("=== SLOTBOUND v2.7.0 Art Phases 2-4 Test Suite ===")
+	print("=== DEVIL'S GAMBLE v2.7.0 Art Phases 2-4 Test Suite ===")
 	_test_palette_and_legendary_shine()
 	_test_all_enemies_have_sprites_and_idle_sheets()
 	_test_dedicated_mystery_event_sprites()

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SLOTBOUND Art Linter (Phase 2).
+"""DEVIL'S GAMBLE Art Linter (Phase 2).
 
 Checks PNG sprites under assets/sprites/ for:
 1. Missing .import sidecars (would fail to load in Android/PC export).
@@ -105,7 +105,7 @@ def main() -> int:
         except Exception as exc:
             errors.append(f"Unreadable PNG {rel}: {exc}")
 
-    print(f"=== SLOTBOUND Art Lint: {total} PNGs checked, {len(errors)} errors, {len(warnings)} warnings ===")
+    print(f"=== DEVIL'S GAMBLE Art Lint: {total} PNGs checked, {len(errors)} errors, {len(warnings)} warnings ===")
     for w in warnings[:15]:
         print(f"  [WARN] {w}")
     if len(warnings) > 15:

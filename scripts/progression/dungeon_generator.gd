@@ -30,7 +30,7 @@ const BOSS_ENEMY_PATHS := [
 	"res://resources/combat/enemy_gilded_automaton.tres",
 	"res://resources/combat/enemy_croupier_lich.tres",
 	"res://resources/combat/enemy_arch_croupier.tres",
-	"res://resources/combat/enemy_slotbound_sovereign.tres",
+	"res://resources/combat/enemy_devils_sovereign.tres",
 ]
 
 const EVENT_SPRITE_PATHS := {

@@ -17,7 +17,7 @@ func _init() -> void:
 
 
 func _run() -> void:
-	print("=== SLOTBOUND v2.7.0 Art Phase 1 Combatant FX Test Suite ===")
+	print("=== DEVIL'S GAMBLE v2.7.0 Art Phase 1 Combatant FX Test Suite ===")
 	_test_shader_and_shadows()
 	_test_material_lifecycle_phase2_and_affix()
 	_test_pale_enemy_flash_and_reduced_motion()

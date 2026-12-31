@@ -31,7 +31,7 @@ func _run_all_tests() -> void:
 	if FileAccess.file_exists(presets_path):
 		var cfg_text := FileAccess.get_file_as_string(presets_path)
 		_assert_cond(cfg_text.contains("Android Debug APK") and cfg_text.contains("Android Release AAB"), "export_presets.cfg must define both Android Debug APK and Release AAB presets")
-		_assert_cond(cfg_text.contains("com.slotbound.roguelike") and cfg_text.contains("architectures/arm64-v8a=true"), "Android preset must target com.slotbound.roguelike and arm64-v8a")
+		_assert_cond(cfg_text.contains("com.devilsgamble.roguelike") and cfg_text.contains("architectures/arm64-v8a=true"), "Android preset must target com.devilsgamble.roguelike and arm64-v8a")
 		_assert_cond(cfg_text.contains("gradle_build/min_sdk=\"24\"") and cfg_text.contains("gradle_build/target_sdk=\"36\""), "Android presets must target SDK 24..36 for Google Play compliance")
 		_assert_cond(cfg_text.contains("permissions/vibrate=true"), "Android presets must enable permissions/vibrate=true for HapticsHelper")
 		_assert_cond(FileAccess.file_exists(ProjectSettings.globalize_path("res://LICENSE")) and FileAccess.file_exists(ProjectSettings.globalize_path("res://ASSETS.md")), "LICENSE and ASSETS.md must exist for release compliance")

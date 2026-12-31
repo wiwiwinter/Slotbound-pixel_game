@@ -316,8 +316,8 @@ func _roll_stock(
 		stock_entries.append({
 			"kind": &"upgrade_triline",
 			"title": "[Upgrade] Tri-Line Prism",
-			"subtitle": "Score Top & Bottom reel rows as bonus paylines",
-			"description": "Unlocks secondary matches on the Top and Bottom rows for extra damage, Block, and Gold every spin.",
+			"subtitle": "Unlock Top/Bot rows + Diagonals, X-Cross & Flushes",
+			"description": "Expands your center-row machine to also score Top & Bottom rows, Diagonals, X-Cross, Column Flushes, and 4-Corners every spin!",
 			"price": tri_cost,
 			"sold": false,
 		})
@@ -476,7 +476,7 @@ func buy_stock_entry(
 			msg = "Symbol Forge purged Skulls (%.0f Skull wt) for %dG." % [delta, price]
 		&"upgrade_triline":
 			tri_line_unlocked = true
-			msg = "Tri-Line Prism active! Top & Bottom reel rows now score bonus combos."
+			msg = "Tri-Line Prism active! Top/Bot rows & 3x3 Grid Patterns now score bonus combos."
 		&"upgrade_stock":
 			extra_stock_slots = mini(economy_config.max_extra_stock_slots, extra_stock_slots + 1)
 			msg = "Expanded Cart active! Future shops carry +%d item." % extra_stock_slots

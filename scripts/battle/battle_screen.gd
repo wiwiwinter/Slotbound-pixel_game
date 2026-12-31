@@ -519,6 +519,7 @@ func open_guide() -> void:
 	slot_machine_panel.sfx_hooks.play_cue(&"parchment_rustle")
 	show_codex_chapter(0)
 	guide_overlay.visible = true
+	guide_overlay.move_to_front()
 	UIMotion.pop_in(guide_card)
 	close_guide_button.grab_focus()
 

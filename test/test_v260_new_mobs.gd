@@ -17,7 +17,7 @@ func _init() -> void:
 
 
 func _run() -> void:
-	print("=== SLOTBOUND v2.6.0 New Mobs Test Suite ===")
+	print("=== DEVIL'S GAMBLE v2.6.0 New Mobs Test Suite ===")
 	_test_catalog_and_bestiary_registration()
 	_test_vault_thief_steal_and_drop()
 	_test_iron_locksmith_reel_locks()

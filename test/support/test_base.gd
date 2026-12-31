@@ -1,5 +1,5 @@
 extends SceneTree
-class_name SlotboundTestBase
+class_name DevilsGambleTestBase
 
 var failures: Array[String] = []
 var evidence: Array[String] = []

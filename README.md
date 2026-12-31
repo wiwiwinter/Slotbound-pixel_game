@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/media/slotbound_icon_preview.png" alt="Devil's Gamble Crowned Skull Icon" width="112" />
+  <img src="docs/media/devils_gamble_icon_preview.png" alt="Devil's Gamble Crowned Skull Icon" width="112" />
 </p>
 
 <h1 align="center">DEVIL'S GAMBLE</h1>
@@ -36,8 +36,8 @@ Version: `3.0.0` (Android Portrait Ready)
 
 ### Play Immediately
 ```powershell
-git clone https://github.com/wiwiwinter/Slotbound-pixel_game.git
-cd Slotbound-pixel_game
+git clone https://github.com/wiwiwinter/DEVIL'S GAMBLE-pixel_game.git
+cd DEVIL'S GAMBLE-pixel_game
 godot --path .
 ```
 
@@ -93,7 +93,7 @@ When launched interactively, **Devil's Gamble** opens on the torchlit dungeon-ga
   <img src="docs/media/bosses_showcase.gif" alt="Devil's Gamble Floor Bosses: Skullvault Warden, Gilded Automaton, The Croupier Lich" />
 </p>
 <p align="center">
-  <sub><strong>F1:</strong> Skullvault Warden · <strong>F2:</strong> Gilded Automaton · <strong>F3:</strong> The Croupier Lich · <strong>F4:</strong> The Arch-Croupier · <strong>F5+:</strong> The Slotbound Sovereign</sub>
+  <sub><strong>F1:</strong> Skullvault Warden · <strong>F2:</strong> Gilded Automaton · <strong>F3:</strong> The Croupier Lich · <strong>F4:</strong> The Arch-Croupier · <strong>F5+:</strong> The Devil's Sovereign</sub>
 </p>
 
 ### Legendary Loot Tier
@@ -111,7 +111,7 @@ When launched interactively, **Devil's Gamble** opens on the torchlit dungeon-ga
 - **Combo Fever Overdrive & Dynamic Audio:** 3 consecutive winning spins ignite 2-turn **Fever Overdrive** (`+30%` damage, `+1` Ult charge, overdrive chiptune layer). Includes low-HP heartbeat + `&"low_hp"` BGM below 30% HP and distinct material SFX (potion cork pop, parchment rustle, blade draw, coin burst).
 - **Fog-of-War Dungeon Map, 5 Biomes & 3-Room Side Areas:** Scout an illustrated parchment DAG map with Fog of War, animated stepping-stone trails, 5 multi-layer parallax biomes (*Ochre Badlands*, *Ashen Crypt*, *Gilded Vault*, *Abyssal Vault*, *Void Vault*), flickering wall torches, 9 Mystery `?` events, and hidden 3-room Side Area Vaults.
 - **Ascension Heat, Challenge Mutators & Daily Runs:** Stack **Heat 0..5** (`+25%` Shards per Heat) with **Challenge Mutators** (*All Elites +40%*, *Glass Cannon +35%*, *Vampire Reels +30%*, *Burned Drums +45%*), or compete on UTC-seeded **Daily Runs** with rotating House Rules and a persistent Daily Streak.
-- **23-Entry Bestiary & Discovery Bounties:** Track 23 Normal, Elite, and Boss enemies (including high-floor horrors *Dread Harvester*, *Abyssal Juggernaut*, and *The Slotbound Sovereign*) with first-kill Shard bounties (`+5/+10/+20`), first-time Event/Side-Vault discovery bounties (`+10`), and Flawless Boss bounties (`+15`).
+- **23-Entry Bestiary & Discovery Bounties:** Track 23 Normal, Elite, and Boss enemies (including high-floor horrors *Dread Harvester*, *Abyssal Juggernaut*, and *The Devil's Sovereign*) with first-kill Shard bounties (`+5/+10/+20`), first-time Event/Side-Vault discovery bounties (`+10`), and Flawless Boss bounties (`+15`).
 - **Dark-Fantasy 9-Slice RPG UI & Unified Silkscreen Typography:** Custom pixel-art obsidian-gold frames, chiseled stone/gold/arcane buttons, wax-notched parchment headers, antique wood/brass slot cabinet, locked non-rescaling modals, and 100% unified **Silkscreen** pixel typography.
 - **Separated Crash-Safe Save System:** `SaveManager` stores permanent meta progression (`meta_profile.json`) separately from active runs (`active_run.json`, including enchants, perks, curses, map fog, and mid-combat state) with atomic writes, `.bak` recovery, and `SB1:...` backup codes.
 
@@ -134,7 +134,7 @@ When launched interactively, **Devil's Gamble** opens on the torchlit dungeon-ga
 ```text
 .
 ├── project.godot              # Godot 4.7.2 config (360x640 portrait, Mobile renderer, Silkscreen font, v2.10.0)
-├── export_presets.cfg         # Android Debug APK and Google Play Release AAB presets (com.slotbound.roguelike)
+├── export_presets.cfg         # Android Debug APK and Google Play Release AAB presets (com.devilsgamble.roguelike)
 ├── ASSETS.md                  # Asset provenance & licenses (SIL OFL 1.1 + MIT)
 ├── DESIGN.md                  # Visual direction, WCAG AA palette, design rationale
 ├── DEVLOG.md                  # Phase-by-phase engineering changelog
@@ -197,15 +197,15 @@ godot --headless --path . --script res://tools/balance_sim.gd
 
 ## Exporting for Android
 
-Android export presets are pre-configured in `export_presets.cfg` (App ID `com.slotbound.roguelike` preserved for save compatibility, `arm64-v8a` + `armeabi-v7a`, SDK 24-36, `permissions/vibrate=true`, portrait immersive mode, excluding `test/*`, `*.md`, and `docs/*`).
+Android export presets are pre-configured in `export_presets.cfg` (App ID `com.devilsgamble.roguelike` preserved for save compatibility, `arm64-v8a` + `armeabi-v7a`, SDK 24-36, `permissions/vibrate=true`, portrait immersive mode, excluding `test/*`, `*.md`, and `docs/*`).
 
 1. Open the project in **Godot Editor** and install the Android Export Templates (`Editor -> Manage Export Templates`).
 2. Configure your Android SDK and JDK paths in `Editor -> Editor Settings -> Export -> Android`.
 3. Export a Debug APK for device testing:
    ```powershell
    mkdir build\android -Force
-   godot --headless --path . --export-debug "Android Debug APK" build/android/slotbound-debug.apk
-   adb install -r build/android/slotbound-debug.apk
+   godot --headless --path . --export-debug "Android Debug APK" build/android/devils-gamble-debug.apk
+   adb install -r build/android/devils-gamble-debug.apk
    ```
 4. For Google Play release signing and 16 KB page-alignment QA steps, follow [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md).
 
@@ -218,6 +218,6 @@ All 11 core development phases and 11 post-launch expansion releases (`v1.5.0` t
 - **Phases 1-11 (Completed):** Portrait mobile architecture, 3-reel mechanical slot machine, turn-based RPG combat, branching dungeon progression, equipment & potions, relics & synergies, multi-phase bosses, merchant economy, crash-safe separated JSON saves, pixel art & chiptune audio, and Android export pipeline.
 - **`v1.5.0` - `v2.3.0`:** 5 Hero Classes & Ultimates, Quick-Use Potions, Symbol Upgrades, Daily Runs & House Rules, Cabinet Skins, 2D Illustrated Map, Casino High-Low Mini-Game, Save Backup & Custom Seeds, 729-combo live odds, Elite Affixes, Boss Reel Locks, and Colorblind Palettes.
 - **`v2.4.0` - `v2.6.0`:** 3x3 Grid Patterns & Cell Hazards (`Burn`/`Frost`/`Curse`), Fog of War, 5 Biomes + Floor 6+ Endless Modifiers, 3-Room Hidden Side Area Vaults, 9 Mystery Events, and expanded enemy roster.
-- **`v2.7.0` - `v2.8.0`:** Combatant FX shaders, enemy action sheets, parallax backdrops & wall torches, `art_lint.py`, Arcane Energy Tube Ultimate Meter, 3 high-floor Apex foes (*Dread Harvester*, *Abyssal Juggernaut*, *The Slotbound Sovereign*), Tap-to-Hold reels, calmer Top HUD, and locked non-rescaling modals.
+- **`v2.7.0` - `v2.8.0`:** Combatant FX shaders, enemy action sheets, parallax backdrops & wall torches, `art_lint.py`, Arcane Energy Tube Ultimate Meter, 3 high-floor Apex foes (*Dread Harvester*, *Abyssal Juggernaut*, *The Devil's Sovereign*), Tap-to-Hold reels, calmer Top HUD, and locked non-rescaling modals.
 - **`v2.9.0` - `v2.10.0`:** Rebranded to **Devil's Gamble**, full 9-Slice Dark-Fantasy RPG UI revamp + torchlit dungeon-gate title screen, unified typography, custom Sanctuary icons & faceted rank gems, **Symbol Enchanting & Reel Smith**, **Devil's Boss Pacts & Curses**, **Trigger-Based Class Level-Up Perks**, **Combo Fever Overdrive**, **Challenge Mutators**, **Bestiary/Event/Flawless Bounties**, and **Material & Low-HP Heartbeat SFX**.
 - **`v2.11.0`:** Full RPG UI & Overworld overhaul — **Textured Obsidian-Slate, Dark-Oak (Iron/Brass/Crimson), & Grimoire Vellum UI Kit**, unified **Rounded Beveled Stone Tablet** buttons across all modals & Slot Action Deck, **12-frame hand-pixelled Slot Lever**, zero-PNG **Forged Blade RPG HP Bars**, **Wandering Broker Storefront** (`HOT! -25%` Featured Deal & Broker's Favor), **5-Floor RPG Overworld Terrain + Seamless Warcraft Circular Bayer-Dithered Fog of War**, **7 Hand-Pixelled 16-Bit RPG Map Landmarks** & subtle stepping-stone trails, **Sanctuary Hall RPG Hub** (Hero Portrait Crest, Brass-Oak Shard Treasury, fixed Blacksmith category filters, dedicated animated Training Dummy tab), **Illustrated RPG Codex** (Odds/Symbols/Classes/Bosses/Bestiary), **Adventurer's Pack** (`Bag 12-socket | Stats | Relics 16-pedestal`), **Pause & Settings RPG Mixer** (Emerald toggles, 4-segment volume gauge, classic bottom footer), and a new **16-bit Horned Crowned Skull & Crossed Swords Android App Icon**.

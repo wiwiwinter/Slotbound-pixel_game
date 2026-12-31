@@ -17,7 +17,7 @@ func _init() -> void:
 
 
 func _run() -> void:
-	print("=== SLOTBOUND v2.6.0 Biomes & Floor Scaling Test Suite ===")
+	print("=== DEVIL'S GAMBLE v2.6.0 Biomes & Floor Scaling Test Suite ===")
 	_test_biome_catalog_and_palettes()
 	_test_gentler_post_floor3_scaling()
 	_test_floor6_seeded_endless_modifiers()

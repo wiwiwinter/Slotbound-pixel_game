@@ -111,6 +111,11 @@ func open_main_menu() -> void:
 		daily_challenge_modal.visible = false
 	if battle_screen != null:
 		battle_screen.hide_tutorial_overlay()
+		if battle_screen.outcome_overlay != null:
+			battle_screen.outcome_overlay.visible = false
+		if battle_screen.combat_log_overlay != null:
+			battle_screen.combat_log_overlay.visible = false
+		battle_screen._reopen_outcome_after_hub = false
 		if battle_screen.bgm_player != null:
 			battle_screen.bgm_player.set_intensity(&"menu")
 	main_menu.open_menu(battle_screen.save_manager)

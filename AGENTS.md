@@ -8,7 +8,7 @@ These rules are **always active** for all agents and subagents working in `d:\CO
 - **Resolution & Art Style:** `360x640` portrait 16-bit dark-fantasy pixel art (nearest-neighbor filtering, crisp `1px` dark outlines, zero glassmorphism, zero generic neon gradients).
 - **Single Global Font:** `res://assets/fonts/jersey10.ttf` only. Never introduce or revert to other fonts.
 - **Touch Hitboxes:** Every interactive button MUST keep `custom_minimum_size >= Vector2(44, 44)` across `360x640`, `360x780`, `360x800`, and `768x1024`.
-- **Save Compatibility:** Never change Android package `com.slotbound.roguelike` or save path `user://slotbound_saves/`.
+- **Save Compatibility:** Never change Android package `com.devilsgamble.roguelike` or save path `user://devils_gamble_saves/`.
 - **Sprite Facing:** Heroes face RIGHT; enemies & bosses face LEFT (`python tools/art_lint.py` must pass with 0 errors).
 
 ---

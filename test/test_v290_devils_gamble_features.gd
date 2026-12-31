@@ -92,7 +92,7 @@ func _test_bestiary_discovery_bounties() -> void:
 	var b1 := sm.record_enemy_kill_with_bounty("dread_harvester", false, false)
 	var b2 := sm.record_enemy_kill_with_bounty("dread_harvester", false, false)
 	var b_elite := sm.record_enemy_kill_with_bounty("abyssal_juggernaut", false, true)
-	var b_boss := sm.record_enemy_kill_with_bounty("slotbound_sovereign", true, false)
+	var b_boss := sm.record_enemy_kill_with_bounty("devils_sovereign", true, false)
 	_check(b1 == 5 and b2 == 0, "Normal first kill awards +5 Shards, repeat kill awards 0")
 	_check(b_elite == 10, "Elite first kill awards +10 Shards")
 	_check(b_boss == 20, "Boss first kill awards +20 Shards")

@@ -17,7 +17,7 @@ func _init() -> void:
 
 
 func _run() -> void:
-	print("=== SLOTBOUND v2.6.0 UI Overhaul Test Suite ===")
+	print("=== DEVIL'S GAMBLE v2.6.0 UI Overhaul Test Suite ===")
 	_test_font_floor_token()
 	_test_main_menu_continue_card()
 	_test_run_summary_copy_seed()
@@ -38,7 +38,7 @@ func _test_main_menu_continue_card() -> void:
 	root.add_child(main_node)
 
 	var bs := main_node.battle_screen
-	var tmp_dir := OS.get_environment("TEMP").replace("\\", "/") + "/slotbound_v260_ui_test"
+	var tmp_dir := OS.get_environment("TEMP").replace("\\", "/") + "/DEVIL'S GAMBLE_v260_ui_test"
 	DirAccess.make_dir_recursive_absolute(tmp_dir)
 	bs.save_manager.save_dir = tmp_dir
 	bs.progression_controller.floor_number = 2

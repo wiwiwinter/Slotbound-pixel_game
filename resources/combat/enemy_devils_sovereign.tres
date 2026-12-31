@@ -1,12 +1,12 @@
 [gd_resource type="Resource" script_class="CombatStatsData" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/combat/combat_stats_data.gd" id="1_script"]
-[ext_resource type="Texture2D" path="res://assets/sprites/characters/enemy_slotbound_sovereign_boss.png" id="2_sprite"]
+[ext_resource type="Texture2D" path="res://assets/sprites/characters/enemy_devils_sovereign_boss.png" id="2_sprite"]
 
 [resource]
 script = ExtResource("1_script")
-unit_id = &"slotbound_sovereign"
-display_name = "The Slotbound Sovereign"
+unit_id = &"devils_sovereign"
+display_name = "The Devil's Sovereign"
 max_hp = 175
 base_attack = 15
 base_defense = 9

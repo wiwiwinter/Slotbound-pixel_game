@@ -17,7 +17,7 @@ func _init() -> void:
 
 
 func _run() -> void:
-	print("=== SLOTBOUND v2.6.0 Map Header Fix, Interaction & Items Test Suite ===")
+	print("=== DEVIL'S GAMBLE v2.6.0 Map Header Fix, Interaction & Items Test Suite ===")
 	_test_map_header_no_overflow()
 	_test_nudge_input_lock_and_no_hazard_aging()
 	_test_enemy_tap_inspect()

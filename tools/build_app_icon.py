@@ -6,7 +6,7 @@ and nearest-neighbor upscales cleanly (zero blur):
   - assets/sprites/ui/app_icon_adaptive_fg.png   (432x432, safe-zone centered transparent FG)
   - assets/sprites/ui/app_icon_adaptive_bg.png   (432x432, torchlit obsidian-crimson stone BG)
   - assets/sprites/ui/app_icon_adaptive_mono.png (432x432, crisp white monochrome silhouette)
-  - docs/media/slotbound_icon_preview.png        (192x192, README preview icon)
+  - docs/media/devils_gamble_icon_preview.png    (192x192, README preview icon)
 """
 import math
 from pathlib import Path
@@ -261,7 +261,7 @@ def main() -> None:
     main_192 = full48.resize((192, 192), Image.Resampling.NEAREST)
     main_192.save(UI_DIR / "app_icon.png")
     if DOCS_MEDIA.exists():
-        main_192.save(DOCS_MEDIA / "slotbound_icon_preview.png")
+        main_192.save(DOCS_MEDIA / "devils_gamble_icon_preview.png")
 
     # 2. Android Adaptive Background (432x432, 9x crisp integer scale)
     bg_432 = bg48.resize((432, 432), Image.Resampling.NEAREST)

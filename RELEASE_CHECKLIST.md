@@ -1,7 +1,7 @@
 # Devil's Gamble Android Release Checklist (`v3.0.0`, Version Code `20`)
 
 ## 1. Project & Export Configuration
-- **App ID:** `com.slotbound.roguelike`
+- **App ID:** `com.devilsgamble.roguelike`
 - **Version:** `3.0.0` (`version/code = 20`) - sync `project.godot` and `export_presets.cfg` using `tools/bump_version.ps1`.
 - **Android SDK:** Release AAB preset (`use_gradle_build=true`) targets `min_sdk = 24`, `target_sdk = 36` (Google Play requirement since Aug 31, 2026). Debug APK preset uses the prebuilt Godot template (`use_gradle_build=false`) with `permissions/vibrate=true`.
 - **Architectures:** `arm64-v8a` + `armeabi-v7a`.
@@ -16,15 +16,15 @@
 powershell -ExecutionPolicy Bypass -File tools/bump_version.ps1 -VersionName "3.0.0" -VersionCode 20
 
 # Export Debug APK
-godot --headless --path . --export-debug "Android Debug APK" build/android/slotbound-debug.apk
+godot --headless --path . --export-debug "Android Debug APK" build/android/devils-gamble-debug.apk
 
 # Verify 16 KB page alignment (Google Play requirement for Android 15+ native binaries)
-& "$env:ANDROID_HOME\build-tools\35.0.1\zipalign.exe" -c -P 16 -v 4 build/android/slotbound-debug.apk
+& "$env:ANDROID_HOME\build-tools\35.0.1\zipalign.exe" -c -P 16 -v 4 build/android/devils-gamble-debug.apk
 ```
 For Google Play AAB release:
 ```powershell
-godot --headless --path . --export-release "Android Release AAB (Google Play)" build/android/slotbound-release.aab
-bundletool dump config --bundle=build/android/slotbound-release.aab
+godot --headless --path . --export-release "Android Release AAB (Google Play)" build/android/devils-gamble-release.aab
+bundletool dump config --bundle=build/android/devils-gamble-release.aab
 # Confirm PAGE_ALIGNMENT_16K is present
 ```
 

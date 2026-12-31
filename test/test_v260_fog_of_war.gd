@@ -17,7 +17,7 @@ func _init() -> void:
 
 
 func _run() -> void:
-	print("=== SLOTBOUND v2.6.0 Fog of War Test Suite ===")
+	print("=== DEVIL'S GAMBLE v2.6.0 Fog of War Test Suite ===")
 	_test_fog_visibility_and_preview()
 	_test_save_resume_and_seed_invariance()
 	_test_reduced_motion_reveal()

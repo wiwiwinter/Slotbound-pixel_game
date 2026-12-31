@@ -34,7 +34,7 @@ const BESTIARY_ENTRIES := [
 	{"id": "gilded_automaton", "name": "Gilded Automaton", "tier": "Boss F2", "sprite": "res://assets/sprites/characters/enemy_automaton_boss.png", "desc": "Floor 2 Boss. Phase 2 triggers multi-hit barrages & Regen."},
 	{"id": "croupier_lich", "name": "The Croupier Lich", "tier": "Boss F3", "sprite": "res://assets/sprites/characters/enemy_croupier_boss.png", "desc": "Floor 3 Boss. Drains Holds, stacks HEX, and unleashes Soul Storms."},
 	{"id": "arch_croupier", "name": "The Arch-Croupier", "tier": "Boss F4", "sprite": "res://assets/sprites/characters/enemy_arch_croupier_boss.png", "desc": "Floor 4 Boss of the Abyssal Vault. Unleashes Void Barrages & Cataclysms."},
-	{"id": "slotbound_sovereign", "name": "The Slotbound Sovereign", "tier": "Boss F5+", "sprite": "res://assets/sprites/characters/enemy_slotbound_sovereign_boss.png", "desc": "Apex Boss of the Void Vault. Rigs reels, steals Block, and unleashes Phase 2 Cataclysms."},
+	{"id": "devils_sovereign", "name": "The Devil's Sovereign", "tier": "Boss F5+", "sprite": "res://assets/sprites/characters/enemy_devils_sovereign_boss.png", "desc": "Apex Boss of the Void Vault. Rigs reels, steals Block, and unleashes Phase 2 Cataclysms."},
 ]
 
 

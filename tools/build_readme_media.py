@@ -117,7 +117,7 @@ def build_bosses_gif() -> None:
         ("characters/enemy_automaton_boss.png", (255, 214, 96, 255)),
         ("characters/enemy_croupier_boss.png", (192, 128, 255, 255)),
         ("characters/enemy_arch_croupier_boss.png", (122, 218, 255, 255)),
-        ("characters/enemy_slotbound_sovereign_boss.png", (255, 118, 168, 255)),
+        ("characters/enemy_devils_sovereign_boss.png", (255, 118, 168, 255)),
     ]
     loaded = [(load_tex(p), col) for p, col in bosses]
 

@@ -300,7 +300,7 @@ const MUTATOR_DEFS := [
 	{"id": "double_hazard", "title": "Burned Drums", "desc": "Start fights with Burn cell (+45% Shards)", "shard_bonus": 0.45, "curse": &"double_hazard_mutator"},
 ]
 
-var save_dir: String = "user://slotbound_saves"
+var save_dir: String = "user://devils_gamble_saves"
 var auto_save_enabled: bool = true
 
 # Permanent meta-progression state (persisted in meta_profile.json)

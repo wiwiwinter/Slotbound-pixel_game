@@ -17,7 +17,7 @@ func _init() -> void:
 
 
 func _run() -> void:
-	print("=== SLOTBOUND v2.6.0 3-Room Side Area Test Suite ===")
+	print("=== DEVIL'S GAMBLE v2.6.0 3-Room Side Area Test Suite ===")
 	_test_side_map_generation_and_serialization()
 	_test_full_side_area_lifecycle_and_guaranteed_relic()
 	_test_side_area_ui_headers()
@@ -137,7 +137,7 @@ func _test_side_area_and_v260_save_resume() -> void:
 	var main_node := main_packed.instantiate() as MainGame
 	root.add_child(main_node)
 	var bs := main_node.battle_screen
-	var tmp_dir := OS.get_environment("TEMP").replace("\\", "/") + "/slotbound_v260_side_save_test"
+	var tmp_dir := OS.get_environment("TEMP").replace("\\", "/") + "/DEVIL'S GAMBLE_v260_side_save_test"
 	DirAccess.make_dir_recursive_absolute(tmp_dir)
 	bs.save_manager.save_dir = tmp_dir
 

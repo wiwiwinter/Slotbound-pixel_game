@@ -53,7 +53,7 @@ func _test_wave1_burn_xcross_and_reroll_aging() -> void:
 		[lt, wd, gd],
 		[sh, lt, sw],
 	]
-	var r_mx := SlotComboEvaluator.evaluate_grid(g_mixed_x)
+	var r_mx := SlotComboEvaluator.evaluate_grid(g_mixed_x, true)
 	_check(r_mx.grid_pattern_names.has("X-Cross"), "Issue #4: Mixed Wild X-Cross detected")
 	_check(r_mx.bonus_line_damage == 7 and r_mx.bonus_line_block == 6, "Issue #4: Mixed X-Cross pays both Sword (+7 Dmg) and Shield (+6 Blk)")
 
@@ -144,7 +144,7 @@ func _test_wave2_floor_pools_elite_drops_and_scaling() -> void:
 	var sw := cfg.get_symbol_by_id(&"sword")
 	var sh := cfg.get_symbol_by_id(&"shield")
 	var g_diag := [[sw, sh, sh], [sh, sw, sh], [sh, sh, sw]]
-	var r_scaled := SlotComboEvaluator.evaluate_grid(g_diag, false, {}, 1.5, {&"sword": 3})
+	var r_scaled := SlotComboEvaluator.evaluate_grid(g_diag, true, {}, 1.5, {&"sword": 3})
 	_check(r_scaled.bonus_line_damage == 18, "Wave 2: Scaled Diag Sword (1.5x floor * 1.5x Lv3) = 18 Dmg (got %d)" % r_scaled.bonus_line_damage)
 
 

@@ -350,13 +350,15 @@ func _refresh_all() -> void:
 	heat_value_label.text = "HEAT %d" % selected_heat_level
 	heat_minus_btn.disabled = selected_heat_level <= 0
 	heat_plus_btn.disabled = selected_heat_level >= 5
+	var rule_summary := RunProgressionController.get_heat_rule_summary(selected_heat_level)
 	if selected_heat_level == 0:
-		heat_desc_label.text = "Standard foes"
+		heat_desc_label.text = "%s - Standard foes" % rule_summary
 	else:
-		heat_desc_label.text = "+%d%% foe HP & Atk, +%d Skull wt, +%d%% Shards" % [
+		heat_desc_label.text = "+%d%% foe HP & Atk, +%d Skull wt, +%d%% Shards\n%s" % [
 			selected_heat_level * 12,
 			selected_heat_level,
 			selected_heat_level * 25,
+			rule_summary,
 		]
 
 	var mdef := SaveManager.get_mutator_def(selected_mutator_id)

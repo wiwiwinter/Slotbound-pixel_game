@@ -32,6 +32,7 @@ var _prob_config: SlotProbabilityConfig = null
 
 var mode: ShopMode = ShopMode.BUY
 var selected_index: int = 0
+var _pending_companion_confirm_index: int = -1
 var _entry_buttons: Array[Button] = []
 var _stock_grid: GridContainer = null
 var _storefront_banner: PanelContainer = null
@@ -121,7 +122,7 @@ func bind_systems(
 
 func open_shop(floor_num: int, shop_title: String = "Wandering Broker") -> void:
 	if _shop_manager != null:
-		_shop_manager.open_merchant_visit(floor_num, _inventory, _relic_manager)
+		_shop_manager.open_merchant_visit(floor_num, _inventory, _relic_manager, _prob_config)
 	title_label.text = shop_title
 	mode = ShopMode.BUY
 	selected_index = 0
@@ -138,6 +139,7 @@ func open_shop(floor_num: int, shop_title: String = "Wandering Broker") -> void:
 
 
 func close_shop() -> void:
+	_pending_companion_confirm_index = -1
 	if not visible:
 		return
 	visible = false
@@ -147,16 +149,20 @@ func close_shop() -> void:
 func set_mode(new_mode: ShopMode) -> void:
 	mode = new_mode
 	selected_index = 0
+	_pending_companion_confirm_index = -1
 	refresh_view()
 
 
 func select_entry(idx: int) -> void:
+	if idx != _pending_companion_confirm_index:
+		_pending_companion_confirm_index = -1
 	selected_index = idx
 	_refresh_selection_visuals()
 	_refresh_tooltip_and_actions()
 
 
 func refresh_view() -> void:
+	_pending_companion_confirm_index = -1
 	var gold := _player.gold if _player != null else 0
 	gold_label.text = "%dG" % gold
 
@@ -239,12 +245,15 @@ func _rebuild_entry_buttons() -> void:
 				btn.add_child(deal_badge)
 			var e_item := entry.get("item") as ItemData
 			var e_rel := entry.get("relic") as RelicData
+			var syn_badge := _format_entry_synergy_badge(entry)
 			if e_item != null:
 				btn.tooltip_text = e_item.format_full_tooltip()
 			elif e_rel != null:
 				btn.tooltip_text = e_rel.format_full_tooltip()
 			else:
-				btn.tooltip_text = String(entry.get("desc", entry.get("title", "")))
+				btn.tooltip_text = String(entry.get("description", entry.get("title", "")))
+			if not syn_badge.is_empty():
+				btn.tooltip_text += "\nSynergy: " + syn_badge
 			LongPressHint.attach(btn, Callable())
 			var capture_idx := idx
 			btn.pressed.connect(func() -> void: select_entry(capture_idx))
@@ -299,6 +308,12 @@ func _resolve_shop_entry_icon(entry: Dictionary) -> Texture2D:
 		if rel != null and rel.icon != null:
 			return rel.icon
 		return UIDesignSystem.get_ui_icon(&"upgrade")
+	if kind == "service_banish_symbol" or kind == "forge_purge_skull":
+		return UIDesignSystem.get_ui_icon(&"forge")
+	if kind == "service_reel_tune" or kind == "service_symbol_upgrade" or kind == "service_weight":
+		return UIDesignSystem.get_ui_icon(&"upgrade")
+	if kind == "service_heal":
+		return UIDesignSystem.get_ui_icon(&"heal")
 	if kind == "service":
 		var sid := String(entry.get("service_id", ""))
 		if sid == "purge_skulls":
@@ -405,19 +420,31 @@ func _refresh_tooltip_and_actions() -> void:
 			var diff_line := _format_shop_equip_diff(shop_item)
 			if not diff_line.is_empty():
 				stats_txt += "  |  " + diff_line
+		var syn_badge := _format_entry_synergy_badge(entry)
+		if not syn_badge.is_empty():
+			stats_txt = (stats_txt + "  " + syn_badge) if not stats_txt.is_empty() else syn_badge
 		tip_stats_label.text = stats_txt
 		tip_desc_label.text = String(entry.get("description", ""))
 
 		if is_sold:
 			action_button.text = "Sold"
 			action_button.disabled = true
+			UIDesignSystem.style_button(action_button, &"primary")
 		elif gold < price:
 			action_button.text = "Need %dG" % price
 			action_button.disabled = true
+			UIDesignSystem.style_button(action_button, &"primary")
+		elif _pending_companion_confirm_index == selected_index and _is_companion_replace_offer(selected_index):
+			var refund := _shop_manager.get_companion_trade_in_refund(price)
+			action_button.text = "Swap (+%dG)?" % refund
+			action_button.disabled = false
+			UIDesignSystem.style_button(action_button, &"danger")
 		else:
 			action_button.text = "Buy (%dG)" % price
 			action_button.disabled = false
+			UIDesignSystem.style_button(action_button, &"primary")
 	else:
+		UIDesignSystem.style_button(action_button, &"primary")
 		if _inventory == null or selected_index < 0 or selected_index >= _inventory.backpack.size():
 			tip_title_label.text = "Backpack Empty"
 			tip_stats_label.text = ""
@@ -463,9 +490,37 @@ func _format_shop_equip_diff(shop_item: ItemData) -> String:
 	return ("vs Eq: " + ", ".join(diffs)) if not diffs.is_empty() else "Same stats"
 
 
+func _is_companion_replace_offer(idx: int) -> bool:
+	if mode != ShopMode.BUY or _shop_manager == null or _player == null:
+		return false
+	if idx < 0 or idx >= _shop_manager.stock_entries.size():
+		return false
+	var entry: Dictionary = _shop_manager.stock_entries[idx]
+	if bool(entry.get("sold", false)):
+		return false
+	if entry.get("kind", &"") != &"companion":
+		return false
+	var old_cid := _player.active_companion_id
+	var new_cid := String(entry.get("companion_id", ""))
+	return not old_cid.is_empty() and old_cid != new_cid
+
+
 func _on_action_pressed() -> void:
 	if _shop_manager == null:
 		return
+	if mode == ShopMode.BUY and _is_companion_replace_offer(selected_index):
+		var entry: Dictionary = _shop_manager.stock_entries[selected_index]
+		var price := int(entry.get("price", 0))
+		if _player != null and _player.gold >= price and _pending_companion_confirm_index != selected_index:
+			_pending_companion_confirm_index = selected_index
+			var refund := _shop_manager.get_companion_trade_in_refund(price)
+			var old_name := ShopManager.get_companion_display_name(_player.active_companion_id)
+			feedback_label.text = "Tap again to replace %s (+%dG refund)" % [old_name, refund]
+			feedback_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+			_set_broker_bark("\"Trade in %s for +%dG?\"" % [old_name, refund])
+			_refresh_tooltip_and_actions()
+			return
+	_pending_companion_confirm_index = -1
 	var res: Dictionary = {}
 	if mode == ShopMode.BUY:
 		res = _shop_manager.buy_stock_entry(
@@ -490,7 +545,7 @@ func _on_action_pressed() -> void:
 func _on_restock_pressed() -> void:
 	if _shop_manager == null:
 		return
-	var res := _shop_manager.restock_shop(_player, _inventory, _relic_manager)
+	var res := _shop_manager.restock_shop(_player, _inventory, _relic_manager, _prob_config)
 	var msg := String(res.get("message", ""))
 	feedback_label.text = msg
 	if bool(res.get("ok", false)):
@@ -586,6 +641,9 @@ func _build_card_micro_tag(entry: Dictionary) -> String:
 				return "+%d%% Crit" % roundi(it.bonus_crit_chance * 100.0)
 		return "GEAR"
 	if kind == &"relic":
+		var rel_badge := _format_entry_synergy_badge(entry)
+		if not rel_badge.is_empty():
+			return rel_badge
 		return "RELIC"
 	if kind == &"service_heal":
 		return "HEAL"
@@ -593,7 +651,34 @@ func _build_card_micro_tag(entry: Dictionary) -> String:
 		return "TUNE"
 	if kind == &"service_symbol_upgrade":
 		return "UPG"
+	if kind == &"service_banish_symbol":
+		return "BANISH"
+	if kind == &"service_reel_tune":
+		return "R1 TUNE"
 	return "PERK"
+
+
+func _format_entry_synergy_badge(entry: Dictionary) -> String:
+	if _relic_manager == null:
+		return ""
+	var tag_info: Dictionary = {}
+	var kind: StringName = entry.get("kind", &"")
+	if kind == &"item":
+		var it := entry.get("item") as ItemData
+		if it != null:
+			tag_info = _relic_manager.get_synergy_tag_for_item(it)
+	elif kind == &"relic":
+		var rel := entry.get("relic") as RelicData
+		if rel != null:
+			tag_info = _relic_manager.get_synergy_tag_for_relic(rel.relic_id)
+	if tag_info.is_empty():
+		return ""
+	var short_tag := String(tag_info.get("tag", ""))
+	if short_tag.is_empty():
+		return ""
+	if bool(tag_info.get("active", false)):
+		return "[%s ACTIVE!]" % short_tag
+	return "[%s %d/%d]" % [short_tag, int(tag_info.get("current", 0)), int(tag_info.get("required", 2))]
 
 
 func _set_broker_bark(line: String) -> void:

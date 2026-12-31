@@ -32,6 +32,7 @@ var _drum_top_shade: ColorRect
 var _drum_bottom_shade: ColorRect
 var _hold_badge: Label = null
 var _hold_lock_icon: TextureRect = null
+var _blindfold_curtain: PanelContainer = null
 var _buffer_symbols: Array[SlotSymbolData] = []
 
 var _scroll_offset: float = 0.0
@@ -193,7 +194,36 @@ func _build_reel_strip_nodes() -> void:
 	_hold_lock_icon.size = Vector2(14.0, 14.0)
 	_hold_lock_icon.visible = false
 	_clip_box.add_child(_hold_lock_icon)
+
+	_blindfold_curtain = PanelContainer.new()
+	_blindfold_curtain.name = "VelvetBlindfoldCurtain"
+	_blindfold_curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_blindfold_curtain.visible = false
+	_blindfold_curtain.add_theme_stylebox_override(
+		"panel",
+		UIPalette.make_pixel_box(Color("#4A1424"), Color("#D8A648"), 2, 0, 2, 2)
+	)
+	var blindfold_lbl := Label.new()
+	blindfold_lbl.name = "BlindfoldLabel"
+	blindfold_lbl.text = "?"
+	blindfold_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	blindfold_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	blindfold_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	blindfold_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	blindfold_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UIDesignSystem.apply_number_font(blindfold_lbl, 28)
+	blindfold_lbl.add_theme_color_override("font_color", Color("#F5C85B"))
+	blindfold_lbl.add_theme_color_override("font_outline_color", Color("#1C0A12"))
+	blindfold_lbl.add_theme_constant_override("outline_size", 2)
+	_blindfold_curtain.add_child(blindfold_lbl)
+	_clip_box.add_child(_blindfold_curtain)
+
 	_layout_cells()
+
+
+func set_velvet_blindfold(active: bool) -> void:
+	if _blindfold_curtain != null:
+		_blindfold_curtain.visible = active
 
 
 func set_hold_badge(badge_text: String, is_enemy_lock: bool = false) -> void:
@@ -290,6 +320,7 @@ func force_instant_stop() -> void:
 	_refresh_textures()
 	_apply_idle_cell_styles("none")
 	_layout_cells()
+	set_velvet_blindfold(false)
 	reel_stopped.emit(reel_index, current_window.duplicate())
 
 
@@ -375,6 +406,7 @@ func _process(delta: float) -> void:
 			set_process(false)
 			_apply_idle_cell_styles("none")
 			_play_stop_lock_pop()
+			set_velvet_blindfold(false)
 			reel_stopped.emit(reel_index, current_window.duplicate())
 		else:
 			# Weighted 3px downward clunk with a 1px mechanical rebound snapped to integer pixels.
@@ -456,6 +488,9 @@ func _layout_cells() -> void:
 	if _spin_streak_overlay != null:
 		_spin_streak_overlay.position = Vector2.ZERO
 		_spin_streak_overlay.size = Vector2(w, VIEWPORT_HEIGHT)
+	if _blindfold_curtain != null:
+		_blindfold_curtain.position = Vector2.ZERO
+		_blindfold_curtain.size = Vector2(w, VIEWPORT_HEIGHT)
 
 
 func _animate_spin_streaks() -> void:

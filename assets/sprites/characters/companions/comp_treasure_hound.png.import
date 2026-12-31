@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c4uawi6fweqts"
-path="res://.godot/imported/bg_parallax_f1.png-67139d09c840fb3d9d2a8da736486299.ctex"
+uid="uid://chj18tu6t117l"
+path="res://.godot/imported/comp_treasure_hound.png-9e70b5bf5b6842f4fdb8d87b6baff0b4.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/environment/bg_parallax_f1.png"
-dest_files=["res://.godot/imported/bg_parallax_f1.png-67139d09c840fb3d9d2a8da736486299.ctex"]
+source_file="res://assets/sprites/characters/companions/comp_treasure_hound.png"
+dest_files=["res://.godot/imported/comp_treasure_hound.png-9e70b5bf5b6842f4fdb8d87b6baff0b4.ctex"]
 
 [params]
 

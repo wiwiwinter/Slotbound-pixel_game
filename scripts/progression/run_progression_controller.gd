@@ -70,6 +70,32 @@ func _ready() -> void:
 	rng.randomize()
 
 
+static func get_heat_rule_summary(heat_lv: int) -> String:
+	match clampi(heat_lv, 0, 5):
+		1:
+			return "H1: Elites start +6 Blk"
+		2:
+			return "H2: Bosses curse 1 cell T1"
+		3:
+			return "H3: -1 Start Hold (min 1)"
+		4:
+			return "H4: Shop prices +15%"
+		5:
+			return "H5: Boss Phase 2 at 60% HP"
+		_:
+			return "Standard Dungeon"
+
+
+static func get_active_heat_rules_text(heat_lv: int) -> String:
+	var lv := clampi(heat_lv, 0, 5)
+	if lv <= 0:
+		return get_heat_rule_summary(0)
+	var parts: PackedStringArray = []
+	for tier in range(1, lv + 1):
+		parts.append(get_heat_rule_summary(tier))
+	return " | ".join(parts)
+
+
 static func get_biome_modifier(target_floor: int, seed_val: int = 0) -> Dictionary:
 	var b := BiomeCatalog.get_biome(target_floor)
 	var emod := BiomeCatalog.get_endless_modifier(target_floor, seed_val)
@@ -80,6 +106,29 @@ static func get_biome_modifier(target_floor: int, seed_val: int = 0) -> Dictiona
 			"desc": "%s; %s" % [String(b["rule_desc"]), String(emod["desc"])],
 		}
 	return {"id": b["rule_id"], "title": String(b["rule_title"]), "desc": String(b["rule_desc"])}
+
+
+static func roll_duo_partner_stats(encounter: EncounterNodeData, rng_ref: RandomNumberGenerator) -> CombatStatsData:
+	if encounter == null or encounter.floor_number < 2:
+		return null
+	if encounter.encounter_type != EncounterNodeData.EncounterType.NORMAL and encounter.encounter_type != EncounterNodeData.EncounterType.ELITE:
+		return null
+	var chance := 0.50 if encounter.encounter_type == EncounterNodeData.EncounterType.ELITE else 0.35
+	if rng_ref != null and rng_ref.randf() >= chance:
+		return null
+	var duo_paths := [
+		"res://resources/combat/enemy_ash_cultist.tres",
+		"res://resources/combat/enemy_chain_jailer.tres",
+		"res://resources/combat/enemy_canyon_stalker.tres",
+	]
+	var pick_idx := rng_ref.randi_range(0, duo_paths.size() - 1) if rng_ref != null else 0
+	var base_res := load(String(duo_paths[pick_idx])) as CombatStatsData
+	if base_res == null:
+		return null
+	var partner := base_res.duplicate() as CombatStatsData
+	partner.max_hp = maxi(16, roundi(float(partner.max_hp) * 0.65))
+	partner.base_attack = maxi(4, roundi(float(partner.base_attack) * 0.80))
+	return partner
 
 
 static func format_seed_code(seed_val: int) -> String:
@@ -153,6 +202,8 @@ func start_new_run(
 		active_mutator_id = _save_manager.selected_mutator_id
 	else:
 		active_mutator_id = "none"
+	if _shop_manager != null:
+		_shop_manager.heat_price_multiplier = 1.15 if heat_level >= 4 else 1.0
 	HeroClassData.apply_class_to_run(active_class_id, player, _inventory, prob_config)
 	if _save_manager != null:
 		_save_manager.apply_meta_bonuses_to_new_run(player, prob_config, _inventory)
@@ -230,6 +281,13 @@ func on_combat_finished(
 	_pending_options = RewardGenerator.generate_combat_rewards(
 		enc_type, floor_number, rng, 3, cat, _relic_manager, defeated_stats, player
 	)
+	# Milestone 6: Optional Devil's Double-or-Nothing Loot Gamble (50/50)!
+	if enc_type != EncounterNodeData.EncounterType.BOSS:
+		_pending_options.append({
+			"kind": "devils_loot_gamble",
+			"label": "Devil's Gamble (50/50): Win +%dG & +6 HP, or 0G!" % (bounty * 2),
+			"bounty": bounty,
+		})
 	step = RunStep.REWARD_SELECTION
 
 	var enemy_title := String(battle_summary.get("enemy_name", "Enemy"))
@@ -250,7 +308,19 @@ func choose_modal_option(
 		if option_index < 0 or option_index >= _pending_options.size():
 			return ""
 		var opt: Dictionary = _pending_options[option_index]
-		var note := RewardGenerator.apply_choice_effect(opt, player, prob_config, _inventory, _relic_manager)
+		var note := ""
+		if String(opt.get("kind", "")) == "devils_loot_gamble":
+			var b_amt := maxi(8, int(opt.get("bounty", 12)))
+			if rng.randf() < 0.50:
+				var win_g := b_amt * 2
+				if player != null:
+					player.add_gold(win_g)
+					player.heal(6)
+				note = "DEVIL'S GAMBLE WON! +%dG & +6 HP!" % win_g
+			else:
+				note = "Devil's Gamble Bust! Skull claims the bonus wager."
+		else:
+			note = RewardGenerator.apply_choice_effect(opt, player, prob_config, _inventory, _relic_manager)
 		var cleared_floor3_boss := (
 			current_encounter != null
 			and current_encounter.encounter_type == EncounterNodeData.EncounterType.BOSS
@@ -685,6 +755,10 @@ func _format_option_entries(options: Array, player: CombatantState) -> Array:
 	var entries: Array = []
 	for opt in options:
 		var lbl := String(opt.get("label", "Option"))
+		if opt.get("kind", &"") == &"item_drop":
+			var diff_str := _format_equip_diff_vs_equipped(opt.get("item") as ItemData)
+			if not diff_str.is_empty() and not lbl.contains(diff_str):
+				lbl = "%s %s" % [lbl, diff_str]
 		var meta := _extract_option_card_meta(opt, lbl)
 		entries.append({
 			"label": lbl,
@@ -696,6 +770,36 @@ func _format_option_entries(options: Array, player: CombatantState) -> Array:
 			"rarity": int(meta["rarity"]),
 		})
 	return entries
+
+
+func _format_equip_diff_vs_equipped(item: ItemData) -> String:
+	if item == null or item.is_consumable() or _inventory == null:
+		return ""
+	var slot_idx := _inventory.resolve_target_slot_for_item(item)
+	if slot_idx < 0:
+		return ""
+	var cur := _inventory.get_equipped_item(slot_idx)
+	if cur == null:
+		return "(Empty Slot!)"
+	var diffs: PackedStringArray = []
+	var d_atk := item.bonus_attack - cur.bonus_attack
+	if d_atk != 0:
+		diffs.append("%+d Atk" % d_atk)
+	var d_def := item.bonus_defense - cur.bonus_defense
+	if d_def != 0:
+		diffs.append("%+d Def" % d_def)
+	var d_hp := item.bonus_max_hp - cur.bonus_max_hp
+	if d_hp != 0:
+		diffs.append("%+d HP" % d_hp)
+	var d_heal := item.bonus_heal_power - cur.bonus_heal_power
+	if d_heal != 0:
+		diffs.append("%+d Heal" % d_heal)
+	var d_crit := roundi((item.bonus_crit_chance - cur.bonus_crit_chance) * 100.0)
+	if d_crit != 0:
+		diffs.append("%+d%% Crit" % d_crit)
+	if diffs.is_empty():
+		return "(Same vs Eq)"
+	return "(%s vs Eq)" % ", ".join(diffs)
 
 
 func _extract_option_card_meta(opt: Dictionary, label_text: String) -> Dictionary:
@@ -758,6 +862,9 @@ func _extract_option_card_meta(opt: Dictionary, label_text: String) -> Dictionar
 				pros = item.format_stat_summary().replace("Use: Heal ", "").replace("Use: ", "")
 				if pros.is_empty():
 					pros = "%s Gear" % item.get_rarity_name()
+				var diff_str := _format_equip_diff_vs_equipped(item)
+				if not diff_str.is_empty():
+					pros = "%s\n%s" % [pros, diff_str]
 				icon = item.icon if item.icon != null else UIDesignSystem.get_ui_icon(&"forge")
 				rarity = clampi(int(item.rarity), 0, 4)
 			else:

@@ -13,7 +13,7 @@
   <img src="docs/media/slot_spin_demo.gif" alt="Devil's Gamble Slot Machine Spin & Jackpot Animation" />
 </p>
 
-Version: `2.11.0` (Android Portrait Ready)
+Version: `3.0.0` (Android Portrait Ready)
 
 ---
 

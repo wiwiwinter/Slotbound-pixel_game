@@ -947,6 +947,93 @@ func _rebuild_stats_panel() -> void:
 		sym_lv_lbl.text = "Upgraded Reels: " + up_syms_txt
 		sym_lv_lbl.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 		svbox.add_child(sym_lv_lbl)
+
+	# Active Companion, Arcane Sigils, Symbol Enchants & Floor Biome (Pack A Tactical Clarity)
+	var comp_names := {
+		"ember_imp": "Ember Imp (+4 fire dmg on Bolt)",
+		"shield_squire": "Shield Squire (+4 Blk / 2T)",
+		"treasure_hound": "Treasure Hound (+20%G, +1 Scout)",
+	}
+	var comp_lbl := Label.new()
+	comp_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	comp_lbl.add_theme_font_size_override("font_size", UIDesignSystem.FONT_FLOOR)
+	comp_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var comp_id := _player_state.active_companion_id
+	comp_lbl.text = "Companion: %s" % (String(comp_names.get(comp_id, comp_id.capitalize())) if not comp_id.is_empty() else "None (Hire at Shop)")
+	comp_lbl.add_theme_color_override("font_color", Color("#9BE3A8") if not comp_id.is_empty() else UIPalette.TEXT_MUTED)
+	svbox.add_child(comp_lbl)
+
+	if not _player_state.active_sigils.is_empty():
+		var sig_names := {
+			"midas_edge": "Midas Edge (+3G/Sword)",
+			"blood_chalice": "Blood Chalice (5 dmg/Heart)",
+			"exorcism_seal": "Exorcism Seal (-3 Skull wt)",
+		}
+		var sig_parts: PackedStringArray = []
+		for sid in _player_state.active_sigils:
+			sig_parts.append(String(sig_names.get(sid, sid.capitalize())))
+		var sig_lbl := Label.new()
+		sig_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sig_lbl.add_theme_font_size_override("font_size", UIDesignSystem.FONT_FLOOR)
+		sig_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		sig_lbl.text = "Arcane Sigils: " + ", ".join(sig_parts)
+		sig_lbl.add_theme_color_override("font_color", Color("#C278FF"))
+		svbox.add_child(sig_lbl)
+
+	if not _player_state.symbol_enchants.is_empty():
+		var ench_parts: PackedStringArray = []
+		for sym_k in _player_state.symbol_enchants.keys():
+			ench_parts.append("%s: %s" % [String(sym_k).capitalize(), String(_player_state.symbol_enchants[sym_k]).capitalize()])
+		var ench_lbl := Label.new()
+		ench_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ench_lbl.add_theme_font_size_override("font_size", UIDesignSystem.FONT_FLOOR)
+		ench_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		ench_lbl.text = "Reel Enchants: " + ", ".join(ench_parts)
+		ench_lbl.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+		svbox.add_child(ench_lbl)
+
+	var cur_floor := _progression.floor_number if _progression != null else 1
+	var biome_info := BiomeCatalog.get_biome(cur_floor)
+	var biome_lbl := Label.new()
+	biome_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	biome_lbl.add_theme_font_size_override("font_size", UIDesignSystem.FONT_FLOOR)
+	biome_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	biome_lbl.text = "Floor %d Biome: %s — %s" % [cur_floor, String(biome_info.get("name", "")), String(biome_info.get("rule_desc", ""))]
+	biome_lbl.add_theme_color_override("font_color", Color("#FFD966"))
+	svbox.add_child(biome_lbl)
+
+	# Pack B: Unified Machine Inspector (Banished Symbols & Per-Reel Forging)
+	if _prob_config != null:
+		var ban_list: Variant = _prob_config.get("banished_symbols")
+		if ban_list is Array and not (ban_list as Array).is_empty():
+			var bnames: PackedStringArray = []
+			for b in (ban_list as Array):
+				bnames.append(String(b).capitalize())
+			var ban_lbl := Label.new()
+			ban_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			ban_lbl.add_theme_font_size_override("font_size", UIDesignSystem.FONT_FLOOR)
+			ban_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			ban_lbl.text = "Banished Reels: " + ", ".join(bnames)
+			ban_lbl.add_theme_color_override("font_color", UIPalette.TEXT_HP)
+			svbox.add_child(ban_lbl)
+		var rmods: Variant = _prob_config.get("player_per_reel_mods")
+		if rmods is Array:
+			var rparts: PackedStringArray = []
+			for r_i in range((rmods as Array).size()):
+				var rd: Variant = (rmods as Array)[r_i]
+				if rd is Dictionary:
+					for sk in (rd as Dictionary).keys():
+						var mv := float((rd as Dictionary)[sk])
+						if absf(mv) > 0.01:
+							rparts.append("R%d +%d%% %s" % [r_i + 1, roundi(mv * 100.0), String(sk).capitalize()])
+			if not rparts.is_empty():
+				var rm_lbl := Label.new()
+				rm_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				rm_lbl.add_theme_font_size_override("font_size", UIDesignSystem.FONT_FLOOR)
+				rm_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				rm_lbl.text = "Reel Tuning: " + ", ".join(rparts)
+				rm_lbl.add_theme_color_override("font_color", Color("#7CC4FF"))
+				svbox.add_child(rm_lbl)
 	stats_vbox.add_child(status_box)
 
 	# 4. Live Slot Machine Odds (all 9 symbols)

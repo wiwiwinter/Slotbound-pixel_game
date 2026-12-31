@@ -1,6 +1,8 @@
 extends PanelContainer
 class_name BattleArena
 
+signal enemy_targeted(index: int)
+
 enum ViewState { LOADING, READY, EMPTY, ERROR }
 
 const BattleArenaFx = preload("res://scripts/battle/battle_arena_fx.gd")
@@ -46,6 +48,7 @@ const SPRITE_SCALE := 2
 const BG_PATHS := {
 	&"badlands": "res://assets/sprites/environment/canyon_arena_bg.png",
 	&"crypt": "res://assets/sprites/environment/crypt_arena_bg.png",
+	&"frozen_vault": "res://assets/sprites/environment/frozen_vault_arena_bg.png",
 	&"vault": "res://assets/sprites/environment/vault_arena_bg.png",
 	&"abyssal": "res://assets/sprites/environment/abyssal_arena_bg.png",
 	&"boss": "res://assets/sprites/environment/boss_throne_bg.png",
@@ -82,7 +85,21 @@ var _player_shadow: Control = null
 var _enemy_shadow: Control = null
 var _torch_layer: BattleArenaFx.ArenaTorchLayer = null
 var _atmosphere_layer: BattleArenaFx.ArenaAtmosphereLayer = null
-var _parallax_rect: TextureRect = null
+var _partner_container: Control = null
+var _partner_sprite: TextureRect = null
+var _partner_hp_bar: ProceduralRpgHpBar = null
+var _partner_hp_label: Label = null
+var _partner_status_label: Label = null
+var _partner_intent_label: Label = null
+var _partner_hit_tween: Tween = null
+var _bound_partner: CombatantState = null
+var _target_reticle: Control = null
+var _companion_sprite: TextureRect = null
+var _companion_bob_tween: Tween = null
+var _last_companion_id: String = ""
+var _lethal_warning_badge: PanelContainer = null
+var _lethal_warning_label: Label = null
+var _lethal_warning_active: bool = false
 
 
 func _ready() -> void:
@@ -113,16 +130,6 @@ func _ready() -> void:
 	_init_enemy_damage_preview()
 	if backdrop_rect != null:
 		backdrop_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		if backdrop_rect.get_parent() != null:
-			_parallax_rect = TextureRect.new()
-			_parallax_rect.name = "BiomeParallaxLayer"
-			_parallax_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			_parallax_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			_parallax_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-			_parallax_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			_parallax_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-			backdrop_rect.get_parent().add_child(_parallax_rect)
-			backdrop_rect.get_parent().move_child(_parallax_rect, backdrop_rect.get_index() + 1)
 	_setup_ambient_motes()
 	if stage_layer != null:
 		_torch_layer = BattleArenaFx.ArenaTorchLayer.new()
@@ -162,26 +169,334 @@ func _ready() -> void:
 		LongPressHint.attach(enemy_sprite_slot, func() -> String:
 			return _format_enemy_inspect_text()
 		)
+	if enemy_status_label != null:
+		enemy_status_label.mouse_filter = Control.MOUSE_FILTER_STOP
+		enemy_status_label.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		enemy_status_label.gui_input.connect(_on_enemy_status_label_input)
 	set_view_state(ViewState.READY)
 
 
 var _next_intent_preview_text: String = ""
 var _bound_enemy: CombatantState = null
+var _inspect_banner: PanelContainer = null
+var _inspect_banner_label: Label = null
+var _inspect_banner_tween: Tween = null
+
+
+func show_inspect_banner(text: String) -> void:
+	set_combat_banner(text)
+	if vfx_layer == null or text.strip_edges().is_empty():
+		return
+	if _inspect_banner == null:
+		_inspect_banner = PanelContainer.new()
+		_inspect_banner.name = "InspectBanner"
+		_inspect_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_inspect_banner.set_anchors_preset(Control.PRESET_TOP_WIDE)
+		_inspect_banner.offset_left = 8.0
+		_inspect_banner.offset_top = 4.0
+		_inspect_banner.offset_right = -8.0
+		_inspect_banner.add_theme_stylebox_override(
+			"panel",
+			UIPalette.make_pixel_box(Color("#161120"), UIPalette.FOCUS_GOLD, 1, 0, 6, 3)
+		)
+		_inspect_banner_label = Label.new()
+		_inspect_banner_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_inspect_banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_inspect_banner_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		UIDesignSystem.apply_number_font(_inspect_banner_label, 9)
+		_inspect_banner_label.add_theme_color_override("font_color", Color("#FFF4D2"))
+		_inspect_banner.add_child(_inspect_banner_label)
+		vfx_layer.add_child(_inspect_banner)
+	_inspect_banner_label.text = text
+	_inspect_banner.visible = true
+	_inspect_banner.modulate = Color.WHITE
+	if _inspect_banner_tween != null and _inspect_banner_tween.is_valid():
+		_inspect_banner_tween.kill()
+	if is_inside_tree():
+		_inspect_banner_tween = create_tween()
+		_inspect_banner_tween.tween_interval(2.8)
+		_inspect_banner_tween.tween_property(_inspect_banner, "modulate:a", 0.0, 0.25)
+		_inspect_banner_tween.tween_callback(func() -> void:
+			if _inspect_banner != null:
+				_inspect_banner.visible = false
+		)
 
 
 func _on_enemy_intent_panel_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and (event as InputEventMouseButton).pressed:
 		var intent_txt := enemy_intent_label.text if enemy_intent_label != null else "Unknown"
 		if not _next_intent_preview_text.is_empty():
-			set_combat_banner("Intent: %s | Then: %s" % [intent_txt, _next_intent_preview_text])
+			show_inspect_banner("Intent: %s | Then: %s" % [intent_txt, _next_intent_preview_text])
 		else:
-			set_combat_banner("Enemy Intent: %s (acts after your spin)" % intent_txt)
+			show_inspect_banner("Enemy Intent: %s (acts after your spin)" % intent_txt)
 
 
 func _on_enemy_sprite_slot_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and (event as InputEventMouseButton).pressed:
 		HapticsHelper.tap()
-		set_combat_banner(_format_enemy_inspect_text())
+		enemy_targeted.emit(0)
+		show_inspect_banner(_format_enemy_inspect_text())
+
+
+func _on_enemy_status_label_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and (event as InputEventMouseButton).pressed:
+		if _bound_enemy == null:
+			return
+		var parts: PackedStringArray = []
+		for sid in CombatantState.STATUS_BADGE_LABELS.keys():
+			if _bound_enemy.get_status(sid) > 0:
+				parts.append(_describe_status(sid))
+		if not parts.is_empty():
+			HapticsHelper.tap()
+			show_inspect_banner(" | ".join(parts))
+
+
+func _describe_status(status_id: StringName) -> String:
+	match status_id:
+		&"vulnerable":
+			return "VLN: +30% dmg taken (Lightning triggers SHATTER SHOCK + STUN)"
+		&"weakened":
+			return "WKN: -25% dmg dealt"
+		&"bleed":
+			return "BLD: Piercing dmg/turn (Bleed+Poison = ROTTING BURST)"
+		&"poison":
+			return "PSN: Piercing dmg/turn (Bleed+Poison = ROTTING BURST)"
+		&"regen":
+			return "RGN: Heals HP/turn"
+		&"cursed_reels":
+			return "HEX: +Skull weight"
+		&"stun":
+			return "STUN: Skips next turn"
+		&"atk":
+			return "ATK+: Temporary bonus Attack power"
+		&"def":
+			return "DEF+: Temporary bonus Defense/Block"
+		&"crit":
+			return "CRIT+: Temporary bonus Critical Hit chance"
+	return String(status_id).to_upper()
+
+
+func _describe_companion(companion_id: String) -> String:
+	match companion_id:
+		"ember_imp":
+			return "Ember Imp: +4 piercing fire dmg when Lightning lands"
+		"shield_squire":
+			return "Shield Squire: +4 Block every 2nd turn"
+		"treasure_hound":
+			return "Treasure Hound: +20% Gold & +1 Map Scout Radius"
+	return companion_id.capitalize()
+
+
+func _ensure_partner_nodes() -> void:
+	if _partner_container != null or stage_layer == null:
+		return
+	_partner_container = Control.new()
+	_partner_container.name = "PartnerEnemySlot"
+	_partner_container.visible = false
+	_partner_container.custom_minimum_size = Vector2(68, 72)
+	_partner_container.size = Vector2(68, 72)
+	_partner_container.mouse_filter = Control.MOUSE_FILTER_STOP
+	_partner_container.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_partner_container.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and (ev as InputEventMouseButton).pressed:
+			HapticsHelper.tap()
+			enemy_targeted.emit(1)
+	)
+	stage_layer.add_child(_partner_container)
+
+	_partner_intent_label = Label.new()
+	_partner_intent_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_partner_intent_label.position = Vector2(-6, -24)
+	_partner_intent_label.size = Vector2(80, 14)
+	_partner_intent_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UIDesignSystem.apply_number_font(_partner_intent_label, 8)
+	_partner_intent_label.add_theme_color_override("font_color", Color("#FFD966"))
+	_partner_intent_label.add_theme_color_override("font_outline_color", Color("#140F1C"))
+	_partner_intent_label.add_theme_constant_override("outline_size", 2)
+	_partner_container.add_child(_partner_intent_label)
+
+	_partner_hp_label = Label.new()
+	_partner_hp_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_partner_hp_label.position = Vector2(0, -12)
+	_partner_hp_label.size = Vector2(68, 12)
+	_partner_hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UIDesignSystem.apply_number_font(_partner_hp_label, 8)
+	_partner_hp_label.add_theme_color_override("font_color", Color("#FFF4D2"))
+	_partner_hp_label.add_theme_color_override("font_outline_color", Color("#140F1C"))
+	_partner_hp_label.add_theme_constant_override("outline_size", 2)
+	_partner_container.add_child(_partner_hp_label)
+
+	var hp_holder := Control.new()
+	hp_holder.name = "PartnerHpHolder"
+	hp_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hp_holder.position = Vector2(4, 0)
+	hp_holder.size = Vector2(60, 14)
+	_partner_container.add_child(hp_holder)
+
+	_partner_hp_bar = ProceduralRpgHpBar.new()
+	_partner_hp_bar.name = "PartnerHpBar"
+	_partner_hp_bar.is_enemy = true
+	_partner_hp_bar.segment_count = 4
+	hp_holder.add_child(_partner_hp_bar)
+
+	_partner_status_label = Label.new()
+	_partner_status_label.name = "PartnerStatusLabel"
+	_partner_status_label.mouse_filter = Control.MOUSE_FILTER_STOP
+	_partner_status_label.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_partner_status_label.position = Vector2(-4, 14)
+	_partner_status_label.size = Vector2(76, 11)
+	_partner_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UIDesignSystem.apply_number_font(_partner_status_label, 8)
+	_partner_status_label.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+	_partner_status_label.add_theme_color_override("font_outline_color", Color("#140F1C"))
+	_partner_status_label.add_theme_constant_override("outline_size", 2)
+	_partner_status_label.visible = false
+	_partner_status_label.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and (ev as InputEventMouseButton).pressed:
+			if _bound_partner == null:
+				return
+			var parts: PackedStringArray = []
+			for sid in CombatantState.STATUS_BADGE_LABELS.keys():
+				if _bound_partner.get_status(sid) > 0:
+					parts.append(_describe_status(sid))
+			if not parts.is_empty():
+				HapticsHelper.tap()
+				set_combat_banner(" | ".join(parts))
+	)
+	_partner_container.add_child(_partner_status_label)
+
+	_partner_sprite = TextureRect.new()
+	_partner_sprite.name = "PartnerSprite"
+	_partner_sprite.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_partner_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_partner_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_partner_sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_partner_sprite.position = Vector2(12, 24)
+	_partner_sprite.size = Vector2(44, 44)
+	_partner_container.add_child(_partner_sprite)
+
+	_target_reticle = Label.new()
+	_target_reticle.name = "TargetReticle"
+	_target_reticle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_target_reticle.visible = false
+	_target_reticle.text = "v"
+	UIDesignSystem.apply_number_font(_target_reticle, 11)
+	_target_reticle.add_theme_color_override("font_color", Color("#FFE066"))
+	_target_reticle.add_theme_color_override("font_outline_color", Color("#140F1C"))
+	_target_reticle.add_theme_constant_override("outline_size", 3)
+	stage_layer.add_child(_target_reticle)
+
+
+func bind_partner_enemy(partner: CombatantState, intent_txt: String = "", target_idx: int = 0) -> void:
+	_ensure_partner_nodes()
+	if _partner_container == null:
+		return
+	var active := partner != null and partner.is_alive()
+	_bound_partner = partner if active else null
+	_partner_container.visible = active
+	if _target_reticle != null:
+		_target_reticle.visible = active
+	if not active:
+		if _partner_status_label != null:
+			_partner_status_label.text = ""
+			_partner_status_label.visible = false
+		return
+	var st_w := stage_layer.size.x if stage_layer.size.x > 10.0 else 334.0
+	var st_h := stage_layer.size.y if stage_layer.size.y > 10.0 else 150.0
+	var partner_x := clampf(st_w * 0.40, 128.0, 152.0)
+	var partner_y := maxf(44.0, st_h - 74.0)
+	_partner_container.position = Vector2(partner_x, partner_y)
+	if _partner_sprite != null and partner.stats != null and partner.stats.sprite != null:
+		_partner_sprite.texture = partner.stats.sprite
+	if _partner_hp_bar != null:
+		_partner_hp_bar.set_hp_values(partner.current_hp, partner.max_hp, false)
+	if _partner_hp_label != null:
+		_partner_hp_label.text = "%d/%d" % [partner.current_hp, partner.max_hp]
+	if _partner_status_label != null:
+		var p_badges := partner.format_status_badges()
+		_partner_status_label.text = p_badges
+		_partner_status_label.visible = not p_badges.is_empty()
+	if _partner_intent_label != null:
+		_partner_intent_label.text = intent_txt.replace("Next: ", "")
+	if _target_reticle != null:
+		if target_idx == 1:
+			_target_reticle.position = _partner_container.position + Vector2(30.0, -35.0)
+		elif enemy_sprite_slot != null and stage_layer != null:
+			var rel := enemy_sprite_slot.global_position - stage_layer.global_position
+			_target_reticle.position = rel + Vector2(enemy_sprite_slot.size.x * 0.5 - 4.0, -14.0)
+	if enemy_sprite != null and _bound_enemy != null:
+		enemy_sprite.modulate = Color(0.45, 0.42, 0.48, 0.45) if not _bound_enemy.is_alive() else Color.WHITE
+
+
+func play_partner_hit_feedback(dmg: int, is_crit: bool = false) -> void:
+	if _partner_container == null or _partner_sprite == null or not _partner_container.visible or not is_inside_tree():
+		return
+	if _partner_hit_tween != null and _partner_hit_tween.is_valid():
+		_partner_hit_tween.kill()
+	var base_x := 12.0
+	_partner_sprite.position.x = base_x
+	_partner_sprite.modulate = Color(1.6, 0.45, 0.45, 1.0) if is_crit else Color(2.4, 2.4, 2.4, 1.0)
+	if not UIMotion.reduced_motion:
+		_partner_hit_tween = _partner_sprite.create_tween()
+		_partner_hit_tween.tween_property(_partner_sprite, "position:x", base_x + 6.0, _dur(0.05))
+		_partner_hit_tween.parallel().tween_property(_partner_sprite, "modulate", Color(1.0, 0.42, 0.42, 1.0), _dur(0.05))
+		_partner_hit_tween.tween_property(_partner_sprite, "position:x", base_x - 4.0, _dur(0.05))
+		_partner_hit_tween.tween_property(_partner_sprite, "position:x", base_x, _dur(0.07))
+		_partner_hit_tween.parallel().tween_property(_partner_sprite, "modulate", Color.WHITE, _dur(0.09))
+	else:
+		_partner_sprite.modulate = Color.WHITE
+	if show_damage_numbers and vfx_layer != null and dmg > 0:
+		var num := DAMAGE_NUMBER_SCENE.instantiate() as DamageNumber
+		vfx_layer.add_child(num)
+		var vfx_origin := vfx_layer.get_global_rect().position
+		var p_rect := _partner_sprite.get_global_rect()
+		var center := (p_rect.position - vfx_origin) + p_rect.size * 0.5
+		var lbl_txt := "%d CRIT!" % dmg if is_crit else "%d" % dmg
+		var style := DamageNumber.Style.CRITICAL if is_crit else DamageNumber.Style.NORMAL
+		num.launch(lbl_txt, Vector2(center.x, center.y - 14.0), style, 0)
+
+
+func bind_companion(companion_id: String) -> void:
+	if stage_layer == null:
+		return
+	if _companion_sprite == null:
+		_companion_sprite = TextureRect.new()
+		_companion_sprite.name = "CompanionSprite"
+		_companion_sprite.mouse_filter = Control.MOUSE_FILTER_STOP
+		_companion_sprite.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		_companion_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_companion_sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_companion_sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_companion_sprite.size = Vector2(28, 28)
+		_companion_sprite.gui_input.connect(func(ev: InputEvent) -> void:
+			if ev is InputEventMouseButton and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and (ev as InputEventMouseButton).pressed:
+				if not _last_companion_id.is_empty():
+					HapticsHelper.tap()
+					show_inspect_banner(_describe_companion(_last_companion_id))
+		)
+		stage_layer.add_child(_companion_sprite)
+	if companion_id.is_empty():
+		_companion_sprite.visible = false
+		_last_companion_id = ""
+		return
+	var tex_path := "res://assets/sprites/characters/companions/comp_%s.png" % companion_id
+	if not ResourceLoader.exists(tex_path):
+		_companion_sprite.visible = false
+		return
+	_companion_sprite.visible = true
+	if _last_companion_id != companion_id:
+		_last_companion_id = companion_id
+		_companion_sprite.texture = load(tex_path) as Texture2D
+		var base_p := Vector2(18.0, maxf(54.0, (stage_layer.size.y if stage_layer.size.y > 10.0 else 150.0) - 44.0))
+		if player_sprite_slot != null and player_sprite_slot.position.y > 4.0:
+			base_p = player_sprite_slot.position + Vector2(-24.0, player_sprite_slot.size.y - 26.0)
+		_companion_sprite.position = base_p
+		if _companion_bob_tween != null and _companion_bob_tween.is_valid():
+			_companion_bob_tween.kill()
+		if is_inside_tree() and not UIMotion.reduced_motion:
+			_companion_bob_tween = _companion_sprite.create_tween().set_loops()
+			_companion_bob_tween.tween_property(_companion_sprite, "position:y", base_p.y - 3.0, 0.55)
+			_companion_bob_tween.tween_property(_companion_sprite, "position:y", base_p.y, 0.55)
 
 
 func _format_enemy_inspect_text() -> String:
@@ -238,6 +553,48 @@ func set_enemy_damage_preview(preview_dmg: int, cur_hp: int, max_hp: int) -> voi
 	_enemy_dmg_preview.position = Vector2(bar_w * after_frac, 0.0)
 	_enemy_dmg_preview.size = Vector2(maxf(2.0, bar_w * (cur_frac - after_frac)), bar_h)
 	_enemy_dmg_preview.visible = true
+
+
+func set_lethal_incoming_warning(is_lethal: bool, total_incoming: int) -> void:
+	_lethal_warning_active = is_lethal and total_incoming > 0
+	if stage_layer == null:
+		return
+	if _lethal_warning_badge == null and _lethal_warning_active:
+		_lethal_warning_badge = PanelContainer.new()
+		_lethal_warning_badge.name = "LethalWarningBadge"
+		_lethal_warning_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_lethal_warning_badge.add_theme_stylebox_override(
+			"panel",
+			UIPalette.make_pixel_box(Color("#4A1018"), UIPalette.FOCUS_GOLD, 1, 0, 5, 1)
+		)
+		_lethal_warning_label = Label.new()
+		_lethal_warning_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_lethal_warning_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		UIDesignSystem.apply_number_font(_lethal_warning_label, 9)
+		_lethal_warning_label.add_theme_color_override("font_color", Color("#FFF4D2"))
+		_lethal_warning_label.add_theme_color_override("font_outline_color", Color("#140F1C"))
+		_lethal_warning_label.add_theme_constant_override("outline_size", 2)
+		_lethal_warning_badge.add_child(_lethal_warning_label)
+		stage_layer.add_child(_lethal_warning_badge)
+	if _lethal_warning_badge != null:
+		_lethal_warning_badge.visible = _lethal_warning_active
+		if _lethal_warning_active and _lethal_warning_label != null:
+			_lethal_warning_label.text = "LETHAL! (%d)" % total_incoming
+			var st_w := stage_layer.size.x if stage_layer.size.x > 10.0 else 334.0
+			var st_h := stage_layer.size.y if stage_layer.size.y > 10.0 else 150.0
+			var badge_w := 82.0
+			var bx := 8.0
+			var by := 20.0
+			if player_sprite_slot != null:
+				var rel := player_sprite_slot.global_position - stage_layer.global_position
+				bx = clampf(rel.x + (player_sprite_slot.size.x - badge_w) * 0.5, 4.0, maxf(4.0, st_w - badge_w - 4.0))
+				by = clampf(rel.y - 20.0, 4.0, maxf(4.0, st_h - 22.0))
+			_lethal_warning_badge.position = Vector2(bx, by)
+	if enemy_intent_panel != null and _lethal_warning_active:
+		enemy_intent_panel.add_theme_stylebox_override(
+			"panel",
+			UIPalette.make_pixel_box(UIPalette.BG_HUD, UIPalette.ACCENT_CRIMSON_HOVER, 2, 0, 4, 2)
+		)
 
 
 func show_floor_title_card(floor_num: int, run_seed: int = 0) -> void:
@@ -377,11 +734,7 @@ func _set_enemy_card_boss_style(is_phase2: bool) -> void:
 	_boss_phase2_styled = is_phase2
 	if enemy_animator != null:
 		enemy_animator.set_boss_phase2_tint(is_phase2)
-	var border_col := UIPalette.FOCUS_GOLD if is_phase2 else UIPalette.ACCENT_CRIMSON
-	enemy_hud_card.add_theme_stylebox_override(
-		"panel",
-		UIPalette.make_pixel_box(UIPalette.BG_HUD, border_col, 2, 0, 5, 2)
-	)
+	enemy_hud_card.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	enemy_name_label.add_theme_color_override(
 		"font_color",
 		UIPalette.TEXT_GOLD if is_phase2 else UIPalette.TEXT_HP
@@ -434,6 +787,7 @@ func _enemy_hit_flash_color(is_lightning: bool = false) -> Color:
 
 func bind_combatants(player: CombatantState, enemy: CombatantState, affix_id: StringName = &"") -> void:
 	_bound_enemy = enemy
+	set_lethal_incoming_warning(false, 0)
 	_kill_arena_tweens()
 	_reset_sprite_transforms(false)
 	_clear_active_vfx()
@@ -519,6 +873,8 @@ func bind_combatants(player: CombatantState, enemy: CombatantState, affix_id: St
 
 
 func bind_non_combat_event(encounter: EncounterNodeData, player: CombatantState) -> void:
+	_bound_enemy = null
+	set_lethal_incoming_warning(false, 0)
 	_kill_arena_tweens()
 	_reset_sprite_transforms(false)
 	_clear_active_vfx()
@@ -589,18 +945,21 @@ func _refresh_player_buff_pills(player: CombatantState) -> void:
 	var pills: Array[Dictionary] = []
 	if player.temp_attack_bonus > 0 and player.temp_stat_turns > 0:
 		pills.append({
+			"id": &"atk",
 			"text": "ATK+%d (%dt)" % [player.temp_attack_bonus, player.temp_stat_turns],
 			"bg": Color("#5A2318"),
 			"fg": Color("#FF9B6B"),
 		})
 	if player.temp_defense_bonus > 0 and player.temp_stat_turns > 0:
 		pills.append({
+			"id": &"def",
 			"text": "DEF+%d (%dt)" % [player.temp_defense_bonus, player.temp_stat_turns],
 			"bg": Color("#1A344D"),
 			"fg": UIPalette.TEXT_MANA,
 		})
 	if player.bonus_crit_chance > 0.0 and player.bonus_crit_turns > 0:
 		pills.append({
+			"id": &"crit",
 			"text": "CRIT+%d%% (%dt)" % [roundi(player.bonus_crit_chance * 100.0), player.bonus_crit_turns],
 			"bg": Color("#4D3A14"),
 			"fg": UIPalette.TEXT_GOLD,
@@ -612,6 +971,7 @@ func _refresh_player_buff_pills(player: CombatantState) -> void:
 		var code: String = CombatantState.STATUS_BADGE_LABELS[sid]
 		var is_regen: bool = (sid == &"regen")
 		pills.append({
+			"id": sid,
 			"text": "%s %dt" % [code, stacks],
 			"bg": Color("#1A4228") if is_regen else Color("#4D1820"),
 			"fg": Color("#85E09A") if is_regen else UIPalette.TEXT_HP,
@@ -620,7 +980,14 @@ func _refresh_player_buff_pills(player: CombatantState) -> void:
 	player_buffs_row.visible = not pills.is_empty()
 	for entry in pills:
 		var pill := PanelContainer.new()
-		pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pill.mouse_filter = Control.MOUSE_FILTER_STOP
+		pill.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		var sid_copy: StringName = entry["id"]
+		pill.gui_input.connect(func(ev: InputEvent) -> void:
+			if ev is InputEventMouseButton and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and (ev as InputEventMouseButton).pressed:
+				HapticsHelper.tap()
+				show_inspect_banner(_describe_status(sid_copy))
+		)
 		pill.add_theme_stylebox_override(
 			"panel",
 			UIPalette.make_pixel_box(entry["bg"], entry["fg"], 1, 0, 4, 1)
@@ -757,10 +1124,6 @@ func apply_encounter_environment(
 		_torch_layer.set_biome_floor(floor_num)
 	if _atmosphere_layer != null:
 		_atmosphere_layer.set_biome_floor(floor_num)
-	if _parallax_rect != null:
-		var p_idx := ((maxi(1, floor_num) - 1) % 5) + 1
-		var p_path := "res://assets/sprites/environment/bg_parallax_f%d.png" % p_idx
-		_parallax_rect.texture = load(p_path) as Texture2D if ResourceLoader.exists(p_path) else null
 	if backdrop_rect == null:
 		return
 	var env_id: StringName = &"badlands"
@@ -780,7 +1143,7 @@ func apply_encounter_environment(
 			env_id = &"alcove"
 			mote_color = Color(0.98, 0.84, 0.38, 0.55)
 		_:
-			var theme_idx := maxi(0, floor_num - 1) % 4
+			var theme_idx := maxi(0, floor_num - 1) % 5
 			match theme_idx:
 				0:
 					env_id = &"badlands"
@@ -789,11 +1152,14 @@ func apply_encounter_environment(
 					env_id = &"crypt"
 					mote_color = Color(0.76, 0.60, 1.0, 0.52)
 				2:
+					env_id = &"frozen_vault"
+					mote_color = Color(0.62, 0.90, 1.0, 0.56)
+				3:
 					env_id = &"vault"
 					mote_color = Color(1.0, 0.85, 0.42, 0.55)
 				_:
 					env_id = &"abyssal"
-					mote_color = Color(0.45, 0.88, 1.0, 0.62)
+					mote_color = Color(0.68, 0.48, 1.0, 0.62)
 			if enc_type == EncounterNodeData.EncounterType.ELITE:
 				tint = Color(1.06, 0.88, 0.90, 1.0)
 
@@ -1586,7 +1952,7 @@ func _clear_active_vfx() -> void:
 
 
 func _kill_arena_tweens() -> void:
-	for tw in [_intro_tween, _feedback_tween, _phase_tween, _shake_tween, _summary_tween]:
+	for tw in [_intro_tween, _feedback_tween, _phase_tween, _shake_tween, _summary_tween, _partner_hit_tween]:
 		if tw != null and tw.is_valid():
 			tw.kill()
 	if stage_layer != null:

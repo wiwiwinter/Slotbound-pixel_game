@@ -164,6 +164,14 @@ func _ready() -> void:
 			if ev is InputEventMouseButton and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and (ev as InputEventMouseButton).pressed:
 				open_combat_log()
 		)
+	if slot_machine_panel != null and slot_machine_panel.readout_panel != null:
+		slot_machine_panel.readout_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+		slot_machine_panel.readout_panel.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		slot_machine_panel.readout_panel.tooltip_text = "Tap to open Combat Log (last 30 actions)"
+		slot_machine_panel.readout_panel.gui_input.connect(func(ev: InputEvent) -> void:
+			if ev is InputEventMouseButton and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and (ev as InputEventMouseButton).pressed:
+				open_combat_log()
+		)
 	modal_stack = ModalStack.new()
 	modal_stack.name = "ModalStack"
 	add_child(modal_stack)
@@ -195,6 +203,7 @@ func _ready() -> void:
 
 	slot_machine_panel.bind_relic_manager(relic_manager)
 	slot_machine_panel.reroll_started.connect(_on_slot_reroll_started)
+	slot_machine_panel.blood_reroll_requested.connect(_on_blood_reroll_requested)
 	combat_controller.bind_relic_manager(relic_manager)
 	combat_controller.bind_probability_config(slot_machine_panel.probability_config)
 
@@ -226,6 +235,12 @@ func _ready() -> void:
 	combat_controller.battle_started.connect(_on_battle_started)
 	combat_controller.turn_updated.connect(_on_turn_updated)
 	combat_controller.boss_phase_shifted.connect(_on_boss_phase_shifted)
+	combat_controller.boss_rule_shift_activated.connect(_on_boss_rule_shift_activated)
+	combat_controller.partner_spawned.connect(func(_p: CombatantState) -> void: _sync_hud_and_arena())
+	battle_arena.enemy_targeted.connect(func(idx: int) -> void:
+		combat_controller.set_target_enemy(idx)
+		_sync_hud_and_arena()
+	)
 	combat_controller.fever_triggered.connect(_on_fever_triggered)
 	combat_controller.round_resolved.connect(_on_round_resolved)
 	combat_controller.battle_ended.connect(_on_battle_ended)
@@ -877,7 +892,8 @@ func _on_encounter_activated(encounter: EncounterNodeData) -> void:
 		outcome_overlay.visible = false
 		choice_buttons_box.visible = false
 		slot_machine_panel.set_combat_locked(false)
-		combat_controller.start_encounter_battle(encounter.enemy_stats)
+		var duo_partner := RunProgressionController.roll_duo_partner_stats(encounter, progression_controller.rng) if progression_controller != null else null
+		combat_controller.start_encounter_battle(encounter.enemy_stats, duo_partner)
 		_apply_opening_biome_and_affix_rules(encounter)
 		if encounter.encounter_type == EncounterNodeData.EncounterType.BOSS:
 			slot_machine_panel.sfx_hooks.play_cue(&"boss_roar")
@@ -941,6 +957,22 @@ func _apply_opening_biome_and_affix_rules(encounter: EncounterNodeData) -> void:
 		if e_blk > 0 and combat_controller != null and combat_controller.enemy_state != null:
 			combat_controller.enemy_state.add_block(e_blk)
 
+	# 4b. Pack C Heat 2+: Bosses corrupt 1 cell (Curse, 2T) on Turn 1 + Endless Milestones
+	var h_lv := progression_controller.heat_level if progression_controller != null else 0
+	if h_lv >= 2 and encounter.encounter_type == EncounterNodeData.EncounterType.BOSS:
+		slot_machine_panel.corrupt_random_cell(&"curse", 2)
+	if save_manager != null:
+		if f >= 5:
+			_try_award_milestone(&"endless_f5")
+			if save_manager.has_method("complete_daily_bounty"):
+				save_manager.complete_daily_bounty(&"daily_endless")
+		if f >= 8:
+			_try_award_milestone(&"endless_f8")
+		if f >= 10:
+			_try_award_milestone(&"endless_f10")
+		if f >= 3 and save_manager.has_method("complete_daily_bounty"):
+			save_manager.complete_daily_bounty(&"daily_floor3")
+
 	# 5. Boss Pact / Mutator opening Burn cell curses
 	if combat_controller != null and combat_controller.player_state != null:
 		var ps := combat_controller.player_state
@@ -974,6 +1006,7 @@ func _on_modal_choices_ready(
 		and button_entries.size() == 3
 		and choice_buttons.size() >= 3
 	)
+	_sync_event_portrait_medallion(step, use_3card_draft)
 	if use_3card_draft:
 		first_focus_btn = _present_reward_3card_draft(button_entries)
 	else:
@@ -1381,6 +1414,8 @@ func _sync_map_fog_state() -> void:
 	if progression_controller == null:
 		return
 	var eff := progression_controller.get_effective_reveal_radius()
+	if combat_controller != null and combat_controller.player_state != null and combat_controller.player_state.active_companion_id == "treasure_hound":
+		eff += 1
 	var all_rev := progression_controller.floor_map_revealed
 	if dungeon_map_view != null:
 		dungeon_map_view.set_hero_class(progression_controller.active_class_id)
@@ -1735,8 +1770,13 @@ func _on_battle_started(player: CombatantState, enemy: CombatantState) -> void:
 	outcome_overlay.visible = false
 	slot_machine_panel.set_combat_locked(false)
 	var cdef := HeroClassData.get_class_def(progression_controller.active_class_id)
+	var cur_heat := progression_controller.heat_level if progression_controller != null else 0
+	combat_controller.active_heat_level = cur_heat
+	if shop_manager != null:
+		shop_manager.heat_price_multiplier = 1.15 if cur_heat >= 4 else 1.0
+	var h3_hold_penalty := 1 if cur_heat >= 3 else 0
 	slot_machine_panel.reset_battle_charges(
-		maxi(1, relic_manager.get_max_holds_per_battle() + int(cdef.get("bonus_holds", 0))),
+		maxi(1, relic_manager.get_max_holds_per_battle() + int(cdef.get("bonus_holds", 0)) - h3_hold_penalty),
 		maxi(1, relic_manager.get_max_rerolls_per_battle() + int(cdef.get("bonus_rerolls", 0)))
 	)
 	var affix_id: StringName = (
@@ -1760,8 +1800,23 @@ func _on_battle_started(player: CombatantState, enemy: CombatantState) -> void:
 func _on_turn_updated(turn_num: int, enemy_intent: Dictionary) -> void:
 	var next_disp := String(combat_controller.next_intent_preview.get("display", ""))
 	battle_arena.set_enemy_intent_text(String(enemy_intent.get("display", "Next: Strike")), next_disp)
+	# Milestone 3 & 4: Boss Velvet Drum & Floor 2+ Elite Slot-Sabotage triggers!
+	if slot_machine_panel != null:
+		if combat_controller.boss_velvet_drum_active and turn_num % 2 == 0:
+			slot_machine_panel.set_enemy_sabotage(&"velvet_blindfold")
+		elif progression_controller != null and progression_controller.floor_number >= 2 and progression_controller.current_encounter != null and progression_controller.current_encounter.encounter_type == EncounterNodeData.EncounterType.ELITE and turn_num > 1 and turn_num % 3 == 0:
+			var sab_kinds: Array[StringName] = [&"velvet_blindfold", &"mimic_coin", &"overheated_drum"]
+			slot_machine_panel.set_enemy_sabotage(sab_kinds[turn_num % sab_kinds.size()])
 	if turn_num == 1 and not progression_enabled:
 		battle_arena.set_combat_banner("Turn 1: Spin to engage")
+	_sync_hud_and_arena()
+
+
+func _on_boss_rule_shift_activated(rule_id: StringName, banner_text: String) -> void:
+	if battle_arena != null:
+		battle_arena.show_relic_trigger_toast(banner_text, UIDesignSystem.get_ui_icon(&"boss"))
+	if rule_id == &"velvet_drum" and slot_machine_panel != null:
+		slot_machine_panel.set_enemy_sabotage(&"velvet_blindfold")
 	_sync_hud_and_arena()
 
 
@@ -1795,6 +1850,15 @@ func _on_round_resolved(
 		slot_machine_panel.lock_reel_for_spins(enemy_report.lock_reel_index, enemy_report.lock_reel_spins)
 	if enemy_report != null and not enemy_report.corrupt_cell_kind.is_empty() and enemy_report.corrupt_cell_turns > 0:
 		slot_machine_panel.corrupt_random_cell(enemy_report.corrupt_cell_kind, enemy_report.corrupt_cell_turns)
+	if (
+		combat_controller != null
+		and combat_controller.has_double_battle()
+		and player_report != null
+		and player_report.enemy_hp_lost > 0
+		and (player_report.is_aoe_hit or player_report.overkill_splash_damage > 0 or combat_controller.targeted_enemy_idx == 1)
+	):
+		var partner_dmg := player_report.overkill_splash_damage if player_report.overkill_splash_damage > 0 else maxi(4, roundi(float(player_report.enemy_hp_lost) * (1.0 if combat_controller.targeted_enemy_idx == 1 else 0.55)))
+		battle_arena.play_partner_hit_feedback(partner_dmg, player_report.was_critical_hit)
 	_sync_hud_and_arena()
 	slot_machine_panel.show_combat_outcome_cue(player_report)
 	if (
@@ -1802,10 +1866,7 @@ func _on_round_resolved(
 		or (spin != null and spin.combo_type == SlotSpinResult.ComboType.JACKPOT_WILD)
 	):
 		slot_machine_panel.play_jackpot_glow()
-	var enemy_defeated := (
-		combat_controller.enemy_state != null
-		and not combat_controller.enemy_state.is_alive()
-	)
+	var enemy_defeated := combat_controller.are_all_enemies_defeated()
 	if combat_controller.player_state != null and combat_controller.player_state.is_alive():
 		combat_controller.player_state.add_ultimate_charge(1)
 		# Floor Biome Modifiers (Category B #9) - use base biome rule_id so Endless Floor 6+ keeps biome bonuses
@@ -1848,7 +1909,19 @@ func _on_round_resolved(
 	elif enemy_report != null and not enemy_report.sfx_cue.is_empty():
 		slot_machine_panel.sfx_hooks.play_cue(enemy_report.sfx_cue)
 
-	# Live Relic & Synergy Trigger Popups + Fever Ignite SFX
+	# Live Relic, Elemental Reaction, Companion & Sabotage Trigger Popups + Fever Ignite SFX
+	if player_report != null and not player_report.reaction_callout.is_empty():
+		battle_arena.show_relic_trigger_toast(player_report.reaction_callout, UIDesignSystem.get_ui_icon(&"prism"))
+	if player_report != null and not player_report.companion_callout.is_empty():
+		battle_arena.show_relic_trigger_toast(player_report.companion_callout, UIDesignSystem.get_ui_icon(&"forge"))
+	if slot_machine_panel != null and not slot_machine_panel.active_sabotage.is_empty():
+		if slot_machine_panel.active_sabotage == &"mimic_coin" and spin != null and combat_controller.player_state != null:
+			for sym in spin.payline:
+				if sym != null and sym.symbol_id == &"gold":
+					combat_controller.player_state.apply_damage(3, false, true)
+					battle_arena.show_relic_trigger_toast("Mimic Coin Trap! -3 HP", UIDesignSystem.get_ui_icon(&"blood_altar"))
+					break
+		slot_machine_panel.clear_enemy_sabotage()
 	if player_report != null and not player_report.combat_log_line.is_empty():
 		var clog := player_report.combat_log_line
 		if clog.contains("FEVER MODE!"):
@@ -2056,7 +2129,58 @@ func _on_restart_battle_pressed() -> void:
 	slot_machine_panel.spin_button.grab_focus()
 
 
+func _on_blood_reroll_requested(hp_cost: int) -> void:
+	if combat_controller == null or combat_controller.player_state == null:
+		return
+	var ps := combat_controller.player_state
+	if ps.current_hp > hp_cost:
+		ps.apply_damage(hp_cost, false, true)
+		HapticsHelper.heavy()
+		if battle_arena != null:
+			battle_arena.play_impact_flash(Color(0.85, 0.14, 0.22, 0.28), 0.20)
+			battle_arena.show_inspect_banner("BLOOD REROLL! Sacrificed -%d HP for an emergency spin." % hp_cost)
+		if combat_log != null:
+			combat_log.add_line("T%d Blood Reroll (-%d HP)" % [combat_controller.turn_number, hp_cost], &"player")
+		_sync_hud_only()
+
+
+var _event_portrait_holder: CenterContainer = null
+var _event_portrait_rect: TextureRect = null
+
+
+func _sync_event_portrait_medallion(step: int, use_3card_draft: bool) -> void:
+	var enc := progression_controller.current_encounter if progression_controller != null else null
+	var show_portrait: bool = (
+		not use_3card_draft
+		and step == RunProgressionController.RunStep.EVENT_CHOICE
+		and enc != null
+		and enc.event_sprite != null
+	)
+	if _event_portrait_holder == null and show_portrait and outcome_body_label != null and outcome_body_label.get_parent() != null:
+		_event_portrait_holder = CenterContainer.new()
+		_event_portrait_holder.name = "EventPortraitMedallion"
+		var frame := PanelContainer.new()
+		frame.custom_minimum_size = Vector2(64, 64)
+		UIDesignSystem.style_recessed_box(frame, UIPalette.FOCUS_GOLD, 6, 6)
+		_event_portrait_rect = TextureRect.new()
+		_event_portrait_rect.custom_minimum_size = Vector2(48, 48)
+		_event_portrait_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_event_portrait_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_event_portrait_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		frame.add_child(_event_portrait_rect)
+		_event_portrait_holder.add_child(frame)
+		var parent_box := outcome_body_label.get_parent()
+		parent_box.add_child(_event_portrait_holder)
+		parent_box.move_child(_event_portrait_holder, outcome_body_label.get_index())
+	if _event_portrait_holder != null:
+		_event_portrait_holder.visible = show_portrait
+		if show_portrait and _event_portrait_rect != null:
+			_event_portrait_rect.texture = enc.event_sprite
+
+
 func _sync_hud_only() -> void:
+	if combat_controller != null and combat_controller.player_state != null and slot_machine_panel != null:
+		slot_machine_panel.set_player_hp_cache(combat_controller.player_state.current_hp)
 	var p := combat_controller.player_state
 	if p != null:
 		top_hud.update_combat_stats(p.gold, p.current_hp, p.max_hp, p.block, p.luck)
@@ -2123,9 +2247,35 @@ func _sync_hud_and_arena() -> void:
 	_sync_hud_only()
 	slot_machine_panel.refresh_symbol_boost_indicators()
 	if not progression_enabled or progression_controller.step == RunProgressionController.RunStep.IN_COMBAT:
-		battle_arena.refresh_vitals(combat_controller.player_state, combat_controller.enemy_state)
+		var primary_enemy: CombatantState = combat_controller.enemies[0] if not combat_controller.enemies.is_empty() else combat_controller.enemy_state
+		battle_arena.refresh_vitals(combat_controller.player_state, primary_enemy)
+		battle_arena.bind_partner_enemy(
+			combat_controller.get_partner_state(),
+			String(combat_controller.partner_intent.get("display", "")),
+			combat_controller.targeted_enemy_idx
+		)
+		# Pack A: Keep enemy HP bar clean crimson (no passive yellow bar overwrite) & show Lethal Incoming Warning
+		var ps := combat_controller.player_state
+		battle_arena.set_enemy_damage_preview(0, 1, 1)
+		if ps != null and ps.is_alive():
+			var total_in := 0
+			if primary_enemy != null and primary_enemy.is_alive():
+				var e1_dmg := int(combat_controller.current_enemy_intent.get("damage", 0))
+				var e1_hits := maxi(1, int(combat_controller.current_enemy_intent.get("hits", 1)))
+				total_in += e1_dmg * e1_hits
+			var partner_st := combat_controller.get_partner_state()
+			if partner_st != null and partner_st.is_alive():
+				var e2_dmg := int(combat_controller.partner_intent.get("damage", 0))
+				var e2_hits := maxi(1, int(combat_controller.partner_intent.get("hits", 1)))
+				total_in += e2_dmg * e2_hits
+			var is_lethal := total_in > 0 and total_in >= (ps.current_hp + ps.block)
+			battle_arena.set_lethal_incoming_warning(is_lethal, total_in)
 	else:
 		battle_arena.refresh_vitals(combat_controller.player_state, null)
+		battle_arena.bind_partner_enemy(null)
+		battle_arena.set_lethal_incoming_warning(false, 0)
+	if combat_controller != null and combat_controller.player_state != null:
+		battle_arena.bind_companion(combat_controller.player_state.active_companion_id)
 
 
 func _setup_codex_tabs() -> void:
@@ -2312,12 +2462,12 @@ func _build_combat_log_modal() -> void:
 	combat_log_overlay.add_child(center)
 
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(320, 360)
-	UIDesignSystem.style_card(card, UIPalette.FOCUS_GOLD, UIPalette.BG_HUD, 12, 10)
+	card.custom_minimum_size = Vector2(328, 390)
+	UIDesignSystem.style_cabinet_panel(card, 12, 10)
 	center.add_child(card)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 8)
+	vbox.add_theme_constant_override("separation", 6)
 	card.add_child(vbox)
 
 	var title := Label.new()
@@ -2326,6 +2476,29 @@ func _build_combat_log_modal() -> void:
 	title.add_theme_font_size_override("font_size", UIDesignSystem.FONT_BODY)
 	title.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
 	vbox.add_child(title)
+
+	var filter_row := HBoxContainer.new()
+	filter_row.add_theme_constant_override("separation", 4)
+	vbox.add_child(filter_row)
+	var filter_defs := [
+		{"id": &"all", "label": "All"},
+		{"id": &"player", "label": "You"},
+		{"id": &"enemy", "label": "Foes"},
+		{"id": &"relic", "label": "Relics"},
+	]
+	_combat_log_filter_btns.clear()
+	for fdef in filter_defs:
+		var fid: StringName = fdef["id"]
+		var fbtn := Button.new()
+		fbtn.custom_minimum_size = Vector2(44, 44)
+		fbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		fbtn.text = String(fdef["label"])
+		fbtn.add_theme_font_size_override("font_size", 10)
+		UIDesignSystem.style_button(fbtn, &"selected" if fid == &"all" else &"stone")
+		UIDesignSystem.attach_press_feedback(fbtn)
+		fbtn.pressed.connect(func() -> void: _set_combat_log_filter(fid))
+		filter_row.add_child(fbtn)
+		_combat_log_filter_btns[fid] = fbtn
 
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -2338,6 +2511,7 @@ func _build_combat_log_modal() -> void:
 	_combat_log_label.add_theme_font_size_override("font_size", UIDesignSystem.FONT_CAPTION)
 	_combat_log_label.add_theme_color_override("font_color", UIPalette.TEXT_PRIMARY)
 	scroll.add_child(_combat_log_label)
+	UIDesignSystem.make_scroll_children_pass(scroll)
 
 	var close_btn := Button.new()
 	close_btn.custom_minimum_size = Vector2(0, 44)
@@ -2349,11 +2523,22 @@ func _build_combat_log_modal() -> void:
 	add_child(combat_log_overlay)
 
 
+var _combat_log_filter: StringName = &"all"
+var _combat_log_filter_btns: Dictionary = {}
+
+
+func _set_combat_log_filter(filter_id: StringName) -> void:
+	_combat_log_filter = filter_id
+	for fid in _combat_log_filter_btns.keys():
+		UIDesignSystem.style_button(_combat_log_filter_btns[fid], &"selected" if fid == filter_id else &"stone")
+	if _combat_log_label != null:
+		_combat_log_label.text = combat_log.get_formatted_text(_combat_log_filter)
+
+
 func open_combat_log() -> void:
 	if combat_log_overlay == null:
 		return
-	if _combat_log_label != null:
-		_combat_log_label.text = combat_log.get_formatted_text()
+	_set_combat_log_filter(_combat_log_filter)
 	combat_log_overlay.visible = true
 	if modal_stack != null:
 		modal_stack.push(combat_log_overlay, close_combat_log)

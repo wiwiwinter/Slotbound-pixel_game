@@ -146,6 +146,29 @@ static func resolve_player_spin(
 		acc["heal"] = float(acc["heal"]) + 4.0
 		status_combo_tags.append("CAUTERIZE +4HP!")
 
+	# Cross-Symbol Payline Combos (non-triple, non-jackpot spins)
+	if spin.combo_type != SlotSpinResult.ComboType.THREE_OF_A_KIND and spin.combo_type != SlotSpinResult.ComboType.JACKPOT_WILD:
+		var payline_ids: Dictionary = {}
+		for sym in spin.payline:
+			if sym != null:
+				payline_ids[sym.symbol_id] = true
+		if payline_ids.has(&"sword") and payline_ids.has(&"shield"):
+			acc["atk"] = float(acc["atk"]) + 4.0
+			acc["block"] = float(acc["block"]) + 4.0
+			status_combo_tags.append("RIPOSTE! +4 Dmg/+4 Blk")
+			if report.reaction_callout.is_empty():
+				report.reaction_callout = "RIPOSTE! +4/+4"
+		if payline_ids.has(&"heart") and payline_ids.has(&"gold"):
+			acc["heal"] = float(acc["heal"]) + 3.0
+			acc["gold"] = float(acc["gold"]) + 5.0
+			status_combo_tags.append("TITHE! +3HP/+5G")
+			if report.reaction_callout.is_empty():
+				report.reaction_callout = "TITHE! +3HP/+5G"
+		if payline_ids.has(&"potion") and (payline_ids.has(&"sword") or payline_ids.has(&"lightning") or payline_ids.has(&"shield")):
+			acc["atk"] = float(roundi(float(acc["atk"]) * 1.25))
+			acc["block"] = float(roundi(float(acc["block"]) * 1.25))
+			status_combo_tags.append("BREW SURGE +25%!")
+
 	var log_parts: PackedStringArray = []
 	if was_fever:
 		log_parts.append("FEVER x1.25!")
@@ -226,13 +249,16 @@ static func resolve_player_spin(
 						log_parts.append("Drain +%d HP" % drained)
 
 		# Apply post-hit status effects from player 3x combos and Potion cleanse
+		var had_vuln_before := enemy.get_status(&"vulnerable") > 0
 		if spin.combo_type == SlotSpinResult.ComboType.THREE_OF_A_KIND and spin.matched_symbol != null:
 			match spin.matched_symbol.symbol_id:
 				&"sword":
+					report.is_aoe_hit = true
 					if enemy.is_alive():
 						enemy.add_status(&"bleed", 3)
 						log_parts.append("+3 Bleed")
 				&"lightning":
+					report.is_aoe_hit = true
 					if enemy.is_alive():
 						enemy.add_status(&"vulnerable", 2)
 						log_parts.append("+2 Vuln")
@@ -244,18 +270,34 @@ static func resolve_player_spin(
 			if player.cleanse_negative_status(1) > 0:
 				log_parts.append("Cleansed!")
 
-		# Necrosis Burst: Bleed + Poison on enemy triggers +10 piercing damage and consumes 1 stack each.
+		# Elemental Reaction 1 — Shatter Shock: Lightning vs pre-existing Vulnerable enemy deals +8 piercing & STUNS 1 turn!
+		if bool(acc["touched_lightning"]) and had_vuln_before and enemy.is_alive() and enemy.get_status(&"vulnerable") > 0:
+			var shat := enemy.apply_damage(8, false, true)
+			var shat_lost := int(shat["hp_lost"])
+			report.damage_to_enemy += int(shat["incoming"])
+			report.enemy_hp_lost += shat_lost
+			enemy.statuses[&"vulnerable"] = maxi(0, enemy.get_status(&"vulnerable") - 1)
+			if enemy.statuses[&"vulnerable"] <= 0:
+				enemy.statuses.erase(&"vulnerable")
+			enemy.add_status(&"stun", 1)
+			report.reaction_callout = "SHATTER SHOCK! +%d & STUN" % shat_lost
+			report.sfx_cue = &"lightning_strike"
+			log_parts.append("SHATTER SHOCK +%d (STUN!)" % shat_lost)
+
+		# Elemental Reaction 2 — Rotting Burst (Necrosis): Bleed + Poison triggers 2.5x piercing AoE detonation!
 		if enemy.is_alive() and enemy.get_status(&"bleed") > 0 and enemy.get_status(&"poison") > 0:
-			var nec := enemy.apply_damage(10, false, true)
+			var bld_s := enemy.get_status(&"bleed")
+			var psn_s := enemy.get_status(&"poison")
+			var burst_dmg := maxi(10, roundi(float(bld_s + psn_s) * 2.5))
+			var nec := enemy.apply_damage(burst_dmg, false, true)
 			var nec_lost := int(nec["hp_lost"])
 			report.damage_to_enemy += int(nec["incoming"])
 			report.enemy_hp_lost += nec_lost
-			enemy.statuses[&"bleed"] = maxi(0, enemy.get_status(&"bleed") - 1)
-			if enemy.statuses[&"bleed"] <= 0:
-				enemy.statuses.erase(&"bleed")
-			enemy.statuses[&"poison"] = maxi(0, enemy.get_status(&"poison") - 1)
-			if enemy.statuses[&"poison"] <= 0:
-				enemy.statuses.erase(&"poison")
+			report.is_aoe_hit = true
+			enemy.statuses.erase(&"bleed")
+			enemy.statuses.erase(&"poison")
+			enemy.statuses_changed.emit()
+			report.reaction_callout = "ROTTING BURST! +%d" % nec_lost
 			log_parts.append("NECROSIS +%d!" % nec_lost)
 
 		var next_buff := float(acc["next_crit_buff"])
@@ -566,6 +608,15 @@ static func resolve_enemy_intent(
 ) -> CombatActionReport:
 	var report := CombatActionReport.new()
 	if enemy == null or player == null or not enemy.is_alive() or not player.is_alive():
+		return report
+
+	# Stunned enemy skips its entire action and loses 1 Stun stack!
+	if enemy.get_status(&"stun") > 0:
+		enemy.statuses[&"stun"] = maxi(0, enemy.get_status(&"stun") - 1)
+		if enemy.statuses[&"stun"] <= 0:
+			enemy.statuses.erase(&"stun")
+		enemy.statuses_changed.emit()
+		report.combat_log_line = "%s is STUNNED and misses its turn!" % enemy.display_name
 		return report
 
 	enemy.clear_block()

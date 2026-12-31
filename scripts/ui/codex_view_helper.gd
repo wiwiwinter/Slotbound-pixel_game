@@ -155,6 +155,18 @@ static func rebuild_bestiary_list(bestiary_vbox: VBoxContainer, save_manager: Sa
 		desc_lbl.add_theme_color_override("font_color", Color("#DDD5C8") if kills > 0 else UIPalette.TEXT_MUTED)
 		info_vb.add_child(desc_lbl)
 
+		if kills > 0:
+			var hunter_lbl := Label.new()
+			hunter_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			UIDesignSystem.apply_number_font(hunter_lbl, 8)
+			if kills >= 5:
+				hunter_lbl.text = "Hunter Rank: +5% Dmg!"
+				hunter_lbl.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+			else:
+				hunter_lbl.text = "Hunter: %d/5 kills" % kills
+				hunter_lbl.add_theme_color_override("font_color", Color("#8BE8FF"))
+			info_vb.add_child(hunter_lbl)
+
 		bestiary_vbox.add_child(card)
 
 	var hdr := _make_section_header("Bestiary Discovered: %d / %d" % [total_discovered, CodexData.BESTIARY_ENTRIES.size()])

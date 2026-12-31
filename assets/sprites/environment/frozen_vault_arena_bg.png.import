@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dwyo3l6avffy6"
-path="res://.godot/imported/bg_parallax_f5.png-23e52a0c593d63f80e55380f463a1479.ctex"
+uid="uid://yq8fihtpklfh"
+path="res://.godot/imported/frozen_vault_arena_bg.png-0d0a04ecb4ee680ac30171b189b6085c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/environment/bg_parallax_f5.png"
-dest_files=["res://.godot/imported/bg_parallax_f5.png-23e52a0c593d63f80e55380f463a1479.ctex"]
+source_file="res://assets/sprites/environment/frozen_vault_arena_bg.png"
+dest_files=["res://.godot/imported/frozen_vault_arena_bg.png-0d0a04ecb4ee680ac30171b189b6085c.ctex"]
 
 [params]
 

@@ -18,6 +18,10 @@ var _weight_overrides: Dictionary = {}
 var _active_luck_points: int = BASELINE_LUCK
 var _temporary_hazard_bonus: float = 0.0
 
+# Player slot-crafting state: permanently banished symbols (max 2, never skull) and per-reel multiplier deltas.
+var banished_symbols: Array[StringName] = []
+var player_per_reel_mods: Array[Dictionary] = [{}, {}, {}]
+
 # Shared (by reference) with the hero's CombatantState so reels and tooltips can show symbol levels.
 var symbol_levels: Dictionary = {}
 
@@ -116,6 +120,66 @@ func reset_runtime_modifiers() -> void:
 	_weight_overrides.clear()
 	_active_luck_points = BASELINE_LUCK
 	_temporary_hazard_bonus = 0.0
+	banished_symbols.clear()
+	player_per_reel_mods = [{}, {}, {}]
+
+
+func banish_symbol(sym_id: StringName) -> bool:
+	if sym_id == &"" or sym_id == &"skull":
+		return false
+	if banished_symbols.has(sym_id) or banished_symbols.size() >= 2:
+		return false
+	banished_symbols.append(sym_id)
+	return true
+
+
+func is_symbol_banished(sym_id: StringName) -> bool:
+	return banished_symbols.has(sym_id)
+
+
+func add_per_reel_modifier(reel_idx: int, sym_id: StringName, mult_delta: float) -> void:
+	var idx := clampi(reel_idx, 0, 2)
+	while player_per_reel_mods.size() < 3:
+		player_per_reel_mods.append({})
+	var reel_map: Dictionary = player_per_reel_mods[idx]
+	reel_map[sym_id] = float(reel_map.get(sym_id, 0.0)) + mult_delta
+
+
+func serialize_crafting_state() -> Dictionary:
+	var banished_out: Array[String] = []
+	for sym_id in banished_symbols:
+		banished_out.append(String(sym_id))
+	var mods_out: Array = []
+	for i in range(3):
+		var clean_map: Dictionary = {}
+		if i < player_per_reel_mods.size() and player_per_reel_mods[i] is Dictionary:
+			var src: Dictionary = player_per_reel_mods[i]
+			for k in src.keys():
+				clean_map[String(k)] = float(src[k])
+		mods_out.append(clean_map)
+	return {
+		"banished_symbols": banished_out,
+		"player_per_reel_mods": mods_out,
+	}
+
+
+func deserialize_crafting_state(data: Dictionary) -> void:
+	banished_symbols.clear()
+	player_per_reel_mods = [{}, {}, {}]
+	if data.is_empty():
+		return
+	var raw_banished: Variant = data.get("banished_symbols", [])
+	if raw_banished is Array:
+		for raw_id in (raw_banished as Array):
+			banish_symbol(StringName(String(raw_id)))
+	var raw_mods: Variant = data.get("player_per_reel_mods", [])
+	if raw_mods is Array:
+		var arr := raw_mods as Array
+		for i in range(mini(3, arr.size())):
+			if arr[i] is Dictionary:
+				var src: Dictionary = arr[i]
+				for raw_k in src.keys():
+					player_per_reel_mods[i][StringName(String(raw_k))] = float(src[raw_k])
 
 
 func get_gear_relic_bonus(symbol_id: StringName) -> float:
@@ -146,6 +210,8 @@ func get_luck_weight_delta(sym: SlotSymbolData) -> float:
 func get_effective_weight(sym: SlotSymbolData, reel_index: int = -1) -> float:
 	if sym == null:
 		return 0.0
+	if is_symbol_banished(sym.symbol_id):
+		return 0.0
 	if _weight_overrides.has(sym.symbol_id):
 		var ov := float(_weight_overrides[sym.symbol_id])
 		if ov <= 0.0:
@@ -175,6 +241,10 @@ func get_effective_weight(sym: SlotSymbolData, reel_index: int = -1) -> float:
 		var rel_reel_map: Variant = _relic_per_reel_multipliers[reel_index]
 		if rel_reel_map is Dictionary and (rel_reel_map as Dictionary).has(sym.symbol_id):
 			weight *= float((rel_reel_map as Dictionary)[sym.symbol_id])
+	if reel_index >= 0 and reel_index < player_per_reel_mods.size():
+		var p_reel_map: Dictionary = player_per_reel_mods[reel_index]
+		if p_reel_map.has(sym.symbol_id):
+			weight *= maxf(0.0, 1.0 + float(p_reel_map[sym.symbol_id]))
 
 	if sym.is_hazard:
 		weight = clampf(weight, HAZARD_WEIGHT_FLOOR, STANDARD_WEIGHT_CEILING)
@@ -183,6 +253,10 @@ func get_effective_weight(sym: SlotSymbolData, reel_index: int = -1) -> float:
 	else:
 		weight = clampf(weight, 0.0, STANDARD_WEIGHT_CEILING)
 	return maxf(0.0, weight)
+
+
+func get_effective_weight_for_reel(sym: SlotSymbolData, reel_idx: int) -> float:
+	return get_effective_weight(sym, clampi(reel_idx, 0, 2))
 
 
 func get_total_weight(reel_index: int = -1) -> float:

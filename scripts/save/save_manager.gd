@@ -20,6 +20,15 @@ const BOUNTY_DEFS := [
 	{"id": "bounty_floor2", "title": "Crypt Delver", "desc": "Reach Floor 2 or deeper in a run.", "reward": 20},
 ]
 
+const DAILY_BOUNTY_POOL: Array[Dictionary] = [
+	{"id": "daily_duo_win", "title": "Twin Slayers", "desc": "Win a Double Battle", "reward": 25},
+	{"id": "daily_reaction", "title": "Elemental Tactician", "desc": "Trigger Shatter Shock or Riposte", "reward": 25},
+	{"id": "daily_elite", "title": "Elite Executioner", "desc": "Defeat an Elite foe", "reward": 25},
+	{"id": "daily_floor3", "title": "Deep Descent", "desc": "Reach Floor 3", "reward": 25},
+	{"id": "daily_shop_spend", "title": "High Spender", "desc": "Spend 50G at a Merchant", "reward": 25},
+	{"id": "daily_endless", "title": "Abyssal Climber", "desc": "Reach Endless Floor 5", "reward": 25},
+]
+
 const UPGRADE_DEFS := [
 	{
 		"id": "iron_constitution",
@@ -263,6 +272,9 @@ const ACHIEVEMENT_DEFS := [
 	{"id": "high_roller_100", "title": "Century Strike", "desc": "Deal 45+ damage in a single spin", "shards": 30},
 	{"id": "wild_jackpot", "title": "Grand Jackpot", "desc": "Land a 3x Wild Jackpot", "shards": 40},
 	{"id": "heat3_clear", "title": "Trial by Fire", "desc": "Defeat a Boss on Heat 3 or higher", "shards": 50},
+	{"id": "endless_f5", "title": "Abyssal Walker", "desc": "Reach Floor 5", "shards": 30},
+	{"id": "endless_f8", "title": "Void Defier", "desc": "Reach Floor 8", "shards": 50},
+	{"id": "endless_f10", "title": "Sovereign of Chance", "desc": "Reach Floor 10", "shards": 80},
 ]
 
 const CABINET_SKINS := [
@@ -340,6 +352,7 @@ var selected_skin_id: String = "classic"
 var daily_streak: int = 0
 var last_daily_date: String = ""
 var completed_bounties: Array[String] = []
+var daily_bounties_done: Dictionary = {} # date_key -> Array[String] of completed daily bounty ids
 var saved_lever_on_left: bool = false
 var saved_reduced_motion: bool = false
 var saved_text_scale_large: bool = false
@@ -435,6 +448,7 @@ func reset_meta_profile_in_memory() -> void:
 	daily_streak = 0
 	last_daily_date = ""
 	completed_bounties.clear()
+	daily_bounties_done.clear()
 	saved_lever_on_left = false
 	saved_reduced_motion = false
 	saved_text_scale_large = false
@@ -461,6 +475,7 @@ func _build_meta_payload() -> Dictionary:
 		"last_daily_date": last_daily_date,
 		"unlocked_achievements": unlocked_achievements.duplicate(),
 		"completed_bounties": completed_bounties.duplicate(),
+		"daily_bounties_done": daily_bounties_done.duplicate(true),
 		"run_history": run_history.duplicate(true),
 		"settings": {
 			"speed_index": saved_speed_index,
@@ -523,6 +538,19 @@ func _apply_meta_dictionary(raw_data: Dictionary) -> bool:
 			var bid := String(b)
 			if not bid.is_empty() and not completed_bounties.has(bid):
 				completed_bounties.append(bid)
+	daily_bounties_done.clear()
+	var raw_db: Variant = data.get("daily_bounties_done", {})
+	if raw_db is Dictionary:
+		for dk in (raw_db as Dictionary).keys():
+			var arr: Variant = (raw_db as Dictionary)[dk]
+			if arr is Array:
+				var clean: Array[String] = []
+				for dbid in arr:
+					var sbid := String(dbid)
+					if not sbid.is_empty() and not clean.has(sbid):
+						clean.append(sbid)
+				if not clean.is_empty():
+					daily_bounties_done[String(dk)] = clean
 
 	var raw_upg: Variant = data.get("permanent_upgrades", {})
 	if raw_upg is Dictionary:
@@ -706,6 +734,10 @@ func get_enemy_kill_count(unit_id: String) -> int:
 	return int(enemy_kill_counts.get(unit_id, 0))
 
 
+func get_bestiary_hunter_bonus(enemy_id: StringName) -> float:
+	return 0.05 if get_enemy_kill_count(String(enemy_id)) >= 5 else 0.0
+
+
 static func get_mutator_def(mutator_id: String) -> Dictionary:
 	for m in MUTATOR_DEFS:
 		if String(m["id"]) == mutator_id:
@@ -744,6 +776,63 @@ func award_flawless_boss_bounty() -> int:
 
 func get_class_mastery(class_id: String) -> Dictionary:
 	return class_mastery.get(class_id, {"best_floor": 0, "victories": 0})
+
+
+func get_class_mastery_tier(class_id: String) -> Dictionary:
+	var cm: Dictionary = class_mastery.get(class_id, {})
+	var best_floor := int(cm.get("best_floor", 0))
+	var victories := int(cm.get("victories", 0))
+	if victories >= 3 or best_floor >= 5:
+		return {"tier": 3, "title": "Sovereign III", "bonus_luck": 1, "bonus_hp": 4, "bonus_gold": 15, "desc": "+1 Luck, +4 HP, +15G Start"}
+	if victories >= 1:
+		return {"tier": 2, "title": "Champion II", "bonus_luck": 1, "bonus_hp": 4, "bonus_gold": 0, "desc": "+1 Luck, +4 Max HP"}
+	if best_floor >= 2:
+		return {"tier": 1, "title": "Veteran I", "bonus_luck": 1, "bonus_hp": 0, "bonus_gold": 0, "desc": "+1 Starting Luck"}
+	return {"tier": 0, "title": "Initiate", "bonus_luck": 0, "bonus_hp": 0, "bonus_gold": 0, "desc": "Reach Floor 2 for Tier I"}
+
+
+func get_daily_bounties(date_key: String = "") -> Array[Dictionary]:
+	var dk := date_key if not date_key.is_empty() else Time.get_date_string_from_system()
+	var pool: Array[Dictionary] = DAILY_BOUNTY_POOL.duplicate(true)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(dk.hash())
+	var picked: Array[Dictionary] = []
+	var done_list: Array = daily_bounties_done.get(dk, [])
+	var count := mini(3, pool.size())
+	for _i in range(count):
+		var idx := rng.randi_range(0, pool.size() - 1)
+		var entry: Dictionary = pool[idx]
+		pool.remove_at(idx)
+		entry["done"] = done_list.has(String(entry["id"]))
+		picked.append(entry)
+	return picked
+
+
+func complete_daily_bounty(bounty_id: StringName, date_key: String = "") -> int:
+	var bid := String(bounty_id)
+	if bid.is_empty():
+		return 0
+	var dk := date_key if not date_key.is_empty() else Time.get_date_string_from_system()
+	var reward := 0
+	for def in DAILY_BOUNTY_POOL:
+		if String(def["id"]) == bid:
+			reward = int(def["reward"])
+			break
+	if reward <= 0:
+		return 0
+	var done_list: Array = daily_bounties_done.get(dk, [])
+	if done_list.has(bid):
+		return 0
+	var updated: Array[String] = []
+	for existing in done_list:
+		updated.append(String(existing))
+	updated.append(bid)
+	daily_bounties_done[dk] = updated
+	soul_shards += reward
+	if auto_save_enabled:
+		save_meta_profile()
+	meta_changed.emit()
+	return reward
 
 
 func mark_tutorial_completed() -> void:
@@ -830,10 +919,11 @@ func apply_meta_bonuses_to_new_run(
 ) -> void:
 	if player == null:
 		return
-	var hp_bonus := get_upgrade_level("iron_constitution") * 5
+	var mastery := get_class_mastery_tier(selected_class_id)
+	var hp_bonus := get_upgrade_level("iron_constitution") * 5 + int(mastery.get("bonus_hp", 0))
 	var atk_bonus := get_upgrade_level("sharpened_edge")
-	var gold_bonus := get_upgrade_level("starting_purse") * 15
-	var luck_bonus := get_upgrade_level("lucky_coin")
+	var gold_bonus := get_upgrade_level("starting_purse") * 15 + int(mastery.get("bonus_gold", 0))
+	var luck_bonus := get_upgrade_level("lucky_coin") + int(mastery.get("bonus_luck", 0))
 	var def_bonus := get_upgrade_level("bastion_ward")
 	var heal_bonus := get_upgrade_level("mending_grace") * 2
 	var crit_bonus := float(get_upgrade_level("keen_instinct")) * 0.03
@@ -1117,6 +1207,8 @@ func save_active_run(
 			"luck": player.luck,
 			"gold": player.gold,
 			"ultimate_charge": player.ultimate_charge,
+			"active_companion_id": player.active_companion_id,
+			"active_sigils": player.active_sigils.duplicate(),
 			"symbol_levels": sym_lvs,
 			"symbol_enchants": sym_ench,
 			"active_perks": perks_arr,
@@ -1127,6 +1219,7 @@ func save_active_run(
 		"relic_ids": rel_ids,
 		"awakened_relic_ids": awakened_ids,
 		"flat_weight_modifiers": flat_weights,
+		"slot_crafting": prob_cfg.serialize_crafting_state() if (prob_cfg != null and prob_cfg.has_method("serialize_crafting_state")) else {},
 		"shop_upgrades": {
 			"discount_level": sm.discount_level if sm != null else 0,
 			"extra_stock_slots": sm.extra_stock_slots if sm != null else 0,
@@ -1258,6 +1351,18 @@ func apply_active_run(
 	var raw_fw: Variant = data.get("flat_weight_modifiers", {})
 	if prob_cfg != null and raw_fw is Dictionary:
 		prob_cfg.set_flat_weight_modifiers(raw_fw as Dictionary)
+	var raw_craft: Variant = data.get("slot_crafting", {})
+	if prob_cfg != null and raw_craft is Dictionary and prob_cfg.has_method("deserialize_crafting_state"):
+		prob_cfg.deserialize_crafting_state(raw_craft as Dictionary)
+	var pdict_extra: Dictionary = data.get("player", {})
+	player.active_companion_id = String(pdict_extra.get("active_companion_id", ""))
+	player.active_sigils.clear()
+	var raw_sig: Variant = pdict_extra.get("active_sigils", [])
+	if raw_sig is Array:
+		for s in raw_sig:
+			var s_str := String(s)
+			if not s_str.is_empty() and not player.active_sigils.has(s_str):
+				player.active_sigils.append(s_str)
 
 	# Restore exact run player stats & Gold
 	var pdata: Variant = data.get("player", {})

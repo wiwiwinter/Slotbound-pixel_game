@@ -415,7 +415,11 @@ func refresh_view() -> void:
 		_hero_name_label.text = String(cdef.get("title", "Ironclad")).to_upper()
 		_hero_name_label.add_theme_color_override("font_color", CLASS_ACCENTS.get(cid, Color("#FFF4D2")))
 	if _hero_role_label != null:
-		_hero_role_label.text = String(cdef.get("role", "Vanguard Knight"))
+		var role_txt := String(cdef.get("role", "Vanguard Knight"))
+		if _save_manager != null:
+			var mtier := _save_manager.get_class_mastery_tier(cid)
+			role_txt = "%s · %s" % [role_txt, String(mtier.get("title", "Initiate"))]
+		_hero_role_label.text = role_txt
 	var sheet := HeroClassData.get_idle_sheet_texture(cid)
 	if sheet != null and _hall_animator != null:
 		_hall_animator.set_sprite_sheet(sheet, 4)
@@ -1364,7 +1368,27 @@ func _build_chronicle_ledger_view() -> void:
 		content_list.add_child(prog_panel)
 		return
 
-	# Default: LEDGER (2x3 Engraved Dark-Oak Stat Plaques + Sealed Run Ledger Cards)
+	# Default: LEDGER (Class Mastery Tier Banner + 2x3 Engraved Dark-Oak Stat Plaques + Sealed Run Ledger Cards)
+	var cid := _save_manager.selected_class_id
+	var cdef := HeroClassData.get_class_def(cid)
+	var mtier := _save_manager.get_class_mastery_tier(cid)
+	var mastery_card := PanelContainer.new()
+	mastery_card.name = "ClassMasteryTierBanner"
+	mastery_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UIDesignSystem.style_recessed_box(mastery_card, Color("#D8A648"), 12, 6)
+	var m_lbl := Label.new()
+	m_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	m_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UIDesignSystem.apply_number_font(m_lbl, 9)
+	m_lbl.add_theme_color_override("font_color", Color("#FFD966") if int(mtier.get("tier", 0)) > 0 else Color("#DDD5C8"))
+	m_lbl.text = "%s Mastery: %s — %s" % [
+		String(cdef.get("title", cid.capitalize())),
+		String(mtier.get("title", "Initiate")),
+		String(mtier.get("desc", "")),
+	]
+	mastery_card.add_child(m_lbl)
+	content_list.add_child(mastery_card)
+
 	var rec := _save_manager.personal_records
 	var stat_grid := GridContainer.new()
 	stat_grid.name = "RecordsPlaqueGrid"

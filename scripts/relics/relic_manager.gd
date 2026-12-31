@@ -9,20 +9,28 @@ const BASE_REROLLS_PER_BATTLE := 1
 
 const SYNERGY_INFO := {
 	&"storm_executioner": {
+		"tag": "STORM",
 		"name": "Storm Executioner",
 		"desc": "Crit Multiplier +0.25x and Critical Hits restore +2 HP.",
+		"color": Color("#F5C451"),
 	},
 	&"iron_bastion": {
+		"tag": "IRON",
 		"name": "Iron Bastion",
 		"desc": "Blocking enemy strikes reflects 50% of blocked damage as Thorns.",
+		"color": Color("#7CC4F8"),
 	},
 	&"golden_highroller": {
+		"tag": "GOLD",
 		"name": "Golden Highroller",
 		"desc": "Winning Pair/3x spins grant +3G and +1 dmg per 10G held (up to +12).",
+		"color": Color("#FFD966"),
 	},
 	&"crimson_alchemist": {
+		"tag": "ALCHEMY",
 		"name": "Crimson Alchemist",
 		"desc": "Healing is +25% stronger and healing spins grant +3 Block.",
+		"color": Color("#F07188"),
 	},
 }
 
@@ -178,9 +186,102 @@ func _has_potion_or_heart_gear() -> bool:
 	if _inventory == null:
 		return false
 	for item in _inventory.equipped:
-		if item != null and (item.symbol_weight_bonuses.has("potion") or item.symbol_weight_bonuses.has("heart")):
+		if item != null and (
+			item.symbol_weight_bonuses.has("potion")
+			or item.symbol_weight_bonuses.has("heart")
+			or item.symbol_weight_bonuses.has(&"potion")
+			or item.symbol_weight_bonuses.has(&"heart")
+		):
 			return true
 	return false
+
+
+func _has_wealth_gear() -> bool:
+	if _inventory == null:
+		return false
+	for item in _inventory.equipped:
+		if item != null and (
+			item.symbol_weight_bonuses.has("gold")
+			or item.symbol_weight_bonuses.has("diamond")
+			or item.symbol_weight_bonuses.has(&"gold")
+			or item.symbol_weight_bonuses.has(&"diamond")
+		):
+			return true
+	return false
+
+
+func get_synergy_tag_for_relic(relic_id: StringName) -> Dictionary:
+	match relic_id:
+		&"blood_fang", &"thunder_coil":
+			return _build_synergy_tag(&"storm_executioner")
+		&"bone_totem", &"sanctuary_hourglass":
+			return _build_synergy_tag(&"iron_bastion")
+		&"greed_idol":
+			return _build_synergy_tag(&"golden_highroller")
+		&"alchemist_alembic":
+			return _build_synergy_tag(&"crimson_alchemist")
+		_:
+			return {}
+
+
+func get_synergy_tag_for_item(item: ItemData) -> Dictionary:
+	if item == null or item.is_consumable():
+		return {}
+	if (
+		item.symbol_weight_bonuses.has("gold")
+		or item.symbol_weight_bonuses.has("diamond")
+		or item.symbol_weight_bonuses.has(&"gold")
+		or item.symbol_weight_bonuses.has(&"diamond")
+	):
+		return _build_synergy_tag(&"golden_highroller")
+	if (
+		item.bonus_heal_power > 0
+		or item.symbol_weight_bonuses.has("potion")
+		or item.symbol_weight_bonuses.has("heart")
+		or item.symbol_weight_bonuses.has(&"potion")
+		or item.symbol_weight_bonuses.has(&"heart")
+	):
+		return _build_synergy_tag(&"crimson_alchemist")
+	if item.bonus_attack > 0 or item.bonus_crit_chance > 0.0:
+		return _build_synergy_tag(&"storm_executioner")
+	if item.bonus_defense > 0 or item.bonus_max_hp > 0:
+		return _build_synergy_tag(&"iron_bastion")
+	return {}
+
+
+func _build_synergy_tag(synergy_id: StringName) -> Dictionary:
+	var info: Dictionary = SYNERGY_INFO.get(synergy_id, {})
+	if info.is_empty():
+		return {}
+	var is_active := has_synergy(synergy_id)
+	var req := 2
+	var cur := req if is_active else 0
+	if not is_active:
+		match synergy_id:
+			&"storm_executioner":
+				var has_gear := _player != null and (_player.equip_attack >= 3 or _player.equip_crit_chance >= 0.06)
+				var has_focus := has_relic(&"blood_fang") or has_relic(&"thunder_coil") or (_player != null and _player.crit_chance >= 0.25)
+				cur = (1 if has_gear else 0) + (1 if has_focus else 0)
+			&"iron_bastion":
+				var has_tank := _player != null and (_player.equip_defense >= 3 or _player.equip_max_hp >= 6)
+				var has_ward := has_relic(&"bone_totem") or has_relic(&"sanctuary_hourglass") or (_player != null and _player.defense >= 10)
+				cur = (1 if has_tank else 0) + (1 if has_ward else 0)
+			&"golden_highroller":
+				var has_w := _has_wealth_gear()
+				var has_g := has_relic(&"greed_idol")
+				cur = (1 if has_w else 0) + (1 if has_g else 0)
+			&"crimson_alchemist":
+				var has_heal_gear := (_player != null and _player.equip_heal_power >= 1) or _has_potion_or_heart_gear()
+				var has_alembic := has_relic(&"alchemist_alembic")
+				cur = (1 if has_heal_gear else 0) + (1 if has_alembic else 0)
+	return {
+		"tag": String(info.get("tag", "")),
+		"name": String(info.get("name", String(synergy_id))),
+		"current": cur,
+		"required": req,
+		"active": is_active,
+		"color": info.get("color", Color("#FFD966")),
+	}
 
 
 var _battle_spin_counter: int = 0

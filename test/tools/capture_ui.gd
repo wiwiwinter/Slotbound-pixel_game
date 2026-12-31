@@ -26,6 +26,16 @@ func _capture() -> void:
 		bs._sync_hud_and_arena()
 		for _i in range(4):
 			await process_frame
+	if args.size() > 3 and args[3] == "duo_battle":
+		var bs_d: BattleScreen = main_node.battle_screen
+		var e1 := load("res://resources/combat/enemy_crypt_boneguard.tres") as CombatStatsData
+		var e2 := load("res://resources/combat/enemy_ash_cultist.tres") as CombatStatsData
+		bs_d.combat_controller.player_state.active_companion_id = "ember_imp"
+		bs_d.combat_controller.start_encounter_battle(e1, e2)
+		bs_d.slot_machine_panel.set_enemy_sabotage(&"velvet_blindfold")
+		bs_d._sync_hud_and_arena()
+		for _i in range(6):
+			await process_frame
 	if args.size() > 3 and args[3] == "tip":
 		var bs2: BattleScreen = main_node.battle_screen
 		bs2.slot_machine_panel.show_symbol_tooltip(1)

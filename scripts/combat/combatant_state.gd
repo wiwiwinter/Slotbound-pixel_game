@@ -17,10 +17,12 @@ const STATUS_BADGE_LABELS := {
 	&"vulnerable": "VLN",
 	&"regen": "RGN",
 	&"cursed_reels": "HEX",
+	&"stun": "STN",
 }
 
 const NEGATIVE_STATUS_IDS: Array[StringName] = [
 	&"cursed_reels",
+	&"stun",
 	&"poison",
 	&"bleed",
 	&"vulnerable",
@@ -68,6 +70,8 @@ var equip_crit_chance: float = 0.0
 var relic_bonus_luck: int = 0
 
 var statuses: Dictionary = {}
+var active_companion_id: String = ""
+var active_sigils: Array[String] = []
 var boss_phase: int = 1
 var win_streak: int = 0
 var fever_turns: int = 0

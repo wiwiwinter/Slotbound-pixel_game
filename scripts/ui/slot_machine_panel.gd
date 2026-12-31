@@ -3,6 +3,7 @@ class_name SlotMachinePanel
 
 signal spin_started
 signal reroll_started
+signal blood_reroll_requested(hp_cost: int)
 signal reel_landed(reel_index: int, window: Array[SlotSymbolData])
 signal spin_completed(result: SlotSpinResult)
 signal hold_toggled(reel_index: int, is_held: bool)
@@ -13,6 +14,7 @@ enum ViewState { LOADING, READY, EMPTY, ERROR }
 const SlotMachineOverlays = preload("res://scripts/ui/slot_machine_overlays.gd")
 const MAX_SIMULTANEOUS_HOLDS := 2
 const WAGER_GOLD_COST := 10
+const BLOOD_REROLL_HP_COST := 6
 
 @export var probability_config: SlotProbabilityConfig
 @export var first_reel_spin_time: float = 0.22
@@ -46,6 +48,7 @@ var is_last_spin_nudge: bool = false
 var wager_armed: bool = false
 var multi_line_enabled: bool = false
 var _player_gold_cache: int = 0
+var _player_hp_cache: int = 50
 var spin_count: int = 0
 var last_result: SlotSpinResult = null
 
@@ -577,6 +580,7 @@ func set_rng_seed(seed_value: int) -> void:
 
 var enemy_locked_reel: int = -1
 var enemy_lock_spins_remaining: int = 0
+var active_sabotage: StringName = &""
 var cell_hazards: Dictionary = {}  # Vector2i(col, row) -> {"kind": StringName, "turns": int}
 var pattern_floor_scale: float = 1.0
 
@@ -584,6 +588,7 @@ var pattern_floor_scale: float = 1.0
 func reset_battle_charges(max_holds: int = 2, max_rerolls: int = 1, max_nudges: int = 1) -> void:
 	held_reels = [false, false, false]
 	clear_enemy_reel_lock()
+	clear_enemy_sabotage()
 	clear_cell_hazards()
 	if relic_manager != null:
 		relic_manager.reset_battle_counters()
@@ -699,6 +704,34 @@ func clear_enemy_reel_lock() -> void:
 	enemy_lock_spins_remaining = 0
 
 
+func set_enemy_sabotage(kind: StringName) -> void:
+	for rc in reel_controllers:
+		if rc != null:
+			rc.set_velvet_blindfold(false)
+	active_sabotage = kind
+	match kind:
+		&"velvet_blindfold":
+			if reel_controllers.size() >= 3 and reel_controllers[2] != null:
+				reel_controllers[2].set_velvet_blindfold(true)
+			if status_tag != null:
+				status_tag.text = "BLINDFOLD: Reel 3 Hidden!"
+				status_tag.add_theme_color_override("font_color", UIPalette.TEXT_HP)
+		&"mimic_coin":
+			if status_tag != null:
+				status_tag.text = "MIMIC COIN: Gold Traps -3 HP!"
+				status_tag.add_theme_color_override("font_color", UIPalette.TEXT_HP)
+		&"overheated_drum":
+			if status_tag != null:
+				status_tag.text = "OVERHEATED: Center x1.5!"
+				status_tag.add_theme_color_override("font_color", UIPalette.TEXT_GOLD)
+		_:
+			active_sabotage = &""
+
+
+func clear_enemy_sabotage() -> void:
+	set_enemy_sabotage(&"")
+
+
 func grant_bonus_holds(amount: int) -> void:
 	if amount > 0:
 		hold_charges += amount
@@ -772,8 +805,16 @@ func request_spin(source_control: Control = null) -> bool:
 	return _start_spin_sequence(source_control, false)
 
 
+func set_player_hp_cache(hp: int) -> void:
+	_player_hp_cache = maxi(0, hp)
+	_refresh_manipulation_controls()
+
+
 func request_reroll(source_control: Control = null) -> bool:
 	if reroll_charges <= 0:
+		if _player_hp_cache > BLOOD_REROLL_HP_COST and not is_spinning and not combat_locked and current_state == ViewState.READY:
+			blood_reroll_requested.emit(BLOOD_REROLL_HP_COST)
+			return _start_spin_sequence(source_control, true)
 		return false
 	return _start_spin_sequence(source_control, true)
 
@@ -1174,8 +1215,14 @@ func _refresh_manipulation_controls() -> void:
 	wager_button.disabled = locked or (not wager_armed and not free_wager_available and _player_gold_cache < WAGER_GOLD_COST)
 	wager_button.text = "BET ON" if wager_armed else ("BET 0G" if free_wager_available else "Bet 10G")
 	_style_deck_plate_button(wager_button, "btn_deck_bet.png", Color("#FFE89A") if (wager_armed or free_wager_available) else Color("#F0E6D2"), wager_armed or free_wager_available)
-	reroll_button.disabled = locked or reroll_charges <= 0
-	reroll_button.text = "Reroll %d" % reroll_charges
+	var can_blood_reroll := reroll_charges <= 0 and _player_hp_cache > BLOOD_REROLL_HP_COST
+	reroll_button.disabled = locked or (reroll_charges <= 0 and not can_blood_reroll)
+	if can_blood_reroll:
+		reroll_button.text = "Blood -%dHP" % BLOOD_REROLL_HP_COST
+		UIDesignSystem.style_button(reroll_button, &"danger")
+	else:
+		reroll_button.text = "Reroll %d" % reroll_charges
+		_style_deck_plate_button(reroll_button, "btn_deck_reroll.png", Color("#F0E6D2"), false)
 	if nudge_button != null:
 		nudge_button.disabled = locked or nudge_charges <= 0 or last_result == null
 		nudge_button.text = ("Nudge*" if nudge_armed else "Nudge %d" % nudge_charges)

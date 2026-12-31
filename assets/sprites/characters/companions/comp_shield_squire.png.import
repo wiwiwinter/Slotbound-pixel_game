@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c2f48hnin5xes"
-path="res://.godot/imported/bg_parallax_f3.png-62a4cd8b2d57089b552b42193bf36baa.ctex"
+uid="uid://ce3w3p50aq52t"
+path="res://.godot/imported/comp_shield_squire.png-61632d364a99a3535eaa972bdd9bc6a0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/environment/bg_parallax_f3.png"
-dest_files=["res://.godot/imported/bg_parallax_f3.png-62a4cd8b2d57089b552b42193bf36baa.ctex"]
+source_file="res://assets/sprites/characters/companions/comp_shield_squire.png"
+dest_files=["res://.godot/imported/comp_shield_squire.png-61632d364a99a3535eaa972bdd9bc6a0.ctex"]
 
 [params]
 

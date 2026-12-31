@@ -406,7 +406,7 @@ func _apply_styles() -> void:
 	version_label.add_theme_color_override("font_outline_color", Color("#140D12"))
 	version_label.add_theme_constant_override("outline_size", 3)
 	# M8: Clean player-facing version string synced from project.godot
-	version_label.text = "v%s" % String(ProjectSettings.get_setting("application/config/version", "2.10.0"))
+	version_label.text = "v%s" % String(ProjectSettings.get_setting("application/config/version", "3.0.0"))
 
 	# Clean centered plaque labels matching UI Art Direction Sheet 1 Left (no cluttered side icons)
 	play_button.icon = null
